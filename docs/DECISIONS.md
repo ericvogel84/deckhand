@@ -11,3 +11,16 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - Decision:
 - Alternatives considered:
 - Why: -->
+
+## ADR-001: Stack (2026-11-30)
+- **Decision:** ESP32-S3 firmware in C using **ESP-IDF** (Espressif's official framework), built with **PlatformIO**.
+  Pure logic (Stream Deck protocol, key rendering, config/HA message parsing) lives in a hardware-free library
+  (`lib/deck_core`) that is unit-tested on the Mac with PlatformIO's `native` environment + Unity.
+  Hardware: ESP32-S3-DevKitC-1 N16R8 + USB-C OTG adapter with power pass-through + 5V/2A supply.
+- **Alternatives considered:** Arduino-ESP32 (simpler, but weak USB-host support, which is our riskiest part);
+  plain `idf.py` without PlatformIO (fine, but harder install and no built-in host test runner);
+  Raspberry Pi + Python (most reliable; kept as the fallback if the M1 spike fails).
+- **Why:** USB host on the ESP32-S3 is best supported and documented in ESP-IDF. PlatformIO installs toolchains
+  automatically and gives us Mac-side tests, so the developer's work can be verified without hardware.
+- **Consequence:** Anything touching USB/Wi-Fi/hardware can only be compiled, not tested, by the team; the owner
+  flashes and reports. Keep hardware glue thin and push logic into `lib/deck_core`.

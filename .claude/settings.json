@@ -10,7 +10,10 @@
       "Bash(git commit:*)",
       "Bash(git stash:*)",
       "Bash(git ls-files:*)",
-      "Bash(opencode models:*)"
+      "Bash(opencode models:*)",
+      "Bash(pio test:*)",
+      "Bash(pio run -e esp32s3)",
+      "Bash(pio check:*)"
     ]
   }
 }
