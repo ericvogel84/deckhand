@@ -11,12 +11,13 @@ _Last updated: 2026-11-30 by tech lead_
 - T-002 Stream Deck MK.2 protocol (`deck_core/streamdeck.h`): key reports, image/brightness/reset packets, key diffing
 - T-003 key image rendering (`deck_core/key_image.h`): color + 1–3 line text label, 180° rotation
 - T-004 JPEG encoding (`deck_core/key_jpeg.h`, vendored TinyJPEG): text keys ~2.5–4.5 KB; encoder needs ~4.5 KB stack
+- T-005 Mac bench test (`tools/bench`, hidapi): **owner confirmed on the real deck** — protocol, images and key presses all work. Deck is the "Original V2" (PID 0x006D, same protocol; ADR-003)
 
 ## In progress
 -
 
 ## Next up
-- T-005 USB host glue — all hardware-free logic is ready; this is blocked on the board arriving (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
+- T-006 ESP32 USB host glue — reuse `sd_draw_key` with a USB-host write callback; match PID 0x0080 or 0x006D. Blocked on the board arriving ( must enable the board's host-port power GPIOs, see ADR-002)
 
 ## Open questions for the owner
 - License before going public (MIT suggested)
@@ -26,6 +27,7 @@ _Last updated: 2026-11-30 by tech lead_
 - Later: flash T-001 and confirm `deckhand 0.1.0 booting` in the serial monitor
 
 ## Notes
+- Re-run the Mac bench anytime: quit the Elgato app, then `bash tools/bench/build.sh && ~/.cache/deckhand-bench/bench 120`
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
 ## Risks / lessons

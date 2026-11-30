@@ -32,3 +32,9 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   real USB-A host port with switchable, current-limited (~500 mA) power, designed for exactly this.
 - **Consequence:** No PSRAM (fine for 72x72 key images). Firmware must enable host-port power via the board's
   GPIOs (T-004). Fallback if 500 mA is not enough for the deck: DevKitC-1 + USB-A breakout with external 5V.
+
+## ADR-003: Owner's deck is the Stream Deck "Original V2" (2026-11-30)
+- **Finding:** The owner's Stream Deck reports USB product ID 0x006D ("Original V2"), not 0x0080 (MK.2).
+- **Decision:** Support both IDs. They are the same 15-key, 72x72 JPEG, 180°-rotated protocol; all `deck_core` code applies unchanged.
+- **Evidence:** T-005 Mac bench test drove the real deck end-to-end (reset, brightness, 15 key images, key presses) successfully.
+- **Consequence:** T-006 (ESP32 USB glue) must match either product ID.
