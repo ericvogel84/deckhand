@@ -10,13 +10,13 @@ _Last updated: 2026-11-30 by tech lead_
 - ADR-002: hardware switched to ESP32-S3-USB-OTG board; GitHub backup repo created
 - T-002 Stream Deck MK.2 protocol (`deck_core/streamdeck.h`): key reports, image/brightness/reset packets, key diffing
 - T-003 key image rendering (`deck_core/key_image.h`): color + 1–3 line text label, 180° rotation
+- T-004 JPEG encoding (`deck_core/key_jpeg.h`, vendored TinyJPEG): text keys ~2.5–4.5 KB; encoder needs ~4.5 KB stack
 
 ## In progress
 -
 
 ## Next up
-- T-004 JPEG encoding of key images (vendored TinyJPEG; no hardware needed)
-- T-005 USB host glue (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
+- T-005 USB host glue — all hardware-free logic is ready; this is blocked on the board arriving (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
 
 ## Open questions for the owner
 - License before going public (MIT suggested)
