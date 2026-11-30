@@ -6,6 +6,14 @@
 # Dev-team runtime (logs, per-ticket state, feedback drafts)
 .devteam/
 
+# PlatformIO build outputs
+.pio
+
+# ESP-IDF generated config (sdkconfig.defaults is tracked)
+sdkconfig
+sdkconfig.*
+!sdkconfig.defaults
+
 # OS / editors
 .DS_Store
 .vscode/

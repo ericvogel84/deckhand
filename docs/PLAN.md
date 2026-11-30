@@ -6,7 +6,7 @@ Each milestone ends with a demo the owner can try themselves.
 **Demo:** Plug the Stream Deck into the ESP32-S3 (no computer involved besides power). A key lights up with a color
 and a word on it; press any key and it changes color. If this fails after reasonable effort, we switch to a Raspberry Pi.
 
-- [ ] T-001 Walking skeleton: PlatformIO project (esp32s3 + native test envs), one passing test, firmware builds and logs a hello message
+- [x] T-001 Walking skeleton: PlatformIO project (esp32s3 + native test envs), one passing test, firmware builds and logs a hello message
 - [ ] T-002 Stream Deck MK.2 protocol in `deck_core`: decode key-press reports, build image packets, brightness command (unit-tested)
 - [ ] T-003 Key image rendering in `deck_core`: 72x72 solid color + short text label → JPEG, rotated for the MK.2 (unit-tested)
 - [ ] T-004 USB host glue: detect the Stream Deck, set brightness, draw a key, log presses and recolor the pressed key (owner tests on hardware)
