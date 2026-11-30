@@ -17,7 +17,7 @@ _Last updated: 2026-11-30 by tech lead_
 - T-004 USB host glue (needs the board)
 
 ## Waiting on the owner
-- Buy hardware (ESP32-S3-DevKitC-1 N16R8, USB-C OTG power-passthrough adapter, 5V supply)
+- Buy hardware: Espressif ESP32-S3-USB-OTG board + 5V/2A USB-A power brick + USB-C-to-USB-A adapter (see ADR-002)
 - Later: flash T-001 and confirm `deckhand 0.1.0 booting` in the serial monitor
 
 ## Risks / lessons

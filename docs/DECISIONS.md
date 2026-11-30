@@ -24,3 +24,11 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   automatically and gives us Mac-side tests, so the developer's work can be verified without hardware.
 - **Consequence:** Anything touching USB/Wi-Fi/hardware can only be compiled, not tested, by the team; the owner
   flashes and reports. Keep hardware glue thin and push logic into `lib/deck_core`.
+
+## ADR-002: Hardware revised to ESP32-S3-USB-OTG board (2026-11-30)
+- **Decision:** Use Espressif's **ESP32-S3-USB-OTG** dev board instead of DevKitC-1 + OTG adapter.
+- **Why:** Research while making the shopping list: the DevKitC-1's native USB port does not supply 5V to a
+  connected device, and phone-style OTG pass-through adapters are unreliable with it. The USB-OTG board has a
+  real USB-A host port with switchable, current-limited (~500 mA) power, designed for exactly this.
+- **Consequence:** No PSRAM (fine for 72x72 key images). Firmware must enable host-port power via the board's
+  GPIOs (T-004). Fallback if 500 mA is not enough for the deck: DevKitC-1 + USB-A breakout with external 5V.
