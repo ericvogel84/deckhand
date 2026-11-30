@@ -231,6 +231,31 @@
           "action": "shell",
           "resource": "* .env*",
           "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.config/deckhand/**",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "**/deckhand.conf",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*.config/deckhand*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand.conf *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand.conf",
+          "effect": "deny"
         }
       ]
     },
@@ -463,6 +488,31 @@
         {
           "action": "shell",
           "resource": "* .env*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.config/deckhand/**",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "**/deckhand.conf",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*.config/deckhand*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand.conf *",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand.conf",
           "effect": "deny"
         }
       ]
