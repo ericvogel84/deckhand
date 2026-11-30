@@ -38,3 +38,13 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **Decision:** Support both IDs. They are the same 15-key, 72x72 JPEG, 180°-rotated protocol; all `deck_core` code applies unchanged.
 - **Evidence:** T-005 Mac bench test drove the real deck end-to-end (reset, brightness, 15 key images, key presses) successfully.
 - **Consequence:** T-006 (ESP32 USB glue) must match either product ID.
+
+## ADR-004: ESP32 USB host via the `espressif/usb` component (2026-11-30)
+- **Decision:** Use Espressif's USB Host library (`espressif/usb` 1.6.x, a managed component since ESP-IDF v6) directly,
+  talking raw HID reports to the deck (SET_REPORT control transfers for feature reports, interrupt OUT for images,
+  interrupt IN for keys). No HID class driver: we already have the protocol in `deck_core`.
+- **Board config (ESP32-S3-USB-OTG user guide):** GPIO13=0, GPIO12=1 (host port powered from USB_DEV), GPIO17=1 (500 mA limiter),
+  GPIO18=1 (USB to host port); GPIO21 = over-current. Flash 8 MB (fixed `platformio.ini`/`sdkconfig.defaults`, was 16 MB).
+- **Risks:** (1) The deck is a high-speed USB device; the ESP32-S3 host is full-speed only. USB 2.0 requires high-speed
+  devices to work at full speed, but this is the M1 feasibility question. (2) The deck may request up to 500 mA, exactly the port
+  limit; start at 50% brightness and watch over-current. Fallback for either: ADR-002's fallback / Raspberry Pi.

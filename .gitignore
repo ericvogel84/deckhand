@@ -32,3 +32,4 @@ dist/
 build/
 .next/
 coverage/
+managed_components/

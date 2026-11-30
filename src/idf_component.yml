@@ -1,0 +1,4 @@
+## ESP-IDF managed components (fetched from components.espressif.com at build time)
+dependencies:
+  # USB Host library (moved out of ESP-IDF core in v6). Used by T-006 USB host glue.
+  espressif/usb: "*"
