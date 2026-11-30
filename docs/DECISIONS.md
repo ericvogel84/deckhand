@@ -56,7 +56,8 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **HA link:** REST API with a long-lived access token: `GET /api/states/<entity_id>` per key every 2 s (about 11
   small requests per cycle; `GET /api/states` for everything is too big for the ESP32's RAM), and
   `POST /api/services/<domain>/<service>` with `{"entity_id": ...}` for presses. WebSocket push can come later if 2 s feels slow.
-- **Config:** a simple `key = value` text file (`deckhand.conf`, git-ignored, holds the token). M3 replaces the file with
+- **Config:** a simple `key = value` text file. The real one lives **outside the repo** at `~/.config/deckhand/deckhand.conf`
+  (mode 600, holds the token) so the developer agent can never read it; `deckhand.conf.example` in the repo uses made-up IDs. M3 replaces the file with
   the settings page + NVS, using the same format.
 - **JSON:** vendored cJSON (MIT) in `deck_core/third_party`, same code on the Mac and the ESP32.
 - **Privacy:** real entity IDs and the token stay in the git-ignored config; tests and examples use made-up IDs, since code

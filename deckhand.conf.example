@@ -1,0 +1,15 @@
+# deckhand settings example (made-up entities). The real file lives OUTSIDE the repo at
+# ~/.config/deckhand/deckhand.conf (it holds your HA token; keep it away from the developer agent).
+ha_url = http://192.168.1.50:8123
+ha_token = PASTE_LONG_LIVED_ACCESS_TOKEN_HERE
+wifi_ssid = MyNetwork
+wifi_password = secret
+key1 = sensor sensor.solar_power SOLAR
+key2 = sensor sensor.solar_energy_today TODAY
+key3 = lock lock.front_door FRONT
+key6 = light light.porch PORCH
+key11 = media_prev media_player.living_room_speaker
+key12 = media_play_pause media_player.living_room_speaker SONOS
+key13 = media_next media_player.living_room_speaker
+key14 = media_vol_down media_player.living_room_speaker
+key15 = media_vol_up media_player.living_room_speaker
