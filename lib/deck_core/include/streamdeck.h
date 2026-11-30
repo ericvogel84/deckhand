@@ -12,6 +12,8 @@ extern "C" {
 /* Elgato Stream Deck MK.2 (original V2) USB HID identifiers. */
 #define SD_VENDOR_ID              0x0FD9
 #define SD_MK2_PRODUCT_ID         0x0080
+/* Stream Deck "Original V2": same 15-key hardware and protocol as the MK.2. */
+#define SD_ORIGINAL_V2_PRODUCT_ID 0x006D
 #define SD_KEY_COUNT              15     /* 5 columns x 3 rows, index 0 = top-left, row by row */
 #define SD_KEY_COLS               5
 #define SD_KEY_ROWS               3
