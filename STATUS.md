@@ -9,13 +9,14 @@ _Last updated: 2026-11-30 by tech lead_
 - T-001 walking skeleton (native tests + ESP32-S3 firmware build)
 - ADR-002: hardware switched to ESP32-S3-USB-OTG board; GitHub backup repo created
 - T-002 Stream Deck MK.2 protocol (`deck_core/streamdeck.h`): key reports, image/brightness/reset packets, key diffing
+- T-003 key image rendering (`deck_core/key_image.h`): color + 1–3 line text label, 180° rotation
 
 ## In progress
 -
 
 ## Next up
-- T-003 key image rendering (no hardware needed)
-- T-004 USB host glue (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
+- T-004 JPEG encoding of key images (vendored TinyJPEG; no hardware needed)
+- T-005 USB host glue (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
 
 ## Open questions for the owner
 - License before going public (MIT suggested)
@@ -28,6 +29,7 @@ _Last updated: 2026-11-30 by tech lead_
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
 ## Risks / lessons
+- Running `delegate.sh` directly from the network volume sometimes fails with "permission denied"; run it as `bash ~/.claude/skills/delegate/delegate.sh ...`.
 - Repo is on a volume that can't execute binaries → builds go to ~/.cache/pio-build/deckhand (set in platformio.ini).
 - ESP32 USB host driving the Stream Deck is unproven; M1 decides ESP32 vs Raspberry Pi.
 - Firmware uses ESP-IDF 6.1.1 (PlatformIO default). Newer than most online examples; watch for API differences.
