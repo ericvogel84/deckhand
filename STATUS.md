@@ -8,12 +8,12 @@ _Last updated: 2026-11-30 by tech lead_
 - Kickoff: brief, stack (ADR-001), plan, AGENTS.md
 - T-001 walking skeleton (native tests + ESP32-S3 firmware build)
 - ADR-002: hardware switched to ESP32-S3-USB-OTG board; GitHub backup repo created
+- T-002 Stream Deck MK.2 protocol (`deck_core/streamdeck.h`): key reports, image/brightness/reset packets, key diffing
 
 ## In progress
 -
 
 ## Next up
-- T-002 Stream Deck MK.2 protocol in deck_core (no hardware needed)
 - T-003 key image rendering (no hardware needed)
 - T-004 USB host glue (needs the board; must enable the board's host-port power GPIOs, see ADR-002)
 
