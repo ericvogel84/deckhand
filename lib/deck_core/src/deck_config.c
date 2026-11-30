@@ -1,0 +1,304 @@
+#include "deck_config.h"
+
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+
+/* A slice of the caller's text. */
+typedef struct {
+    const char *text;
+    size_t len;
+} span_t;
+
+typedef struct {
+    const char *name;    /* config-file word */
+    const char *domain;  /* required entity id domain */
+    key_kind_t kind;
+} kind_info_t;
+
+static const kind_info_t KINDS[] = {
+    {"sensor", "sensor", KEY_SENSOR},
+    {"light", "light", KEY_LIGHT},
+    {"lock", "lock", KEY_LOCK},
+    {"media_prev", "media_player", KEY_MEDIA_PREV},
+    {"media_play_pause", "media_player", KEY_MEDIA_PLAY_PAUSE},
+    {"media_next", "media_player", KEY_MEDIA_NEXT},
+    {"media_vol_down", "media_player", KEY_MEDIA_VOL_DOWN},
+    {"media_vol_up", "media_player", KEY_MEDIA_VOL_UP},
+};
+
+#define KIND_COUNT (sizeof KINDS / sizeof KINDS[0])
+
+static bool is_blank(char ch)
+{
+    return ch == ' ' || ch == '\t';
+}
+
+static span_t trim_span(const char *text, size_t len)
+{
+    size_t start = 0;
+
+    while (start < len && is_blank(text[start])) {
+        start++;
+    }
+    while (len > start && is_blank(text[len - 1])) {
+        len--;
+    }
+
+    const span_t trimmed = {text + start, len - start};
+    return trimmed;
+}
+
+static bool span_equals(span_t span, const char *word)
+{
+    size_t len = strlen(word);
+
+    return span.len == len && memcmp(span.text, word, len) == 0;
+}
+
+static bool span_starts_with(span_t span, const char *prefix)
+{
+    size_t len = strlen(prefix);
+
+    return span.len >= len && memcmp(span.text, prefix, len) == 0;
+}
+
+static int set_error(char *err, size_t err_size, const char *message)
+{
+    if (err != NULL && err_size > 0) {
+        snprintf(err, err_size, "%s", message);
+    }
+    return -1;
+}
+
+static int line_error(char *err, size_t err_size, unsigned line_no, const char *fmt, ...)
+{
+    if (err != NULL && err_size > 0) {
+        int written = snprintf(err, err_size, "line %u: ", line_no);
+
+        if (written > 0 && (size_t)written < err_size) {
+            va_list args;
+            va_start(args, fmt);
+            vsnprintf(err + written, err_size - (size_t)written, fmt, args);
+            va_end(args);
+        }
+    }
+    return -1;
+}
+
+/* Copy a value into a NUL-terminated field, or fail if it does not fit. */
+static int copy_value(span_t value, char *dst, size_t dst_size, char *err, size_t err_size,
+                      unsigned line_no)
+{
+    if (value.len >= dst_size) {
+        return line_error(err, err_size, line_no, "value too long");
+    }
+
+    memcpy(dst, value.text, value.len);
+    dst[value.len] = '\0';
+    return 0;
+}
+
+static int set_ha_url(span_t value, deck_config_t *cfg, char *err, size_t err_size,
+                      unsigned line_no)
+{
+    while (value.len > 0 && value.text[value.len - 1] == '/') {
+        value.len--;
+    }
+
+    if (!span_starts_with(value, "http://") && !span_starts_with(value, "https://")) {
+        return line_error(err, err_size, line_no, "ha_url must start with http:// or https://");
+    }
+
+    return copy_value(value, cfg->ha_url, sizeof cfg->ha_url, err, err_size, line_no);
+}
+
+static const kind_info_t *find_kind(span_t name)
+{
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (span_equals(name, KINDS[i].name)) {
+            return &KINDS[i];
+        }
+    }
+    return NULL;
+}
+
+/*
+ * Returns the 1-based key number for a "keyN" name with N in 1..15, or 0 if
+ * name is not a key setting.
+ */
+static int parse_key_number(span_t name)
+{
+    if (name.len < 4 || memcmp(name.text, "key", 3) != 0) {
+        return 0;
+    }
+
+    int number = 0;
+    for (size_t i = 3; i < name.len; i++) {
+        char ch = name.text[i];
+
+        if (ch < '0' || ch > '9') {
+            return 0;
+        }
+        number = number * 10 + (ch - '0');
+        if (number > SD_KEY_COUNT) {
+            return 0;
+        }
+    }
+    return number;
+}
+
+static int set_key(span_t value, key_def_t *key, char *err, size_t err_size, unsigned line_no)
+{
+    size_t pos = 0;
+
+    while (pos < value.len && is_blank(value.text[pos])) {
+        pos++;
+    }
+    size_t kind_start = pos;
+    while (pos < value.len && !is_blank(value.text[pos])) {
+        pos++;
+    }
+    const span_t kind_name = {value.text + kind_start, pos - kind_start};
+
+    const kind_info_t *info = find_kind(kind_name);
+    if (info == NULL) {
+        return line_error(err, err_size, line_no, "unknown key type '%.*s'", (int)kind_name.len,
+                          kind_name.text);
+    }
+
+    while (pos < value.len && is_blank(value.text[pos])) {
+        pos++;
+    }
+    size_t entity_start = pos;
+    while (pos < value.len && !is_blank(value.text[pos])) {
+        pos++;
+    }
+    const span_t entity = {value.text + entity_start, pos - entity_start};
+    if (entity.len == 0) {
+        return line_error(err, err_size, line_no, "missing entity id");
+    }
+
+    const span_t label = trim_span(value.text + pos, value.len - pos);
+    if (entity.len >= sizeof key->entity_id || label.len >= sizeof key->label) {
+        return line_error(err, err_size, line_no, "value too long");
+    }
+
+    size_t domain_len = strlen(info->domain);
+    bool domain_ok = entity.len >= domain_len + 2 && memcmp(entity.text, info->domain, domain_len) == 0 &&
+                     entity.text[domain_len] == '.';
+
+    if (!domain_ok) {
+        return line_error(err, err_size, line_no, "'%.*s' is not a %s entity", (int)entity.len,
+                          entity.text, info->domain);
+    }
+
+    key->kind = info->kind;
+    memcpy(key->entity_id, entity.text, entity.len);
+    key->entity_id[entity.len] = '\0';
+    memcpy(key->label, label.text, label.len);
+    key->label[label.len] = '\0';
+    return 0;
+}
+
+static int parse_line(const char *text, size_t len, unsigned line_no, deck_config_t *cfg,
+                      bool seen_key[SD_KEY_COUNT], char *err, size_t err_size)
+{
+    if (len > 0 && text[len - 1] == '\r') {
+        len--;
+    }
+
+    const span_t line = trim_span(text, len);
+    if (line.len == 0 || line.text[0] == '#') {
+        return 0;
+    }
+
+    const char *equals = memchr(line.text, '=', line.len);
+    if (equals == NULL) {
+        return line_error(err, err_size, line_no, "expected name = value");
+    }
+
+    const span_t name = trim_span(line.text, (size_t)(equals - line.text));
+    const span_t value = trim_span(equals + 1, line.len - (size_t)(equals + 1 - line.text));
+
+    if (span_equals(name, "ha_url")) {
+        return set_ha_url(value, cfg, err, err_size, line_no);
+    }
+    if (span_equals(name, "ha_token")) {
+        return copy_value(value, cfg->ha_token, sizeof cfg->ha_token, err, err_size, line_no);
+    }
+    if (span_equals(name, "wifi_ssid")) {
+        return copy_value(value, cfg->wifi_ssid, sizeof cfg->wifi_ssid, err, err_size, line_no);
+    }
+    if (span_equals(name, "wifi_password")) {
+        return copy_value(value, cfg->wifi_password, sizeof cfg->wifi_password, err, err_size,
+                          line_no);
+    }
+
+    int key_number = parse_key_number(name);
+    if (key_number > 0) {
+        if (seen_key[key_number - 1]) {
+            return line_error(err, err_size, line_no, "key %d defined twice", key_number);
+        }
+
+        int rc = set_key(value, &cfg->keys[key_number - 1], err, err_size, line_no);
+        if (rc != 0) {
+            return rc;
+        }
+        seen_key[key_number - 1] = true;
+        return 0;
+    }
+
+    return line_error(err, err_size, line_no, "unknown setting '%.*s'", (int)name.len, name.text);
+}
+
+int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t err_size)
+{
+    if (err != NULL && err_size > 0) {
+        err[0] = '\0';
+    }
+    if (text == NULL || cfg == NULL) {
+        return set_error(err, err_size, "no config");
+    }
+
+    memset(cfg, 0, sizeof *cfg);
+
+    bool seen_key[SD_KEY_COUNT] = {false};
+    unsigned line_no = 0;
+    const char *cursor = text;
+
+    while (*cursor != '\0') {
+        const char *newline = strchr(cursor, '\n');
+        size_t len = newline != NULL ? (size_t)(newline - cursor) : strlen(cursor);
+
+        line_no++;
+        int rc = parse_line(cursor, len, line_no, cfg, seen_key, err, err_size);
+        if (rc != 0) {
+            return rc;
+        }
+
+        if (newline == NULL) {
+            break;
+        }
+        cursor = newline + 1;
+    }
+
+    if (cfg->ha_url[0] == '\0') {
+        return set_error(err, err_size, "missing ha_url");
+    }
+    if (cfg->ha_token[0] == '\0') {
+        return set_error(err, err_size, "missing ha_token");
+    }
+    return 0;
+}
+
+const char *key_kind_name(key_kind_t kind)
+{
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (KINDS[i].kind == kind) {
+            return KINDS[i].name;
+        }
+    }
+    return "none";
+}

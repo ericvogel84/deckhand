@@ -1,0 +1,68 @@
+#ifndef DECK_CONFIG_H
+#define DECK_CONFIG_H
+
+#include <stddef.h>
+
+#include "streamdeck.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CFG_URL_MAX      128
+#define CFG_TOKEN_MAX    256
+#define CFG_SSID_MAX     33
+#define CFG_PASSWORD_MAX 65
+#define CFG_ENTITY_MAX   64
+#define CFG_LABEL_MAX    16
+/* All sizes include the NUL terminator: a value may be at most MAX-1 characters. */
+
+/* What one key shows or does. */
+typedef enum {
+    KEY_NONE = 0, KEY_SENSOR, KEY_LIGHT, KEY_LOCK,
+    KEY_MEDIA_PREV, KEY_MEDIA_PLAY_PAUSE, KEY_MEDIA_NEXT, KEY_MEDIA_VOL_DOWN, KEY_MEDIA_VOL_UP,
+} key_kind_t;
+
+typedef struct {
+    key_kind_t kind;
+    char entity_id[CFG_ENTITY_MAX];
+    char label[CFG_LABEL_MAX];
+} key_def_t;
+
+typedef struct {
+    char ha_url[CFG_URL_MAX];
+    char ha_token[CFG_TOKEN_MAX];
+    char wifi_ssid[CFG_SSID_MAX];
+    char wifi_password[CFG_PASSWORD_MAX];
+    key_def_t keys[SD_KEY_COUNT];   /* keys[0] is "key1" (top-left) */
+} deck_config_t;
+
+/*
+ * Parse the device settings from the text of a config file.
+ *
+ * Format: one "name = value" per line; blank lines and lines whose first
+ * non-blank character is '#' are ignored. Spaces and tabs around the line,
+ * the name and the value are trimmed, and lines may end in '\n' or '\r\n'.
+ * Settings: ha_url, ha_token, wifi_ssid, wifi_password, key1 .. key15.
+ * A key value is "<kind> <entity_id> [label]", where label is the rest of
+ * the value. ha_url must start with http:// or https://; trailing '/' are
+ * stripped. Keys not mentioned stay KEY_NONE with empty strings.
+ *
+ * cfg is zeroed at the start, so a failed parse leaves a partial config.
+ * Returns 0 on success. Returns -1 on the first problem; if err is non-NULL
+ * and err_size is greater than 0, a message is written to err (truncated to
+ * fit, always NUL-terminated). err is cleared at the start of parsing.
+ */
+int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t err_size);
+
+/*
+ * The config-file word for kind ("sensor", "light", ...), or "none" for
+ * KEY_NONE and for values that are not a known kind.
+ */
+const char *key_kind_name(key_kind_t kind);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* DECK_CONFIG_H */
