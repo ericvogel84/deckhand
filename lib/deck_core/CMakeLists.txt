@@ -1,3 +1,3 @@
 idf_component_register(SRCS "src/deck_core.c" "src/streamdeck.c" "src/key_image.c" "src/key_jpeg.c"
-                            "src/deck_draw.c" "src/deck_config.c"
+                            "src/deck_draw.c" "src/deck_config.c" "src/ha_api.c" "src/cjson_build.c"
                        INCLUDE_DIRS "include")

@@ -25,7 +25,7 @@ Owner-approved layout (2026-11-30), 5 across x 3 rows:
 - Locks: one press locks; unlocking needs a confirming second press within 3 s (key shows "UNLOCK?").
 
 - [x] T-007 Config file parser in `deck_core`: HA URL/token, Wi-Fi, and 15 key definitions from a simple text file (unit-tested)
-- [ ] T-008 Home Assistant REST helpers in `deck_core`: parse entity-state JSON, build service-call requests (vendored cJSON; unit-tested)
+- [x] T-008 Home Assistant REST helpers in `deck_core`: parse entity-state JSON, build service-call requests (vendored cJSON; unit-tested)
 - [ ] T-009 Key behavior in `deck_core`: entity state -> key color/label; key press -> action, incl. lock unlock confirmation (unit-tested)
 - [ ] T-010 Mac bench M2: poll HA every 2 s, draw keys, handle presses on the real deck (libcurl; owner demo on the Mac)
 - [ ] T-011 ESP32: Wi-Fi + HTTP glue reusing T-007..T-009 (needs the board)
