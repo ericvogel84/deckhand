@@ -48,3 +48,16 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **Risks:** (1) The deck is a high-speed USB device; the ESP32-S3 host is full-speed only. USB 2.0 requires high-speed
   devices to work at full speed, but this is the M1 feasibility question. (2) The deck may request up to 500 mA, exactly the port
   limit; start at 50% brightness and watch over-current. Fallback for either: ADR-002's fallback / Raspberry Pi.
+
+## ADR-005: Milestone 2 built Mac-first, HA REST polling (2026-11-30)
+- **Decision:** All Home Assistant logic (config, state parsing, service calls, key behavior) lives in `deck_core` and is
+  demoed first by the Mac bench tool (libcurl) on the real deck + real HA, before the ESP32 board arrives. The ESP32 port
+  is then a thin Wi-Fi/HTTP ticket. Owner approved (2026-11-30).
+- **HA link:** REST API with a long-lived access token: `GET /api/states/<entity_id>` per key every 2 s (about 11
+  small requests per cycle; `GET /api/states` for everything is too big for the ESP32's RAM), and
+  `POST /api/services/<domain>/<service>` with `{"entity_id": ...}` for presses. WebSocket push can come later if 2 s feels slow.
+- **Config:** a simple `key = value` text file (`deckhand.conf`, git-ignored, holds the token). M3 replaces the file with
+  the settings page + NVS, using the same format.
+- **JSON:** vendored cJSON (MIT) in `deck_core/third_party`, same code on the Mac and the ESP32.
+- **Privacy:** real entity IDs and the token stay in the git-ignored config; tests and examples use made-up IDs, since code
+  is sent to third-party models.

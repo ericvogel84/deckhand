@@ -33,3 +33,6 @@ build/
 .next/
 coverage/
 managed_components/
+
+# Device config with HA token / Wi-Fi password (M2; replaced by NVS in M3)
+deckhand.conf

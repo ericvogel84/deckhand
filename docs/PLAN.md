@@ -16,6 +16,19 @@ and a word on it; press any key and it changes color. If this fails after reason
 ## Milestone 2: Home Assistant link (rough)
 **Demo:** Keys show live solar output and lock/light state and update by themselves. Pressing toggles lights/locks;
 Sonos keys do play/pause, next/previous, volume. (Wi-Fi + HA token come from a temporary git-ignored file until M3.)
+Built Mac-first (ADR-005): demoed on the Mac + real deck + real HA, then ported to the ESP32.
+
+Owner-approved layout (2026-11-30), 5 across x 3 rows:
+- Row 1: Solar now | Solar today | Front Door lock | Den Door lock | Garage Door lock
+- Row 2: Front Porch | Entrance | Living Room Lamp | Kitchen Counter | Den Lights (lights toggle)
+- Row 3: Sonos (Guest Bedroom): Previous | Play/Pause | Next | Volume - | Volume +
+- Locks: one press locks; unlocking needs a confirming second press within 3 s (key shows "UNLOCK?").
+
+- [ ] T-007 Config file parser in `deck_core`: HA URL/token, Wi-Fi, and 15 key definitions from a simple text file (unit-tested)
+- [ ] T-008 Home Assistant REST helpers in `deck_core`: parse entity-state JSON, build service-call requests (vendored cJSON; unit-tested)
+- [ ] T-009 Key behavior in `deck_core`: entity state -> key color/label; key press -> action, incl. lock unlock confirmation (unit-tested)
+- [ ] T-010 Mac bench M2: poll HA every 2 s, draw keys, handle presses on the real deck (libcurl; owner demo on the Mac)
+- [ ] T-011 ESP32: Wi-Fi + HTTP glue reusing T-007..T-009 (needs the board)
 
 ## Milestone 3: Settings web page (rough)
 **Demo:** On first boot the device creates its own Wi-Fi network; from your phone you enter home Wi-Fi + HA details.
