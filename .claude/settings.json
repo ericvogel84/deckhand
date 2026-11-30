@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(~/.claude/skills/delegate/delegate.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git stash:*)",
+      "Bash(git ls-files:*)",
+      "Bash(opencode models:*)"
+    ]
+  }
+}
