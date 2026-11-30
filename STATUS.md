@@ -14,17 +14,15 @@ _Last updated: 2026-11-30 by tech lead_
 - T-005 Mac bench test (`tools/bench`, hidapi): **owner confirmed on the real deck** — protocol, images and key presses all work. Deck is the "Original V2" (PID 0x006D, same protocol; ADR-003)
 
 ## In progress
--
+- T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: steps in tasks/T-006.md "Manual check". Passing it = M1 demo; then close M1 and plan M2.
 
 ## Next up
-- T-006 ESP32 USB host glue — reuse `sd_draw_key` with a USB-host write callback; match PID 0x0080 or 0x006D. Blocked on the board arriving ( must enable the board's host-port power GPIOs, see ADR-002)
 
 ## Open questions for the owner
 - License before going public (MIT suggested)
 
 ## Waiting on the owner
-- Buy hardware: Espressif ESP32-S3-USB-OTG board + 5V/2A USB-A power brick + USB-C-to-USB-A adapter (see ADR-002)
-- Later: flash T-001 and confirm `deckhand 0.1.0 booting` in the serial monitor
+- ESP32-S3-USB-OTG board ordered (Digi-Key). Also needed: a 5 V USB-A power brick for the board's USB_DEV plug, and a Micro-USB cable to the Mac for flashing/logs
 
 ## Notes
 - Re-run the Mac bench anytime: quit the Elgato app, then `bash tools/bench/build.sh && ~/.cache/deckhand-bench/bench 120`
