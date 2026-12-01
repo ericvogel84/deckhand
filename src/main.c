@@ -30,7 +30,7 @@
 /* The board's host port is limited to 500 mA; the deck asks for up to 500 mA. */
 #define APP_BRIGHTNESS         50
 #define APP_RETRY_DELAY_MS     2000
-#define APP_KEY_WAIT_TICKS     pdMS_TO_TICKS(100)
+#define APP_KEY_WAIT_TICKS     pdMS_TO_TICKS(25)
 
 #define APP_POLL_MS            2000
 #define APP_REPOLL_MS          400
@@ -149,7 +149,7 @@ static int draw_current_looks(key_look_t last[SD_KEY_COUNT], bool also_expire,
     xSemaphoreTake(g_state_lock, portMAX_DELAY);
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         if (also_expire) {
-            (void)key_view_confirm_expired(&g_runtime[key], now);
+            (void)key_view_expire(&g_runtime[key], now);
         }
         key_view_look(&g_config.keys[key], &g_runtime[key], now, &looks[key]);
     }
@@ -375,6 +375,9 @@ static void handle_press_item(const press_item_t *item)
 
     if (!net_wifi_is_connected()) {
         ESP_LOGW(TAG, "key %u: not on Wi-Fi, press ignored", (unsigned)key + 1);
+        xSemaphoreTake(g_state_lock, portMAX_DELAY);
+        key_view_press_failed(&g_runtime[key]);
+        xSemaphoreGive(g_state_lock);
         return;
     }
 
@@ -397,6 +400,13 @@ static void handle_press_item(const press_item_t *item)
 
     if (timing.http_status == 401) {
         log_token_rejected_once();
+    }
+
+    /* A failed service call must not keep claiming the pending look. */
+    if (timing.http_status < 200 || timing.http_status >= 300) {
+        xSemaphoreTake(g_state_lock, portMAX_DELAY);
+        key_view_press_failed(&g_runtime[key]);
+        xSemaphoreGive(g_state_lock);
     }
 
     /* Show the result of the call quickly instead of waiting for the next poll. */

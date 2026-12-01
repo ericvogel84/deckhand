@@ -15,12 +15,23 @@ extern "C" {
 #define KEY_LABEL_MAX 40
 #define KEY_CONFIRM_MS 3000
 
-/* Per-key live state: the last Home Assistant state and the unlock confirmation. */
+#define KEY_FLASH_MS          150
+#define KEY_PENDING_LIGHT_MS  3000
+#define KEY_PENDING_LOCK_MS   15000   /* Z-Wave locks are slow */
+
+/* Per-key live state: the last Home Assistant state, the unlock confirmation,
+   the press flash and the pending look waiting for Home Assistant to confirm. */
 typedef struct {
     bool have_state;            /* false until the first successful state fetch */
     ha_state_t state;
     uint32_t confirm_until_ms;  /* unlock confirmation deadline; only meaningful while confirm_active */
     bool confirm_active;
+    uint32_t flash_until_ms;    /* press flash deadline; only meaningful while flash_active */
+    bool flash_active;
+    uint32_t pending_until_ms;  /* pending look deadline; only meaningful while pending_active */
+    bool pending_active;
+    ha_state_t press_state;     /* the state when the pending press was made */
+    char pending_word[16];      /* "ON...", "LOCKING...", ... */
 } key_runtime_t;
 
 /* What one key shows. label may contain one '\n'. */
@@ -34,6 +45,10 @@ typedef struct {
     char domain[16];
     char service[32];
 } key_action_t;
+
+#define KEY_ACTION_NONE    0
+#define KEY_ACTION_CALL    1
+#define KEY_ACTION_CONFIRM 2   /* locked lock, unlock not confirmed yet */
 
 /* True for the kinds whose look depends on a Home Assistant state. */
 bool key_view_needs_state(const key_def_t *def);
@@ -52,10 +67,32 @@ void key_view_look(const key_def_t *def, const key_runtime_t *rt, uint32_t now_m
 int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key_action_t *out);
 
 /*
- * Retire the unlock confirmation if its deadline has passed at now_ms.
- * Returns true only on the call that clears an active, expired confirmation.
+ * The one place that decides what a press does. state may be NULL (unknown);
+ * *out is zeroed first.
+ *
+ * Light: light/toggle for any state. Lock: "unlocked" -> lock/lock;
+ * "locked" -> KEY_ACTION_CONFIRM, or lock/unlock when unlock_confirmed; NULL or
+ * any other state -> KEY_ACTION_NONE. Media keys: the same services as a press.
+ * KEY_NONE and sensors -> KEY_ACTION_NONE.
+ *
+ * Returns one of the KEY_ACTION_* values, or -1 when def or out is NULL.
  */
+int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_confirmed,
+                    key_action_t *out);
+
+/* The service call for the last press failed: drop the pending look (the flash, if any, stays). NULL-safe. */
+void key_view_press_failed(key_runtime_t *rt);
+
+/* Retire the unlock confirmation if its deadline has passed at now_ms.
+ * Returns true only on the call that clears an active, expired confirmation. */
 bool key_view_confirm_expired(key_runtime_t *rt, uint32_t now_ms);
+
+/*
+ * Retire whatever has run out at now_ms: flash, pending look, unlock
+ * confirmation. Returns true if anything was cleared by this call (the key's
+ * look may have changed). false for NULL.
+ */
+bool key_view_expire(key_runtime_t *rt, uint32_t now_ms);
 
 #ifdef __cplusplus
 }

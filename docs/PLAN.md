@@ -43,7 +43,7 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 - [x] T-016 Settings page extras (owner feedback): show/hide password, Discard changes, "Try press" (runs the key's real action; unlock asks to confirm)
 Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-017 ESP32: presses jump the line (sent immediately, even mid-poll) + timing logs (press -> sent -> HA reply -> redrawn) (compile-only)
-- [ ] T-018 Press feedback: key flashes on press; lights/locks show a pending look ("ON...", "LOCKING...") until HA confirms, revert after a timeout; press rules in one place (key_view) (Mac bench first, then ESP32)
+- [x] T-018 Press feedback: key flashes on press; lights/locks show a pending look ("ON...", "LOCKING...") until HA confirms, revert after a timeout; press rules in one place (key_view) (Mac bench first, then ESP32)
 - [ ] T-019 Instant updates: HA WebSocket `subscribe_entities` for just the configured entities (+ presses over the same connection), reconnect, fall back to 2 s polling (Mac bench first; likely split when written)
 - [ ] T-020 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
 - [ ] T-021 ESP32: web server on the home network (page, JSON API, streamed entity list, Try press, live Wi-Fi network scan, `deckhand.local`)

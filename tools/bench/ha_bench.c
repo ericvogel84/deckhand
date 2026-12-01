@@ -565,7 +565,7 @@ static int redraw_keys(hid_device *dev, uint32_t now)
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         key_look_t look;
 
-        (void)key_view_confirm_expired(&g_runtime[key], now);
+        (void)key_view_expire(&g_runtime[key], now);
         key_view_look(&g_config.keys[key], &g_runtime[key], now, &look);
         if (memcmp(&look, &g_last_look[key], sizeof look) == 0) {
             continue;
@@ -578,7 +578,20 @@ static int redraw_keys(hid_device *dev, uint32_t now)
     return 0;
 }
 
-static void handle_press(uint8_t key, uint32_t now)
+/* Draw one key from the current state at once, so a press flash shows without waiting for HA. */
+static int redraw_key(hid_device *dev, uint8_t key, uint32_t now)
+{
+    key_look_t look;
+
+    key_view_look(&g_config.keys[key], &g_runtime[key], now, &look);
+    if (draw_key(dev, key, &look) != 0) {
+        return -1;
+    }
+    g_last_look[key] = look;
+    return 0;
+}
+
+static void handle_press(hid_device *dev, uint8_t key, uint32_t now)
 {
     const key_def_t *def = &g_config.keys[key];
     key_action_t action;
@@ -588,6 +601,10 @@ static void handle_press(uint8_t key, uint32_t now)
         fprintf(stderr, "key %u: cannot handle press\n", (unsigned)key + 1);
         return;
     }
+
+    if (redraw_key(dev, key, now) != 0) {
+        fprintf(stderr, "warning: redrawing key %u failed\n", (unsigned)key + 1);
+    }
     if (rc == 0) {
         return;
     }
@@ -595,6 +612,9 @@ static void handle_press(uint8_t key, uint32_t now)
     int code = http_call(&action, def->entity_id);
     printf("key %u: %s.%s %s -> HTTP %d\n", (unsigned)key + 1, action.domain,
            action.service, def->entity_id, code);
+    if (code < 200 || code >= 300) {
+        key_view_press_failed(&g_runtime[key]);
+    }
     if (code == 401) {
         print_token_rejected_once();
     }
@@ -604,7 +624,7 @@ static void handle_press(uint8_t key, uint32_t now)
     g_next_poll_ms = now + BENCH_REPOLL_MS;
 }
 
-static void handle_key_report(const uint8_t *report, size_t len,
+static void handle_key_report(hid_device *dev, const uint8_t *report, size_t len,
                               bool prev[SD_KEY_COUNT], uint32_t now)
 {
     bool current[SD_KEY_COUNT];
@@ -623,7 +643,7 @@ static void handle_key_report(const uint8_t *report, size_t len,
 
     for (int i = 0; i < count; i++) {
         if (events[i].pressed) {
-            handle_press(events[i].key, now);
+            handle_press(dev, events[i].key, now);
         }
     }
     memcpy(prev, current, sizeof current);
@@ -676,7 +696,7 @@ static void run_loop(hid_device *dev)
             break;
         }
         if (len > 0) {
-            handle_key_report(input, (size_t)len, prev, now);
+            handle_key_report(dev, input, (size_t)len, prev, now);
         }
 
         if (redraw_keys(dev, now) != 0) {

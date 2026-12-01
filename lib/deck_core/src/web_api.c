@@ -671,25 +671,6 @@ bool web_press_needs_state(const key_def_t *def)
     return def != NULL && def->kind == KEY_LOCK;
 }
 
-static int action_call(key_action_t *out, const char *domain, const char *service)
-{
-    copy_text(out->domain, sizeof out->domain, domain);
-    copy_text(out->service, sizeof out->service, service);
-    return WEB_PRESS_CALL;
-}
-
-/* The service for a lock: same rules as key_view_press, with confirm in place of a second press. */
-static int lock_action(const ha_state_t *state, bool confirm, key_action_t *out)
-{
-    if (strcmp(state->state, "unlocked") == 0) {
-        return action_call(out, "lock", "lock");
-    }
-    if (strcmp(state->state, "locked") == 0) {
-        return confirm ? action_call(out, "lock", "unlock") : WEB_PRESS_CONFIRM;
-    }
-    return WEB_PRESS_NOTHING;
-}
-
 int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
                      key_action_t *out)
 {
@@ -698,28 +679,11 @@ int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm
     }
     memset(out, 0, sizeof *out);
 
-    switch (def->kind) {
-    case KEY_NONE:
-    case KEY_SENSOR:
-        return WEB_PRESS_NOTHING;
-    case KEY_LIGHT:
-        return action_call(out, "light", "toggle");
-    case KEY_LOCK:
-        if (state == NULL) {
-            return -1;
-        }
-        return lock_action(state, confirm, out);
-    case KEY_MEDIA_PREV:
-        return action_call(out, "media_player", "media_previous_track");
-    case KEY_MEDIA_PLAY_PAUSE:
-        return action_call(out, "media_player", "media_play_pause");
-    case KEY_MEDIA_NEXT:
-        return action_call(out, "media_player", "media_next_track");
-    case KEY_MEDIA_VOL_DOWN:
-        return action_call(out, "media_player", "volume_down");
-    case KEY_MEDIA_VOL_UP:
-        return action_call(out, "media_player", "volume_up");
-    default:
-        return WEB_PRESS_NOTHING;
+    if (def->kind == KEY_LOCK && state == NULL) {
+        return -1;
     }
+
+    /* The deck and the settings page share one rule function; the KEY_ACTION_*
+       and WEB_PRESS_* values are the same numbers. */
+    return key_view_action(def, state, confirm, out);
 }
