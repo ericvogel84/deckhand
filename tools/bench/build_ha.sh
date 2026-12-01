@@ -8,9 +8,9 @@ cd "$(dirname "$0")/../.."
 HIDAPI="$(brew --prefix hidapi)"
 OUT="$HOME/.cache/deckhand-bench"
 mkdir -p "$OUT"
-cc -std=c99 -Wall -Wextra -O1 \
-  -I lib/deck_core/include -I "$HIDAPI/include/hidapi" \
-  tools/bench/ha_bench.c lib/deck_core/src/*.c \
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -O1 \
+  -I lib/deck_core/include -I tools/bench -I "$HIDAPI/include/hidapi" \
+  tools/bench/ha_bench.c tools/bench/ws_link.c tools/bench/ws_client.c lib/deck_core/src/*.c \
   -L "$HIDAPI/lib" -lhidapi -lcurl -lm \
   -Wl,-rpath,"$HIDAPI/lib" \
   -o "$OUT/ha_bench"

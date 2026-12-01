@@ -8,6 +8,6 @@ OUT="$HOME/.cache/deckhand-bench"
 mkdir -p "$OUT"
 cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -O1 \
   -I lib/deck_core/include -I tools/bench \
-  tools/bench/ws_probe.c tools/bench/ws_client.c lib/deck_core/src/*.c \
+  tools/bench/ws_probe.c tools/bench/ws_link.c tools/bench/ws_client.c lib/deck_core/src/*.c \
   -lm -o "$OUT/ws_probe"
 echo "built $OUT/ws_probe"
