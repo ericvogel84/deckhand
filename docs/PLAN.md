@@ -28,7 +28,7 @@ Owner-approved layout (2026-11-30), 5 across x 3 rows:
 - [x] T-008 Home Assistant REST helpers in `deck_core`: parse entity-state JSON, build service-call requests (vendored cJSON; unit-tested)
 - [x] T-009 Key behavior in `deck_core`: entity state -> key color/label; key press -> action, incl. lock unlock confirmation (unit-tested)
 - [x] T-010 Mac bench M2: poll HA every 2 s, draw keys, handle presses on the real deck (libcurl; owner demo on the Mac)
-- [ ] T-011 ESP32: Wi-Fi + HTTP glue reusing T-007..T-009 (needs the board)
+- [ ] T-011 ESP32: Wi-Fi + HTTP glue reusing T-007..T-009 (code done; owner board test pending, `bash tools/flash.sh`)
 
 ## Milestone 3: Settings web page (rough)
 **Demo:** On first boot the device creates its own Wi-Fi network; from your phone you enter home Wi-Fi + HA details.

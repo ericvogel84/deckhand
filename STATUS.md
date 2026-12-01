@@ -14,15 +14,17 @@ _Last updated: 2026-11-30 by tech lead_
 - T-005 Mac bench test (`tools/bench`, hidapi): **owner confirmed on the real deck** — protocol, images and key presses all work. Deck is the "Original V2" (PID 0x006D, same protocol; ADR-003)
 
 ## In progress
-- M2 (Home Assistant): T-007..T-010 done; **owner confirmed the M2 demo on the Mac** (real deck + real HA). Only T-011 (ESP32 Wi-Fi/HTTP glue) left, needs the board.
-- T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: steps in tasks/T-006.md "Manual check". Passing it = M1 demo; then close M1 and plan M2.
+- M2 (Home Assistant): T-007..T-010 done; **owner confirmed the M2 demo on the Mac** (real deck + real HA). T-011 (ESP32 Wi-Fi/HTTP firmware) code done + reviewed; needs the board.
+- T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
+- M3 (settings web page): break into tickets; hardware-free parts (config writer, form parsing, page) first
 
 ## Open questions for the owner
 - License before going public (MIT suggested)
 
 ## Waiting on the owner
+- Add `wifi_ssid` / `wifi_password` (2.4 GHz) to ~/.config/deckhand/deckhand.conf before the board test
 - ESP32-S3-USB-OTG board ordered (Digi-Key). Also needed: a 5 V USB-A power brick for the board's USB_DEV plug, and a Micro-USB cable to the Mac for flashing/logs
 
 ## Notes
@@ -32,6 +34,8 @@ _Last updated: 2026-11-30 by tech lead_
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
 ## Risks / lessons
+- Firmware build files: ESP-IDF evaluates component CMakeLists once in script mode with the repo as binary dir; never generate files there without `if(NOT CMAKE_BUILD_EARLY_EXPANSION)`.
+- Owner builds with real secrets use a separate build dir (tools/flash.sh → ~/.cache/pio-build/deckhand-owner; developer agents denied).
 - Running `delegate.sh` directly from the network volume sometimes fails with "permission denied"; run it as `bash ~/.claude/skills/delegate/delegate.sh ...`.
 - Repo is on a volume that can't execute binaries → builds go to ~/.cache/pio-build/deckhand (set in platformio.ini).
 - ESP32 USB host driving the Stream Deck is unproven; M1 decides ESP32 vs Raspberry Pi.
