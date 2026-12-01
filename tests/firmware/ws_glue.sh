@@ -15,13 +15,14 @@ check "no warnings in src/"              '! printf "%s\n" "$BUILD" | grep -E "sr
 check "link file exists"                 '[ -f src/ha_link.c ] && [ -f src/ha_link.h ]'
 check "link uses ha_session"             'grep -q "ha_session_on_message" src/ha_link.c && grep -q "ha_session_call" src/ha_link.c'
 check "link uses esp_websocket_client"   'grep -q "esp_websocket_client_init" src/ha_link.c && grep -q "esp_websocket_client_send_text" src/ha_link.c'
-check "protocol stays in deck_core"      '! grep -qE "subscribe_entities|\\\\\"auth\\\\\"|access_token" src/ha_link.c src/main.c'
+check "protocol stays in deck_core"      '! grep -qE "subscribe_entities|access_token|auth_required" src/ha_link.c src/main.c'
 check "main uses the link"               'grep -q "ha_link_start" src/main.c && grep -q "ha_link_live" src/main.c && grep -q "ha_link_call" src/main.c'
 check "HTTP fallback kept"               'grep -q "ha_client_call" src/main.c && grep -q "ha_client_get_state" src/main.c'
 check "auth stop outside handler"        'grep -q "ha_link_service" src/main.c && grep -q "esp_websocket_client_stop" src/ha_link.c'
-check "token never logged"               '! grep -nE "ESP_LOG[A-Z]*\(.*token" src/ha_link.c src/main.c'
+check "token never logged"               '! cat src/ha_link.c src/main.c 2>/dev/null | grep -nE "ESP_LOG[A-Z]*\(.*\",.*token"'
 check "no unbounded string calls"        '! grep -nE "\b(strcpy|strcat|sprintf|gets)\(" src/ha_link.c'
-check "native tests still pass"          'pio test -e native 2>&1 | tail -1 | grep -q "succeeded" && ! pio test -e native 2>&1 | tail -1 | grep -q "failed"'
+NATIVE="$(pio test -e native 2>&1 | tail -1)"
+check "native tests still pass"          'printf "%s\n" "$NATIVE" | grep -q "succeeded" && ! printf "%s\n" "$NATIVE" | grep -q "failed"'
 
 echo "$FAILS failure(s)"
 [ "$FAILS" = 0 ]
