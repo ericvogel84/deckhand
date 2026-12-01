@@ -471,6 +471,7 @@ int wsc_read(char *buf, size_t size, size_t *len, int timeout_ms, char *err,
         timeout_ms = 0;
     }
     int64_t deadline = now_ms() + timeout_ms;
+    bool received_once = false;   /* a 0 ms read must still check the socket once (non-blocking) */
 
     for (;;) {
         while (g_rlen > 0) {
@@ -497,9 +498,10 @@ int wsc_read(char *buf, size_t size, size_t *len, int timeout_ms, char *err,
         }
 
         int left = remaining_ms(deadline);
-        if (left == 0) {
+        if (left == 0 && received_once) {
             return 0;
         }
+        received_once = true;
 
         int got = receive_more(left, err, err_size);
         if (got < 0) {

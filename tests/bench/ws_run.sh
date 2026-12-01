@@ -103,5 +103,17 @@ check "ha_bench no warnings"       '! printf "%s" "$HA_BUILD" | grep -v "^ld: wa
 check "probe uses ws_link"         'grep -q "ws_link.h" tools/bench/ws_probe.c && ! grep -q "wsc_" tools/bench/ws_probe.c'
 check "bench uses ws_link"         'grep -q "ws_link.h" tools/bench/ha_bench.c'
 
+# 8. the link driven like ha_bench: wsl_step(now, 0) only. Must still go live and get a call result.
+ZW="$HOME/.cache/deckhand-bench/link_zero_wait"
+cc -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -O1 -I lib/deck_core/include -I tools/bench \
+  tests/bench/link_zero_wait.c tools/bench/ws_link.c tools/bench/ws_client.c lib/deck_core/src/*.c -lm -o "$ZW" \
+  2> "$TMP/zw_build"; RC8B=$?
+check "zero-wait harness builds"   '[ "$RC8B" = 0 ]'
+start_ha "$TMP/ha8.log"
+"$ZW" "http://127.0.0.1:$PORT" test-token 3 > "$TMP/out8" 2>&1; RC8=$?
+check "zero-wait: subscribed"      'has "$TMP/out8" "subscribed 3"'
+check "zero-wait: goes live"       'has "$TMP/out8" "live"'
+check "zero-wait: call result"     '[ "$RC8" = 0 ] && has "$TMP/out8" "result ok"'
+
 echo "$FAILS failure(s)"
 [ "$FAILS" = 0 ]
