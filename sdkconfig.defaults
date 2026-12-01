@@ -4,3 +4,5 @@ CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # Main task runs drawing (TinyJPEG needs ~4.5 KB stack).
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Wi-Fi + HTTP(S) push the app past 1 MB: use the 1.5 MB single-app partition table (8 MB flash).
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y

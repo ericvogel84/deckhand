@@ -256,6 +256,21 @@
           "action": "shell",
           "resource": "*deckhand.conf",
           "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.cache/pio-build/deckhand-owner/**",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand-owner*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*tools/flash.sh*",
+          "effect": "deny"
         }
       ]
     },
@@ -513,6 +528,21 @@
         {
           "action": "shell",
           "resource": "*deckhand.conf",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "~/.cache/pio-build/deckhand-owner/**",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*deckhand-owner*",
+          "effect": "deny"
+        },
+        {
+          "action": "shell",
+          "resource": "*tools/flash.sh*",
           "effect": "deny"
         }
       ]
