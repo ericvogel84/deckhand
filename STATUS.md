@@ -18,7 +18,7 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). Next: T-012 settings writer
+- M3 planned (T-012..T-018, ADR-006). T-012 done. Next: T-013 web API JSON (must validate URL scheme/trailing slash/entity domain, see T-012 notes)
 
 ## Open questions for the owner
 - License before going public (MIT suggested)

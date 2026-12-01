@@ -302,3 +302,185 @@ const char *key_kind_name(key_kind_t kind)
     }
     return "none";
 }
+
+/*
+ * A value reads back as written when it is NUL-terminated within its field,
+ * does not start or end with a blank (the parser trims those) and holds no
+ * line break (the parser stops at one).
+ */
+static bool value_writable(const char *field, size_t size)
+{
+    const char *nul = memchr(field, '\0', size);
+
+    if (nul == NULL) {
+        return false;
+    }
+
+    size_t len = (size_t)(nul - field);
+    if (len == 0) {
+        return true;
+    }
+    if (is_blank(field[0]) || is_blank(field[len - 1])) {
+        return false;
+    }
+
+    for (size_t i = 0; i < len; i++) {
+        if (field[i] == '\r' || field[i] == '\n') {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* An entity id is the second word of a key value: non-empty, no blanks. */
+static bool entity_writable(const char *field, size_t size)
+{
+    const char *nul = memchr(field, '\0', size);
+
+    if (nul == NULL || nul == field) {
+        return false;
+    }
+
+    for (const char *ch = field; ch < nul; ch++) {
+        if (is_blank(*ch) || *ch == '\r' || *ch == '\n') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool kind_is_known(key_kind_t kind)
+{
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (KINDS[i].kind == kind) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool config_writable(const deck_config_t *cfg)
+{
+    if (!value_writable(cfg->ha_url, sizeof cfg->ha_url) ||
+        !value_writable(cfg->ha_token, sizeof cfg->ha_token) ||
+        !value_writable(cfg->wifi_ssid, sizeof cfg->wifi_ssid) ||
+        !value_writable(cfg->wifi_password, sizeof cfg->wifi_password)) {
+        return false;
+    }
+
+    for (size_t i = 0; i < SD_KEY_COUNT; i++) {
+        const key_def_t *key = &cfg->keys[i];
+
+        if (key->kind == KEY_NONE) {
+            continue; /* Text left over in an unused key is not written. */
+        }
+        if (!kind_is_known(key->kind) ||
+            !entity_writable(key->entity_id, sizeof key->entity_id) ||
+            !value_writable(key->label, sizeof key->label)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Appends to the caller's buffer without ever writing past size. */
+typedef struct {
+    char *out;
+    size_t size;
+    size_t len;
+    bool overflow;
+} writer_t;
+
+static void writer_put(writer_t *writer, const char *text, size_t len)
+{
+    if (writer->overflow) {
+        return;
+    }
+    if (len >= writer->size || writer->len > writer->size - 1 - len) {
+        writer->overflow = true;
+        return;
+    }
+
+    memcpy(writer->out + writer->len, text, len);
+    writer->len += len;
+}
+
+static void writer_puts(writer_t *writer, const char *text)
+{
+    writer_put(writer, text, strlen(text));
+}
+
+static void put_setting(writer_t *writer, const char *name, const char *value)
+{
+    writer_puts(writer, name);
+    writer_puts(writer, " = ");
+    writer_puts(writer, value);
+    writer_puts(writer, "\n");
+}
+
+static void put_key(writer_t *writer, int number, const key_def_t *key)
+{
+    char name[8];
+    int name_len = snprintf(name, sizeof name, "key%d", number);
+
+    if (name_len < 0 || (size_t)name_len >= sizeof name) {
+        writer->overflow = true;
+        return;
+    }
+
+    writer_put(writer, name, (size_t)name_len);
+    writer_puts(writer, " = ");
+    writer_puts(writer, key_kind_name(key->kind));
+    writer_puts(writer, " ");
+    writer_puts(writer, key->entity_id);
+    if (key->label[0] != '\0') {
+        writer_puts(writer, " ");
+        writer_puts(writer, key->label);
+    }
+    writer_puts(writer, "\n");
+}
+
+int deck_config_format(const deck_config_t *cfg, char *out, size_t size)
+{
+    if (out != NULL && size > 0) {
+        out[0] = '\0';
+    }
+    if (cfg == NULL || out == NULL || !config_writable(cfg)) {
+        return -1;
+    }
+    if (size == 0) {
+        return -2;
+    }
+
+    writer_t writer = {out, size, 0, false};
+
+    writer_puts(&writer, "# deckhand settings\n");
+    if (cfg->ha_url[0] != '\0') {
+        put_setting(&writer, "ha_url", cfg->ha_url);
+    }
+    if (cfg->ha_token[0] != '\0') {
+        put_setting(&writer, "ha_token", cfg->ha_token);
+    }
+    if (cfg->wifi_ssid[0] != '\0') {
+        put_setting(&writer, "wifi_ssid", cfg->wifi_ssid);
+    }
+    if (cfg->wifi_password[0] != '\0') {
+        put_setting(&writer, "wifi_password", cfg->wifi_password);
+    }
+
+    for (int number = 1; number <= SD_KEY_COUNT; number++) {
+        const key_def_t *key = &cfg->keys[number - 1];
+
+        if (key->kind != KEY_NONE) {
+            put_key(&writer, number, key);
+        }
+    }
+
+    if (writer.overflow) {
+        out[0] = '\0';
+        return -2;
+    }
+
+    out[writer.len] = '\0';
+    return (int)writer.len;
+}

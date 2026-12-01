@@ -17,6 +17,9 @@ extern "C" {
 #define CFG_LABEL_MAX    16
 /* All sizes include the NUL terminator: a value may be at most MAX-1 characters. */
 
+/* Big enough for any valid config written by deck_config_format. */
+#define CFG_TEXT_MAX 4096
+
 /* What one key shows or does. */
 typedef enum {
     KEY_NONE = 0, KEY_SENSOR, KEY_LIGHT, KEY_LOCK,
@@ -54,6 +57,16 @@ typedef struct {
  * fit, always NUL-terminated). err is cleared at the start of parsing.
  */
 int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t err_size);
+
+/*
+ * Write cfg as the text that deck_config_parse reads (see its comment).
+ *
+ * Returns the text length (excluding the NUL) on success; -1 for NULL args or
+ * settings that cannot be written so that they read back the same; -2 if out
+ * is too small. On any failure out[0] is '\0' (when out != NULL and size > 0).
+ * Strings that are empty are left out, and so are KEY_NONE keys.
+ */
+int deck_config_format(const deck_config_t *cfg, char *out, size_t size);
 
 /*
  * The config-file word for kind ("sensor", "light", ...), or "none" for
