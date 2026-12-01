@@ -22,6 +22,7 @@
 #include "deck_draw.h"
 #include "deck_usb.h"
 #include "ha_client.h"
+#include "ha_link.h"
 #include "key_view.h"
 #include "net_wifi.h"
 #include "press_timing.h"
@@ -35,6 +36,8 @@
 #define APP_POLL_MS            2000
 #define APP_REPOLL_MS          400
 #define APP_WIFI_RETRY_MS      1000
+/* ha_link_service() must run at least this often; it caps the HA task's wait. */
+#define APP_SERVICE_MS         250
 
 /* How long a press keeps waiting for a redraw before its timestamp is dropped. */
 #define APP_REDRAW_WAIT_MS     10000
@@ -413,31 +416,170 @@ static void handle_press_item(const press_item_t *item)
     g_next_poll_ms = now_ms() + APP_REPOLL_MS;
 }
 
+/* A state pushed over the WebSocket updates every key that shows this entity. */
+static void on_ws_state(const char *entity_id, const ha_state_t *state)
+{
+    if (entity_id == NULL || state == NULL) {
+        return;
+    }
+
+    xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        if (!key_view_needs_state(&g_config.keys[key])) {
+            continue;
+        }
+        if (strcmp(g_config.keys[key].entity_id, entity_id) != 0) {
+            continue;
+        }
+        g_runtime[key].state = *state;
+        g_runtime[key].have_state = true;
+    }
+    xSemaphoreGive(g_state_lock);
+}
+
+static void on_ws_result(uint8_t key, bool ok, uint32_t pressed_ms, const char *error)
+{
+    uint32_t elapsed;
+
+    if (key >= SD_KEY_COUNT) {
+        ESP_LOGW(TAG, "ws: result for unknown key %u", (unsigned)key + 1);
+        return;
+    }
+
+    elapsed = press_timing_elapsed(pressed_ms, now_ms());
+    if (ok) {
+        ESP_LOGI(TAG, "key %u: %s -> ok (ws, %u ms)", (unsigned)key + 1,
+                 g_config.keys[key].entity_id, (unsigned)elapsed);
+        return;
+    }
+
+    ESP_LOGW(TAG, "key %u: %s -> failed (ws, %u ms): %s", (unsigned)key + 1,
+             g_config.keys[key].entity_id, (unsigned)elapsed,
+             error != NULL && error[0] != '\0' ? error : "unknown");
+    xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    key_view_press_failed(&g_runtime[key]);
+    xSemaphoreGive(g_state_lock);
+}
+
+/* Start the WebSocket link for the unique entities the keys need.
+ * Returns true once the attempt is done (or there is nothing to subscribe),
+ * so ha_task never tries again. The entity pointers stay valid: the config is
+ * not modified after startup. */
+static bool start_ws_link(void)
+{
+    const char *ids[SD_KEY_COUNT];
+    size_t count = 0;
+    int rc;
+
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        const key_def_t *def = &g_config.keys[key];
+        bool seen = false;
+
+        if (!key_view_needs_state(def)) {
+            continue;
+        }
+        for (size_t i = 0; i < count; i++) {
+            if (strcmp(ids[i], def->entity_id) == 0) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        ids[count++] = def->entity_id;
+    }
+
+    if (count == 0) {
+        return true;
+    }
+
+    rc = ha_link_start(g_config.ha_url, g_config.ha_token, ids, count, on_ws_state,
+                       on_ws_result);
+    if (rc == -3) {
+        ESP_LOGI(TAG, "ws: https not supported, using HTTP");
+    } else if (rc != 0) {
+        ESP_LOGW(TAG, "ws: could not start the WebSocket link, using HTTP");
+    }
+    return true;
+}
+
+/* Send one press over the live link. False when it has to go over HTTP instead. */
+static bool handle_press_ws(const press_item_t *item)
+{
+    uint8_t key = item->key;
+
+    if (!net_wifi_is_connected()) {
+        return false;
+    }
+    if (ha_link_call(key, item->action.domain, item->action.service,
+                     g_config.keys[key].entity_id, item->pressed_ms) != 0) {
+        return false;
+    }
+    ESP_LOGI(TAG, "key %u: %s -> sent (ws)", (unsigned)key + 1,
+             g_config.keys[key].entity_id);
+    return true;
+}
+
 static void ha_task(void *arg)
 {
+    bool link_tried = false;
+    bool was_live = false;
+
     (void)arg;
 
     g_next_poll_ms = now_ms();
 
     for (;;) {
-        uint32_t now = now_ms();
-        int32_t wait_ms = (int32_t)(g_next_poll_ms - now);
+        ha_link_service();
+
+        if (!link_tried && net_wifi_is_connected()) {
+            link_tried = start_ws_link();
+        }
+
+        bool live = ha_link_live();
+
+        if (was_live && !live) {
+            /* Catch up right away with what changed while the link was live. */
+            g_next_poll_ms = now_ms();
+        }
+        was_live = live;
+
         TickType_t wait_ticks = 0;
         press_item_t item;
 
-        if (wait_ms > 0) {
-            wait_ticks = pdMS_TO_TICKS((uint32_t)wait_ms);
-            if (wait_ticks == 0) {
-                wait_ticks = 1;
+        if (live) {
+            /* No polling: only service the link and take presses. */
+            wait_ticks = pdMS_TO_TICKS(APP_SERVICE_MS);
+        } else {
+            uint32_t now = now_ms();
+            int32_t wait_ms = (int32_t)(g_next_poll_ms - now);
+
+            if (wait_ms > 0) {
+                uint32_t capped_ms = (uint32_t)wait_ms < APP_SERVICE_MS
+                                         ? (uint32_t)wait_ms
+                                         : APP_SERVICE_MS;
+
+                wait_ticks = pdMS_TO_TICKS(capped_ms);
+                if (wait_ticks == 0) {
+                    wait_ticks = 1;
+                }
             }
         }
 
         if (xQueueReceive(g_press_queue, &item, wait_ticks) == pdTRUE) {
+            if (live && handle_press_ws(&item)) {
+                continue;
+            }
             handle_press_item(&item);
             continue;
         }
 
-        now = now_ms();
+        if (live) {
+            continue;
+        }
+
+        uint32_t now = now_ms();
         if ((int32_t)(now - g_next_poll_ms) < 0) {
             continue;
         }

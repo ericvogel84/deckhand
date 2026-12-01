@@ -49,7 +49,7 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-019c Bench WebSocket client + `ws_probe` tool: login, subscribe, live states, calls, reconnect with backoff (tested against a fake HA, no deck needed)
 - [x] T-019e Mac bench uses it: instant updates + presses on one connection, 2 s polling fallback while the WebSocket is down (owner demo on the Mac)
 - [x] T-019d `ha_session` in deck_core: the HA WebSocket conversation (login, subscribe, events, call results per key) as pure, unit-tested C
-- [ ] T-019f ESP32 over WebSocket (`esp_websocket_client` + `ha_session`), same behavior as T-019e (compile-only)
+- [x] T-019f ESP32 over WebSocket (`esp_websocket_client` + `ha_session`), same behavior as T-019e (compile-only)
 - [ ] T-020 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
 - [ ] T-021 ESP32: web server on the home network (page, JSON API, streamed entity list, Try press, live Wi-Fi network scan, `deckhand.local`)
 - [ ] T-022 Setup page (one HTML/JS file): Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)

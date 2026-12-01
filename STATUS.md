@@ -11,15 +11,16 @@ _Last updated: 2026-12-01 by tech lead (session wrap, 2nd session of the day)_
 - T-019d `ha_session` in deck_core: HA WebSocket conversation as pure, unit-tested C (first-attempt accept, 216 tests).
 - Allow list extended with the project test/build scripts (owner approved).
 
+- T-019f ESP32 over WebSocket (`src/ha_link.c`): live states + presses over one connection, HTTP fallback.
+  First-attempt accept + 2 tech-lead line fixes. Compile-only; board test adds T-019f "Manual check".
+
 ## In progress
-- **T-019f ESP32 over WebSocket: draft only** (`tasks/T-019f.md` holds the checked library facts + design). Committed
-  config: `esp_websocket_client` 1.8.0 dependency + CMake requirement (firmware builds). `tests/firmware/ws_glue.sh`
-  drafted, not run; fix its two fragile checks (listed in the ticket) before use. Then write the full ticket and delegate.
-- Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`).
+- Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`)
+  and now T-019f (tasks/T-019f.md "Manual check").
 
 ## Next up
-1. Finish T-019f ticket + tests, delegate (compile-only).
-2. T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
+1. T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
+2. Owner to approve adding `Bash(bash tests/firmware/ws_glue.sh)` to `.claude/settings.json` (my edit was blocked).
 
 ## Open questions for the owner
 - Emulator trial (esp-emulator) before T-020..T-023? License before going public (MIT suggested).
@@ -33,7 +34,7 @@ _Last updated: 2026-12-01 by tech lead (session wrap, 2nd session of the day)_
 - Real settings: `~/.config/deckhand/deckhand.conf` (outside repo, mode 600, developer agents denied). HA: http://homeassistant.local.
 - Mac bench: quit the Elgato app, `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`.
 - Tests: `pio test -e native` (216), `bash tests/bench/ws_run.sh` (38), `bash tests/webdev/run.sh` (41),
-  `node --test tests/web/` (10), `bash tests/web/page.sh` (17).
+  `node --test tests/web/` (10), `bash tests/web/page.sh` (17), `bash tests/firmware/ws_glue.sh` (12).
 
 ## Risks / lessons
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
