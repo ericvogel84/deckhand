@@ -11,7 +11,7 @@ static bool is_lower_alnum(char ch)
 }
 
 /* Entity ids: [a-z0-9_.], exactly one '.' and it is neither first nor last. */
-static bool valid_entity_id(const char *entity_id)
+bool ha_valid_entity_id(const char *entity_id)
 {
     if (entity_id == NULL || entity_id[0] == '\0') {
         return false;
@@ -147,7 +147,7 @@ int ha_state_path(const char *entity_id, char *out, size_t size)
 {
     clear_output(out, size);
 
-    if (out == NULL || size == 0 || !valid_entity_id(entity_id)) {
+    if (out == NULL || size == 0 || !ha_valid_entity_id(entity_id)) {
         return -1;
     }
 
@@ -161,7 +161,7 @@ int ha_service_request(const char *domain, const char *service, const char *enti
     clear_output(body, body_size);
 
     if (path == NULL || path_size == 0 || body == NULL || body_size == 0 ||
-        !valid_name(domain) || !valid_name(service) || !valid_entity_id(entity_id)) {
+        !valid_name(domain) || !valid_name(service) || !ha_valid_entity_id(entity_id)) {
         return -1;
     }
 

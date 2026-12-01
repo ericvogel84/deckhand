@@ -1,6 +1,7 @@
 #ifndef HA_API_H
 #define HA_API_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #ifdef __cplusplus
@@ -66,6 +67,12 @@ int ha_service_request(const char *domain, const char *service, const char *enti
  * greater than 0.
  */
 int ha_auth_header(const char *token, char *out, size_t size);
+
+/*
+ * True if entity_id is a safe Home Assistant entity id: non-empty lowercase
+ * letters, digits, '_' and '.', with exactly one '.', neither first nor last.
+ */
+bool ha_valid_entity_id(const char *entity_id);
 
 #ifdef __cplusplus
 }

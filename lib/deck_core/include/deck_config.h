@@ -74,6 +74,18 @@ int deck_config_format(const deck_config_t *cfg, char *out, size_t size);
  */
 const char *key_kind_name(key_kind_t kind);
 
+/*
+ * The kind for a config-file word ("sensor", "light", ...). Returns KEY_NONE
+ * for "none", NULL and for names that are not a known kind.
+ */
+key_kind_t key_kind_from_name(const char *name);
+
+/*
+ * The Home Assistant domain an entity id of this kind lives in ("sensor",
+ * "light", "lock", "media_player"), or "" for KEY_NONE and unknown kinds.
+ */
+const char *key_kind_domain(key_kind_t kind);
+
 #ifdef __cplusplus
 }
 #endif

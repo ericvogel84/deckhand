@@ -1,0 +1,545 @@
+#include "web_api.h"
+
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "../third_party/cJSON.h"
+
+/* A slice of the caller's text; not NUL-terminated. */
+typedef struct {
+    const char *text;
+    size_t len;
+} span_t;
+
+static bool is_blank(char ch)
+{
+    return ch == ' ' || ch == '\t';
+}
+
+/* Trim spaces and tabs at both ends of a NUL-terminated value. */
+static span_t trim(const char *value)
+{
+    size_t len = strlen(value);
+    size_t start = 0;
+
+    while (start < len && is_blank(value[start])) {
+        start++;
+    }
+    while (len > start && is_blank(value[len - 1])) {
+        len--;
+    }
+
+    const span_t span = {value + start, len - start};
+    return span;
+}
+
+static bool span_has_control(span_t span)
+{
+    for (size_t i = 0; i < span.len; i++) {
+        if ((unsigned char)span.text[i] < 0x20) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool span_starts_with(span_t span, const char *prefix)
+{
+    size_t len = strlen(prefix);
+
+    return span.len >= len && memcmp(span.text, prefix, len) == 0;
+}
+
+static bool span_equals(span_t span, const char *word)
+{
+    size_t len = strlen(word);
+
+    return span.len == len && memcmp(span.text, word, len) == 0;
+}
+
+static void clear_output(char *out, size_t size)
+{
+    if (out != NULL && size > 0) {
+        out[0] = '\0';
+    }
+}
+
+/* Copy at most dst_size-1 characters and always NUL-terminate. */
+static void copy_text(char *dst, size_t dst_size, const char *src)
+{
+    size_t len = 0;
+
+    while (len + 1 < dst_size && src[len] != '\0') {
+        len++;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+/* Store a span, zero-filling the rest of the field so no old text survives. */
+static void write_field(char *dst, size_t dst_size, span_t span)
+{
+    memcpy(dst, span.text, span.len);
+    memset(dst + span.len, 0, dst_size - span.len);
+}
+
+static int failf(char *err, size_t err_size, const char *fmt, ...)
+{
+    if (err != NULL && err_size > 0) {
+        va_list args;
+        va_start(args, fmt);
+        vsnprintf(err, err_size, fmt, args);
+        va_end(args);
+    }
+    return -1;
+}
+
+static int fail(char *err, size_t err_size, const char *message)
+{
+    return failf(err, err_size, "%s", message);
+}
+
+/* ---------- settings -> JSON ---------- */
+
+static cJSON *key_to_json(const key_def_t *key)
+{
+    cJSON *object = cJSON_CreateObject();
+    if (object == NULL) {
+        return NULL;
+    }
+
+    const bool none = key->kind == KEY_NONE;
+    const char *kind = key_kind_name(key->kind);
+    const char *entity_id = none ? "" : key->entity_id;
+    const char *label = none ? "" : key->label;
+
+    if (cJSON_AddStringToObject(object, "kind", kind) == NULL ||
+        cJSON_AddStringToObject(object, "entity_id", entity_id) == NULL ||
+        cJSON_AddStringToObject(object, "label", label) == NULL) {
+        cJSON_Delete(object);
+        return NULL;
+    }
+    return object;
+}
+
+static cJSON *config_to_cjson(const deck_config_t *cfg)
+{
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return NULL;
+    }
+
+    cJSON *keys = NULL;
+    bool ok = cJSON_AddStringToObject(root, "ha_url", cfg->ha_url) != NULL &&
+              cJSON_AddBoolToObject(root, "ha_token_set", cfg->ha_token[0] != '\0') != NULL &&
+              cJSON_AddStringToObject(root, "wifi_ssid", cfg->wifi_ssid) != NULL &&
+              cJSON_AddBoolToObject(root, "wifi_password_set", cfg->wifi_password[0] != '\0') !=
+                  NULL;
+
+    if (ok) {
+        keys = cJSON_AddArrayToObject(root, "keys");
+        ok = keys != NULL;
+    }
+
+    for (size_t i = 0; ok && i < SD_KEY_COUNT; i++) {
+        cJSON *item = key_to_json(&cfg->keys[i]);
+
+        ok = item != NULL && cJSON_AddItemToArray(keys, item);
+        if (item != NULL && !ok) {
+            cJSON_Delete(item);
+        }
+    }
+
+    if (!ok) {
+        cJSON_Delete(root);
+        return NULL;
+    }
+    return root;
+}
+
+/* Copy a JSON text into out; shared by the config and state writers. */
+static int write_json(cJSON *root, char *out, size_t size)
+{
+    char *text = cJSON_PrintUnformatted(root);
+    if (text == NULL) {
+        return -1;
+    }
+
+    int rc = -2;
+    size_t len = strlen(text);
+
+    if (len + 1 <= size) {
+        memcpy(out, text, len + 1);
+        rc = (int)len;
+    }
+
+    cJSON_free(text);
+    return rc;
+}
+
+int web_config_to_json(const deck_config_t *cfg, char *out, size_t size)
+{
+    clear_output(out, size);
+    if (cfg == NULL || out == NULL) {
+        return -1;
+    }
+    if (size == 0) {
+        return -2;
+    }
+
+    cJSON *root = config_to_cjson(cfg);
+    if (root == NULL) {
+        return -1;
+    }
+
+    int rc = write_json(root, out, size);
+    cJSON_Delete(root);
+
+    if (rc < 0) {
+        out[0] = '\0';
+    }
+    return rc;
+}
+
+/* ---------- JSON -> settings ---------- */
+
+/* Copy cfg's text into a zeroed struct, so bytes after each NUL stay zero. */
+static void copy_config(const deck_config_t *src, deck_config_t *dst)
+{
+    memset(dst, 0, sizeof *dst);
+    copy_text(dst->ha_url, sizeof dst->ha_url, src->ha_url);
+    copy_text(dst->ha_token, sizeof dst->ha_token, src->ha_token);
+    copy_text(dst->wifi_ssid, sizeof dst->wifi_ssid, src->wifi_ssid);
+    copy_text(dst->wifi_password, sizeof dst->wifi_password, src->wifi_password);
+
+    for (size_t i = 0; i < SD_KEY_COUNT; i++) {
+        dst->keys[i].kind = src->keys[i].kind;
+        if (src->keys[i].kind != KEY_NONE) {
+            copy_text(dst->keys[i].entity_id, sizeof dst->keys[i].entity_id,
+                      src->keys[i].entity_id);
+            copy_text(dst->keys[i].label, sizeof dst->keys[i].label, src->keys[i].label);
+        }
+    }
+}
+
+/* A string field of the top-level object, trimmed and validated. */
+static int store_field(span_t span, char *dst, size_t dst_size, const char *name, char *err,
+                       size_t err_size)
+{
+    if (span.len >= dst_size) {
+        return failf(err, err_size, "%s is too long", name);
+    }
+    if (span_has_control(span)) {
+        return failf(err, err_size, "%s contains invalid characters", name);
+    }
+
+    write_field(dst, dst_size, span);
+    return 0;
+}
+
+static const cJSON *text_item(const cJSON *object, const char *name, char *err, size_t err_size)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, name);
+
+    if (item == NULL) {
+        return NULL;
+    }
+    if (!cJSON_IsString(item) || item->valuestring == NULL) {
+        failf(err, err_size, "%s must be text", name);
+        return NULL;
+    }
+    return item;
+}
+
+static int apply_text_field(const cJSON *object, const char *name, char *dst, size_t dst_size,
+                            char *err, size_t err_size)
+{
+    if (cJSON_GetObjectItemCaseSensitive(object, name) == NULL) {
+        return 0;
+    }
+
+    const cJSON *item = text_item(object, name, err, err_size);
+    if (item == NULL) {
+        return -1;
+    }
+    return store_field(trim(item->valuestring), dst, dst_size, name, err, err_size);
+}
+
+/* Secrets are write-only: missing or "" keeps the current value. */
+static int apply_secret_field(const cJSON *object, const char *name, char *dst, size_t dst_size,
+                              char *err, size_t err_size)
+{
+    if (cJSON_GetObjectItemCaseSensitive(object, name) == NULL) {
+        return 0;
+    }
+
+    const cJSON *item = text_item(object, name, err, err_size);
+    if (item == NULL) {
+        return -1;
+    }
+
+    span_t span = trim(item->valuestring);
+    if (span.len == 0) {
+        return 0;
+    }
+    return store_field(span, dst, dst_size, name, err, err_size);
+}
+
+static int apply_ha_url(const cJSON *object, deck_config_t *cfg, char *err, size_t err_size)
+{
+    if (cJSON_GetObjectItemCaseSensitive(object, "ha_url") == NULL) {
+        return 0;
+    }
+
+    const cJSON *item = text_item(object, "ha_url", err, err_size);
+    if (item == NULL) {
+        return -1;
+    }
+
+    span_t span = trim(item->valuestring);
+    while (span.len > 0 && span.text[span.len - 1] == '/') {
+        span.len--;
+    }
+
+    int rc = store_field(span, cfg->ha_url, sizeof cfg->ha_url, "ha_url", err, err_size);
+    if (rc != 0) {
+        return rc;
+    }
+    if (!span_starts_with(span, "http://") && !span_starts_with(span, "https://")) {
+        return fail(err, err_size, "ha_url must start with http:// or https://");
+    }
+    return 0;
+}
+
+/* An input buffer big enough for the longest kind word ("media_play_pause"). */
+#define KIND_WORD_MAX 24
+
+static int apply_key_entity(const cJSON *item, int number, key_kind_t kind, key_def_t *key,
+                            char *err, size_t err_size)
+{
+    const cJSON *entity_item = cJSON_GetObjectItemCaseSensitive(item, "entity_id");
+
+    if (entity_item != NULL && (!cJSON_IsString(entity_item) || entity_item->valuestring == NULL)) {
+        return failf(err, err_size, "key %d: entity_id must be text", number);
+    }
+
+    span_t entity = {NULL, 0};
+    if (entity_item != NULL) {
+        entity = trim(entity_item->valuestring);
+    }
+    if (entity.len == 0) {
+        return failf(err, err_size, "key %d: missing entity", number);
+    }
+    if (entity.len >= sizeof key->entity_id) {
+        return failf(err, err_size, "key %d: entity_id is too long", number);
+    }
+    if (span_has_control(entity)) {
+        return failf(err, err_size, "key %d: entity_id contains invalid characters", number);
+    }
+
+    char entity_id[CFG_ENTITY_MAX];
+    memcpy(entity_id, entity.text, entity.len);
+    entity_id[entity.len] = '\0';
+
+    const char *domain = key_kind_domain(kind);
+    size_t domain_len = strlen(domain);
+    bool in_domain = entity.len > domain_len && memcmp(entity.text, domain, domain_len) == 0 &&
+                     entity.text[domain_len] == '.';
+
+    if (!ha_valid_entity_id(entity_id) || !in_domain) {
+        return failf(err, err_size, "key %d: '%.*s' is not a %s entity", number, (int)entity.len,
+                     entity.text, domain);
+    }
+
+    write_field(key->entity_id, sizeof key->entity_id, entity);
+    return 0;
+}
+
+static int apply_key_label(const cJSON *item, int number, key_def_t *key, char *err,
+                           size_t err_size)
+{
+    const cJSON *label_item = cJSON_GetObjectItemCaseSensitive(item, "label");
+
+    if (label_item != NULL && (!cJSON_IsString(label_item) || label_item->valuestring == NULL)) {
+        return failf(err, err_size, "key %d: label must be text", number);
+    }
+    if (label_item == NULL) {
+        return 0; /* optional, default "" */
+    }
+
+    span_t label = trim(label_item->valuestring);
+    if (label.len >= sizeof key->label) {
+        return failf(err, err_size, "key %d: label is too long", number);
+    }
+    if (span_has_control(label)) {
+        return failf(err, err_size, "key %d: label contains invalid characters", number);
+    }
+
+    write_field(key->label, sizeof key->label, label);
+    return 0;
+}
+
+static int apply_key(const cJSON *item, int number, key_def_t *key, char *err, size_t err_size)
+{
+    if (!cJSON_IsObject(item)) {
+        return failf(err, err_size, "key %d is not valid", number);
+    }
+
+    const cJSON *kind_item = cJSON_GetObjectItemCaseSensitive(item, "kind");
+    if (!cJSON_IsString(kind_item) || kind_item->valuestring == NULL) {
+        return failf(err, err_size, "key %d: kind must be text", number);
+    }
+
+    memset(key, 0, sizeof *key);
+
+    span_t kind_span = trim(kind_item->valuestring);
+    if (span_equals(kind_span, "none")) {
+        key->kind = KEY_NONE;
+        return 0;
+    }
+
+    char kind_word[KIND_WORD_MAX];
+    if (kind_span.len >= sizeof kind_word) {
+        return failf(err, err_size, "key %d: unknown type '%.*s'", number, (int)kind_span.len,
+                     kind_span.text);
+    }
+    memcpy(kind_word, kind_span.text, kind_span.len);
+    kind_word[kind_span.len] = '\0';
+
+    key->kind = key_kind_from_name(kind_word);
+    if (key->kind == KEY_NONE) {
+        return failf(err, err_size, "key %d: unknown type '%s'", number, kind_word);
+    }
+
+    int rc = apply_key_entity(item, number, key->kind, key, err, err_size);
+    if (rc != 0) {
+        return rc;
+    }
+    return apply_key_label(item, number, key, err, err_size);
+}
+
+static int apply_keys(const cJSON *object, deck_config_t *cfg, char *err, size_t err_size)
+{
+    const cJSON *keys = cJSON_GetObjectItemCaseSensitive(object, "keys");
+
+    if (keys == NULL) {
+        return 0;
+    }
+    if (!cJSON_IsArray(keys) || cJSON_GetArraySize(keys) != SD_KEY_COUNT) {
+        return fail(err, err_size, "keys must be a list of 15");
+    }
+
+    memset(cfg->keys, 0, sizeof cfg->keys);
+    for (int i = 0; i < SD_KEY_COUNT; i++) {
+        int rc = apply_key(cJSON_GetArrayItem(keys, i), i + 1, &cfg->keys[i], err, err_size);
+
+        if (rc != 0) {
+            return rc;
+        }
+    }
+    return 0;
+}
+
+int web_config_from_json(const char *json, size_t len, const deck_config_t *current,
+                         deck_config_t *out, char *err, size_t err_size)
+{
+    if (err != NULL && err_size > 0) {
+        err[0] = '\0';
+    }
+    if (json == NULL || current == NULL || out == NULL || len == 0) {
+        return fail(err, err_size, "bad JSON");
+    }
+
+    cJSON *root = cJSON_ParseWithLength(json, len);
+    if (root == NULL) {
+        return fail(err, err_size, "bad JSON");
+    }
+    if (!cJSON_IsObject(root)) {
+        cJSON_Delete(root);
+        return fail(err, err_size, "bad JSON");
+    }
+
+    deck_config_t result;
+    copy_config(current, &result);
+
+    int rc = apply_ha_url(root, &result, err, err_size);
+    if (rc == 0) {
+        rc = apply_secret_field(root, "ha_token", result.ha_token, sizeof result.ha_token, err,
+                                err_size);
+    }
+    if (rc == 0) {
+        rc = apply_text_field(root, "wifi_ssid", result.wifi_ssid, sizeof result.wifi_ssid, err,
+                              err_size);
+    }
+    if (rc == 0) {
+        rc = apply_secret_field(root, "wifi_password", result.wifi_password,
+                                sizeof result.wifi_password, err, err_size);
+    }
+    if (rc == 0) {
+        rc = apply_keys(root, &result, err, err_size);
+    }
+    if (rc == 0 && result.ha_url[0] == '\0') {
+        rc = fail(err, err_size, "ha_url is required");
+    }
+    if (rc == 0 && result.ha_token[0] == '\0') {
+        rc = fail(err, err_size, "ha_token is required");
+    }
+
+    cJSON_Delete(root);
+
+    if (rc != 0) {
+        return -1;
+    }
+    *out = result;
+    return 0;
+}
+
+/* ---------- template body + state JSON ---------- */
+
+/*
+ * The template text ends a line with a real newline and separates the entity
+ * id from the name with a real tab; in JSON those are "\n" and "\t", and the
+ * Jinja replace() arguments need a literal backslash ("\\t", "\\n").
+ */
+static const char ENTITY_TEMPLATE_BODY[] =
+    "{\"template\":\"{% for s in states if s.domain in "
+    "['sensor','light','lock','media_player'] %}"
+    "{{ s.entity_id }}\\t"
+    "{{ s.name | replace('\\\\t',' ') | replace('\\\\n',' ') }}\\n"
+    "{% endfor %}\"}";
+
+const char *web_entity_template_body(void)
+{
+    return ENTITY_TEMPLATE_BODY;
+}
+
+int web_state_to_json(const ha_state_t *state, char *out, size_t size)
+{
+    clear_output(out, size);
+    if (state == NULL || out == NULL) {
+        return -1;
+    }
+    if (size == 0) {
+        return -2;
+    }
+
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return -1;
+    }
+    if (cJSON_AddStringToObject(root, "state", state->state) == NULL ||
+        cJSON_AddStringToObject(root, "unit", state->unit) == NULL) {
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    int rc = write_json(root, out, size);
+    cJSON_Delete(root);
+
+    if (rc < 0) {
+        out[0] = '\0';
+    }
+    return rc;
+}

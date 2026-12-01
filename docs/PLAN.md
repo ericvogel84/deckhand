@@ -37,7 +37,7 @@ Design: ADR-006 (setup password shown on the deck, no page login, searchable ent
 Built Mac-first: the page is tried in a browser against a Mac dev server + real HA, then ported.
 
 - [x] T-012 Settings writer in `deck_core`: `deck_config_format` turns settings back into the text file (round-trips with the parser; unit-tested)
-- [ ] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
+- [x] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
 - [ ] T-014 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save; plus the Mac dev server (owner tries it in a browser)
 - [ ] T-015 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
 - [ ] T-016 ESP32: web server on the home network (page, JSON API, streamed entity list, `deckhand.local`)

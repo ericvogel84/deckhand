@@ -303,6 +303,30 @@ const char *key_kind_name(key_kind_t kind)
     return "none";
 }
 
+key_kind_t key_kind_from_name(const char *name)
+{
+    if (name == NULL) {
+        return KEY_NONE;
+    }
+
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (strcmp(KINDS[i].name, name) == 0) {
+            return KINDS[i].kind;
+        }
+    }
+    return KEY_NONE;
+}
+
+const char *key_kind_domain(key_kind_t kind)
+{
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (KINDS[i].kind == kind) {
+            return KINDS[i].domain;
+        }
+    }
+    return "";
+}
+
 /*
  * A value reads back as written when it is NUL-terminated within its field,
  * does not start or end with a blank (the parser trims those) and holds no
