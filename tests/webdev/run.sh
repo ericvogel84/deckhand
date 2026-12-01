@@ -20,7 +20,7 @@ key6 = light light.porch
 CONF
 chmod 600 "$CONF"
 
-python3 tests/webdev/fake_ha.py "$HA_PORT" & HA_PID=$!
+python3 tests/webdev/fake_ha.py "$HA_PORT" "$TMP/calls.log" & HA_PID=$!
 "$BIN" --port "$PORT" "$CONF" > "$TMP/server.log" 2>&1 & SRV_PID=$!
 trap 'kill $HA_PID $SRV_PID 2>/dev/null; wait 2>/dev/null' EXIT
 
@@ -91,6 +91,33 @@ check "new token used (401)"   '[ "$CODE" = 502 ] && [[ "$BODY" == *"HTTP 401"* 
 req POST /api/config '{"ha_token":"test-token"}'
 req GET "/api/state?entity=light.porch"
 check "token restored works"   '[ "$CODE" = 200 ]'
+
+# ---- T-016: Try press ----
+: > "$TMP/calls.log"
+req POST /api/press '{"kind":"light","entity_id":"light.porch"}'
+check "press light 200"        '[ "$CODE" = 200 ] && [[ "$BODY" == *"\"ok\":true"* ]] && [[ "$BODY" == *"light.toggle"* ]]'
+check "press light called HA"  'grep -qx "light.toggle light.porch" "$TMP/calls.log"'
+req POST /api/press '{"kind":"media_vol_up","entity_id":"media_player.kitchen"}'
+check "press media called HA"  '[ "$CODE" = 200 ] && grep -qx "media_player.volume_up media_player.kitchen" "$TMP/calls.log"'
+req POST /api/press '{"kind":"lock","entity_id":"lock.back_door"}'
+check "press unlocked -> lock" '[ "$CODE" = 200 ] && grep -qx "lock.lock lock.back_door" "$TMP/calls.log"'
+req POST /api/press '{"kind":"lock","entity_id":"lock.front_door"}'
+check "locked asks confirm"    '[ "$CODE" = 200 ] && [[ "$BODY" == *"\"confirm\":\"unlock\""* ]] && ! grep -q "lock.unlock" "$TMP/calls.log"'
+req POST /api/press '{"kind":"lock","entity_id":"lock.front_door","confirm":true}'
+check "confirmed unlock"       '[ "$CODE" = 200 ] && grep -qx "lock.unlock lock.front_door" "$TMP/calls.log"'
+req POST /api/press '{"kind":"lock","entity_id":"lock.shed","confirm":true}'
+check "jammed lock 409"        '[ "$CODE" = 409 ] && [[ "$BODY" == *jammed* ]] && ! grep -q "lock.shed" "$TMP/calls.log"'
+req POST /api/press '{"kind":"lock","entity_id":"lock.missing"}'
+check "lock state fail 502"    '[ "$CODE" = 502 ] && [[ "$BODY" == *"HTTP 404"* ]]'
+req POST /api/press '{"kind":"light","entity_id":"light.missing"}'
+check "HA rejects call 502"    '[ "$CODE" = 502 ] && [[ "$BODY" == *"HTTP 400"* ]]'
+req POST /api/press '{"kind":"sensor","entity_id":"sensor.solar_power"}'
+check "sensor press 400"       '[ "$CODE" = 400 ] && [[ "$BODY" == *"nothing to press"* ]]'
+req POST /api/press '{"kind":"light","entity_id":"switch.x"}'
+check "bad press 400"          '[ "$CODE" = 400 ] && [[ "$BODY" == *"is not a light entity"* ]]'
+req GET /api/press
+check "press GET 405"          '[ "$CODE" = 405 ]'
+check "press never saves"      'grep -qx "ha_token = test-token" "$CONF"'
 
 check "no secret in responses" '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/all_bodies"'
 check "no secret in log"       '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/server.log"'

@@ -100,3 +100,36 @@ test('buildSavePayload: secrets only when typed, none keys minimal, 15 keys', ()
   assert.equal(keys[0].label, ' PORCH ');
   JSON.parse(JSON.stringify(q));
 });
+
+test('T-016 canPress', () => {
+  assert.equal(S.canPress({ kind: 'light', entity_id: 'light.a', label: '' }), true);
+  assert.equal(S.canPress({ kind: 'media_vol_up', entity_id: 'media_player.a', label: '' }), true);
+  assert.equal(S.canPress({ kind: 'lock', entity_id: 'lock.a', label: '' }), true);
+  assert.equal(S.canPress({ kind: 'sensor', entity_id: 'sensor.a', label: '' }), false);
+  assert.equal(S.canPress({ kind: 'none', entity_id: '', label: '' }), false);
+  assert.equal(S.canPress({ kind: 'light', entity_id: '', label: '' }), false);
+  assert.equal(S.canPress({ kind: 'light', entity_id: 'switch.a', label: '' }), false);
+});
+
+test('T-016 pressPayload', () => {
+  assert.deepEqual(S.pressPayload({ kind: 'lock', entity_id: ' lock.a ', label: 'X' }, false),
+                   { kind: 'lock', entity_id: 'lock.a', confirm: false });
+  assert.deepEqual(S.pressPayload({ kind: 'lock', entity_id: 'lock.a', label: '' }, 1),
+                   { kind: 'lock', entity_id: 'lock.a', confirm: true });
+});
+
+test('T-016 isDirty', () => {
+  const keys = () => Array.from({ length: 15 }, () => ({ kind: 'none', entity_id: '', label: '' }));
+  const saved = { ha_url: 'http://h', wifi_ssid: 'Net', keys: keys() };
+  saved.keys[0] = { kind: 'light', entity_id: 'light.a', label: 'A' };
+  const form = () => ({ ha_url: 'http://h', wifi_ssid: 'Net', ha_token: '', wifi_password: '',
+                        keys: saved.keys.map(k => ({ ...k })) });
+  assert.equal(S.isDirty(saved, form()), false);
+  let f = form(); f.keys[0].label = ' A ';           assert.equal(S.isDirty(saved, f), false);
+  f = form(); f.keys[1] = { kind: 'none', entity_id: 'x', label: 'y' }; assert.equal(S.isDirty(saved, f), false);
+  f = form(); f.keys[0].label = 'B';                 assert.equal(S.isDirty(saved, f), true);
+  f = form(); f.keys[2].kind = 'light';              assert.equal(S.isDirty(saved, f), true);
+  f = form(); f.wifi_ssid = 'Other';                 assert.equal(S.isDirty(saved, f), true);
+  f = form(); f.wifi_password = 'pw';                assert.equal(S.isDirty(saved, f), true);
+  f = form(); f.ha_url = ' http://h ';               assert.equal(S.isDirty(saved, f), false);
+});

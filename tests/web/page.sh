@@ -57,5 +57,9 @@ check "no secrets in page"       '! grep -q -e test-token -e testpass "$TMP/dom.
 check "no external resources"    '! grep -E -i -q "(src|href)=\"(https?:)?//" web/settings.html'
 check "size budget (<60 KB)"     '[ $(( $(wc -c < web/settings.html) + $(wc -c < web/settings.js) )) -lt 61440 ]'
 check "no innerHTML with data"   '! grep -n "innerHTML" web/settings.html web/settings.js | grep -v "innerHTML = \x27\x27" | grep -q .'
+check "reveal token button"      'grep -q "data-reveal=\"ha-token\"" "$TMP/dom.html"'
+check "reveal wifi pw button"    'grep -q "data-reveal=\"wifi-password\"" "$TMP/dom.html"'
+check "discard button"           'grep -q "id=\"discard\"" "$TMP/dom.html"'
+check "try press button"         'grep -q "id=\"try-press\"" "$TMP/dom.html"'
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]
