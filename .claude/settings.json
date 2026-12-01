@@ -13,7 +13,14 @@
       "Bash(opencode models:*)",
       "Bash(pio test:*)",
       "Bash(pio run -e esp32s3)",
-      "Bash(pio check:*)"
+      "Bash(pio check:*)",
+      "Bash(bash tests/bench/ws_run.sh)",
+      "Bash(bash tests/webdev/run.sh)",
+      "Bash(bash tests/web/page.sh)",
+      "Bash(bash tools/bench/build_probe.sh)",
+      "Bash(bash tools/bench/build_ha.sh)",
+      "Bash(bash tools/webdev/build.sh)",
+      "Bash(node --test tests/web/)"
     ]
   }
 }
