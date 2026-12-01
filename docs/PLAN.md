@@ -40,11 +40,15 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 - [x] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
 - [x] T-014 Mac settings dev server: serves the page + the same JSON API the device will (real HA, entity list streamed; curl-tested against a fake HA)
 - [x] T-015 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save (owner tries it in a browser)
-- [ ] T-016 Settings page extras (owner feedback): show/hide password, Discard changes, "Try press" (runs the key's real action; unlock asks to confirm)
-- [ ] T-017 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
-- [ ] T-018 ESP32: web server on the home network (page, JSON API, streamed entity list, Try press, live Wi-Fi network scan, `deckhand.local`)
-- [ ] T-019 Setup page (one HTML/JS file): Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)
-- [ ] T-020 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
+- [x] T-016 Settings page extras (owner feedback): show/hide password, Discard changes, "Try press" (runs the key's real action; unlock asks to confirm)
+Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
+- [ ] T-017 ESP32: presses jump the line (sent immediately, even mid-poll) + timing logs (press -> sent -> HA reply -> redrawn) (compile-only)
+- [ ] T-018 Press feedback: key flashes on press; lights/locks show a pending look ("ON...", "LOCKING...") until HA confirms, revert after a timeout; press rules in one place (key_view) (Mac bench first, then ESP32)
+- [ ] T-019 Instant updates: HA WebSocket `subscribe_entities` for just the configured entities (+ presses over the same connection), reconnect, fall back to 2 s polling (Mac bench first; likely split when written)
+- [ ] T-020 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
+- [ ] T-021 ESP32: web server on the home network (page, JSON API, streamed entity list, Try press, live Wi-Fi network scan, `deckhand.local`)
+- [ ] T-022 Setup page (one HTML/JS file): Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)
+- [ ] T-023 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
 
 ## Milestone 4: Icons (rough)
 **Demo:** In the settings page, pick a Home Assistant icon (e.g. `mdi:lightbulb`) for any key, optionally one per state
@@ -54,10 +58,8 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
 2. Scene and script keys
 3. "Everything locked?" key (green/red; press locks all)
-4. Instant updates (HA WebSocket push instead of 2 s polling)
-5. Press feedback (flash on press before HA answers)
-6. Sonos album art on the play key
-7. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
+4. Sonos album art on the play key
+5. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
 
 ## Parking lot (ideas, not scheduled)
 - Updates over Wi-Fi (OTA)

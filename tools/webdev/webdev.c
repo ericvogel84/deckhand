@@ -129,6 +129,7 @@ static const char *status_text(int code)
     case 400: return "Bad Request";
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
+    case 409: return "Conflict";
     case 413: return "Payload Too Large";
     case 431: return "Request Header Fields Too Large";
     case 500: return "Internal Server Error";
@@ -247,6 +248,15 @@ static int send_errorf(int fd, int code, const char *fmt, ...)
     va_end(args);
 
     return send_error(fd, code, message);
+}
+
+static void set_message(char *out, size_t size, const char *fmt, ...)
+{
+    va_list args;
+
+    va_start(args, fmt);
+    (void)vsnprintf(out, size, fmt, args);
+    va_end(args);
 }
 
 /* ---------- request reading ---------- */
@@ -817,28 +827,29 @@ static int serve_config_post(int fd, size_t body_len)
     return 200;
 }
 
-static int serve_state(int fd, const request_t *req)
+/*
+ * GET one entity's state from Home Assistant, like /api/state does. Returns 0
+ * on success, else an HTTP status for the page and the reason in err.
+ */
+static int fetch_state(const char *entity, ha_state_t *state, char *err, size_t err_size)
 {
-    char entity[TARGET_MAX];
     char path[HA_PATH_MAX];
     char url[URL_MAX];
     struct curl_slist *headers;
     CURLcode rc;
     CURLcode info;
     long http_code = 0;
-    int found = query_value(req->query, "entity", entity, sizeof entity);
 
-    if (found != 1 || !ha_valid_entity_id(entity)) {
-        return send_error(fd, 400, "bad entity id");
-    }
     if (ha_state_path(entity, path, sizeof path) < 0 ||
         build_url(path, url, sizeof url) != 0) {
-        return send_error(fd, 500, "could not build request");
+        set_message(err, err_size, "could not build request");
+        return 500;
     }
 
     headers = make_ha_headers();
     if (headers == NULL) {
-        return send_error(fd, 500, "could not build request");
+        set_message(err, err_size, "could not build request");
+        return 500;
     }
 
     g_state_body.len = 0;
@@ -867,7 +878,8 @@ static int serve_state(int fd, const request_t *req)
     }
     if (rc != CURLE_OK) {
         curl_slist_free_all(headers);
-        return send_error(fd, 500, "could not build request");
+        set_message(err, err_size, "could not build request");
+        return 500;
     }
 
     rc = curl_easy_perform(g_curl);
@@ -875,25 +887,46 @@ static int serve_state(int fd, const request_t *req)
     curl_slist_free_all(headers);
 
     if (info != CURLE_OK) {
-        return send_error(fd, 502, "could not read Home Assistant status");
+        set_message(err, err_size, "could not read Home Assistant status");
+        return 502;
     }
     if (g_state_body.too_large) {
-        return send_error(fd, 502, "response too large");
+        set_message(err, err_size, "response too large");
+        return 502;
     }
     if (rc != CURLE_OK) {
         if (http_code > 0 && http_code != 200) {
-            return send_errorf(fd, 502, "HTTP %ld", http_code);
+            set_message(err, err_size, "HTTP %ld", http_code);
+        } else {
+            set_message(err, err_size, "%s", curl_easy_strerror(rc));
         }
-        return send_error(fd, 502, curl_easy_strerror(rc));
+        return 502;
     }
     if (http_code != 200) {
-        return send_errorf(fd, 502, "HTTP %ld", http_code);
+        set_message(err, err_size, "HTTP %ld", http_code);
+        return 502;
+    }
+    if (ha_parse_state(g_state_body.data, g_state_body.len, state) != 0) {
+        set_message(err, err_size, "bad response");
+        return 502;
+    }
+    return 0;
+}
+
+static int serve_state(int fd, const request_t *req)
+{
+    char entity[TARGET_MAX];
+    char err[256];
+    ha_state_t state;
+    int found = query_value(req->query, "entity", entity, sizeof entity);
+
+    if (found != 1 || !ha_valid_entity_id(entity)) {
+        return send_error(fd, 400, "bad entity id");
     }
 
-    ha_state_t state;
-
-    if (ha_parse_state(g_state_body.data, g_state_body.len, &state) != 0) {
-        return send_error(fd, 502, "bad response");
+    int code = fetch_state(entity, &state, err, sizeof err);
+    if (code != 0) {
+        return send_error(fd, code, err);
     }
 
     int json_len = web_state_to_json(&state, g_json, sizeof g_json);
@@ -901,6 +934,143 @@ static int serve_state(int fd, const request_t *req)
         return send_error(fd, 500, "could not build state JSON");
     }
     send_response(fd, 200, "application/json", g_json, (size_t)json_len);
+    return 200;
+}
+
+/* POST a service call to Home Assistant. Returns 0, else an HTTP status and the reason in err. */
+static int call_service(const key_action_t *action, const char *entity_id, char *err,
+                        size_t err_size)
+{
+    char path[HA_PATH_MAX];
+    char request_body[HA_BODY_MAX];
+    char url[URL_MAX];
+    struct curl_slist *headers;
+    CURLcode rc;
+    CURLcode info;
+    long http_code = 0;
+
+    if (ha_service_request(action->domain, action->service, entity_id, path, sizeof path,
+                           request_body, sizeof request_body) < 0 ||
+        build_url(path, url, sizeof url) != 0) {
+        set_message(err, err_size, "could not build request");
+        return 500;
+    }
+
+    headers = make_ha_headers();
+    if (headers == NULL) {
+        set_message(err, err_size, "could not build request");
+        return 500;
+    }
+
+    g_state_body.len = 0;
+    g_state_body.too_large = false;
+    g_state_body.data[0] = '\0';
+
+    curl_easy_reset(g_curl);
+    rc = curl_easy_setopt(g_curl, CURLOPT_URL, url);
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_POST, 1L);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_POSTFIELDS, request_body);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_POSTFIELDSIZE, (long)strlen(request_body));
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_CONNECTTIMEOUT, CONNECT_TIMEOUT_S);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_TIMEOUT, STATE_TIMEOUT_S);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_HTTPHEADER, headers);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_WRITEFUNCTION, buffer_write_cb);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_WRITEDATA, &g_state_body);
+    }
+    if (rc != CURLE_OK) {
+        curl_slist_free_all(headers);
+        set_message(err, err_size, "could not build request");
+        return 500;
+    }
+
+    rc = curl_easy_perform(g_curl);
+    info = curl_easy_getinfo(g_curl, CURLINFO_RESPONSE_CODE, &http_code);
+    curl_slist_free_all(headers);
+
+    if (info != CURLE_OK) {
+        set_message(err, err_size, "could not reach Home Assistant");
+        return 502;
+    }
+    if (rc != CURLE_OK) {
+        if (http_code > 0 && (http_code < 200 || http_code > 299)) {
+            set_message(err, err_size, "HTTP %ld", http_code);
+        } else {
+            set_message(err, err_size, "%s", curl_easy_strerror(rc));
+        }
+        return 502;
+    }
+    if (http_code < 200 || http_code > 299) {
+        set_message(err, err_size, "HTTP %ld", http_code);
+        return 502;
+    }
+    return 0;
+}
+
+/* Try press from the page: do what the deck's key press would do. Saves nothing. */
+static int serve_press(int fd, size_t body_len)
+{
+    key_def_t key;
+    bool confirm = false;
+    ha_state_t state;
+    key_action_t action;
+    char err[256];
+
+    if (web_press_from_json(g_body, body_len, &key, &confirm, err, sizeof err) != 0) {
+        return send_error(fd, 400, err[0] != '\0' ? err : "bad request");
+    }
+
+    memset(&state, 0, sizeof state);
+
+    bool needs_state = web_press_needs_state(&key);
+
+    if (needs_state && fetch_state(key.entity_id, &state, err, sizeof err) != 0) {
+        return send_error(fd, 502, err);
+    }
+
+    int rc = web_press_action(&key, needs_state ? &state : NULL, confirm, &action);
+
+    if (rc == WEB_PRESS_CONFIRM) {
+        static const char body[] = "{\"confirm\":\"unlock\",\"state\":\"locked\"}";
+
+        send_response(fd, 200, "application/json", body, sizeof body - 1);
+        return 200;
+    }
+    if (rc == WEB_PRESS_NOTHING) {
+        return send_errorf(fd, 409, "can't do anything while the lock is %s", state.state);
+    }
+    if (rc != WEB_PRESS_CALL) {
+        return send_error(fd, 500, "could not build request");
+    }
+
+    if (call_service(&action, key.entity_id, err, sizeof err) != 0) {
+        return send_error(fd, 502, err);
+    }
+
+    int written = snprintf(g_json, sizeof g_json, "{\"ok\":true,\"called\":\"%s.%s\"}",
+                           action.domain, action.service);
+    if (written < 0 || (size_t)written >= sizeof g_json) {
+        return send_error(fd, 500, "could not build response");
+    }
+
+    printf("called %s.%s %s\n", action.domain, action.service, key.entity_id);
+    fflush(stdout);
+
+    send_response(fd, 200, "application/json", g_json, (size_t)written);
     return 200;
 }
 
@@ -1008,6 +1178,12 @@ static int dispatch(int fd, const request_t *req)
             return serve_config_post(fd, req->content_length);
         }
         return send_error(fd, 405, "method not allowed");
+    }
+    if (strcmp(req->path, "/api/press") == 0) {
+        if (strcmp(req->method, "POST") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_press(fd, req->content_length);
     }
     if (strcmp(req->path, "/api/entities") == 0) {
         if (strcmp(req->method, "GET") != 0) {

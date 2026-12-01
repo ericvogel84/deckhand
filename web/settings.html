@@ -197,6 +197,11 @@
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .row button { flex: 1 1 auto; }
 
+  /* A text field with a Show/Hide button beside it (secret inputs). */
+  .secret { display: flex; gap: 8px; align-items: stretch; }
+  .secret input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .secret .reveal { flex: 0 0 auto; padding: 10px 14px; }
+
   button.action {
     min-height: 44px;
     padding: 10px 18px;
@@ -237,6 +242,7 @@
   <h1>deckhand</h1>
   <div class="top-actions">
     <span id="save-state" class="save-state"></span>
+    <button id="discard" class="action secondary" type="button" disabled>Discard changes</button>
     <button id="save" class="action primary" type="button" disabled>Save</button>
   </div>
 </header>
@@ -270,6 +276,7 @@
     </div>
     <div class="row">
       <button id="test" class="action" type="button">Test</button>
+      <button id="try-press" class="action" type="button" disabled>Try press</button>
       <button id="clear" class="action secondary" type="button">Clear key</button>
     </div>
     <p id="test-result" class="muted"></p>
@@ -286,7 +293,11 @@
     </div>
     <div class="field">
       <label for="ha-token">HA token</label>
-      <input id="ha-token" type="password" autocomplete="off" spellcheck="false">
+      <div class="secret">
+        <input id="ha-token" type="password" autocomplete="off" spellcheck="false">
+        <button class="action reveal" type="button" data-reveal="ha-token"
+                aria-pressed="false">Show</button>
+      </div>
     </div>
   </div>
   <h2>Wi-Fi</h2>
@@ -297,7 +308,11 @@
     </div>
     <div class="field">
       <label for="wifi-password">Wi-Fi password</label>
-      <input id="wifi-password" type="password" autocomplete="new-password" spellcheck="false">
+      <div class="secret">
+        <input id="wifi-password" type="password" autocomplete="new-password" spellcheck="false">
+        <button class="action reveal" type="button" data-reveal="wifi-password"
+                aria-pressed="false">Show</button>
+      </div>
     </div>
   </div>
 </section>
@@ -317,8 +332,9 @@
   var entities = [];
   var draft = [];
   var selected = 0;
-  var savedSnapshot = '';
+  var savedForm = null;
   var saving = false;
+  var pressing = false;
   var suggestions = [];
   var activeSuggestion = -1;
 
@@ -365,14 +381,32 @@
     };
   }
 
+  function copyKey(key) {
+    var source = key == null ? {} : key;
+
+    return { kind: source.kind, entity_id: source.entity_id, label: source.label };
+  }
+
+  /* What the form looked like when it was last loaded or saved. */
+  function snapshotForm() {
+    return {
+      ha_url: el.haUrl.value,
+      wifi_ssid: el.wifiSsid.value,
+      ha_token: '',
+      wifi_password: '',
+      keys: draft.map(copyKey)
+    };
+  }
+
   function isDirty() {
-    return JSON.stringify(formValues()) !== savedSnapshot;
+    return S.isDirty(savedForm, formValues());
   }
 
   function updateSaveState() {
     var dirty = isDirty();
 
     el.save.disabled = saving || !dirty;
+    el.discard.disabled = saving || !dirty;
     if (!saving) {
       el.saveState.textContent = dirty ? 'Unsaved changes' : '';
     }
@@ -485,7 +519,7 @@
     setInputValue(el.entity, key.entity_id);
     setInputValue(el.label, key.label);
     el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
-    el.test.disabled = key.kind === 'none' || trimText(key.entity_id) === '';
+    updateTestable();
     el.problem.textContent = problem === null ? '' : problem;
     el.problem.hidden = problem === null;
     closeSuggestions();
@@ -505,9 +539,14 @@
   }
 
   function updateTestable() {
-    var key = draft[selected];
+    var key = draft[selected] || emptyKey();
 
     el.test.disabled = key.kind === 'none' || trimText(key.entity_id) === '';
+    updateTryPress();
+  }
+
+  function updateTryPress() {
+    el.tryPress.disabled = pressing || !S.canPress(draft[selected] || emptyKey());
   }
 
   function renderAll() {
@@ -578,6 +617,65 @@
       el.testResult.textContent = 'State: ' + state.state + unit;
     }).catch(function (error) {
       el.testResult.textContent = error.message;
+    });
+  }
+
+  /* ---------- try press ---------- */
+
+  function sendPress(payload) {
+    return fetch('/api/press', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      if (!response.ok) {
+        return responseError(response).then(function (message) {
+          throw new Error(message);
+        });
+      }
+      return response.json();
+    });
+  }
+
+  function finishPress(result) {
+    if (result == null) {
+      return;
+    }
+
+    var called = typeof result.called === 'string' && result.called !== '' ? result.called : 'done';
+
+    el.testResult.textContent = 'Done: ' + called;
+    window.setTimeout(onTest, 1000);
+  }
+
+  function onTryPress() {
+    var key = draft[selected] || emptyKey();
+
+    if (pressing || !S.canPress(key)) {
+      return;
+    }
+
+    pressing = true;
+    updateTryPress();
+    el.testResult.textContent = 'Pressing…';
+
+    sendPress(S.pressPayload(key, false)).then(function (result) {
+      if (result == null || result.confirm !== 'unlock') {
+        return result;
+      }
+
+      var name = entityName(trimText(key.entity_id));
+
+      if (!window.confirm('Really unlock ' + name + '?')) {
+        el.testResult.textContent = 'Unlock cancelled';
+        return null;
+      }
+      return sendPress(S.pressPayload(key, true));
+    }).then(finishPress).catch(function (error) {
+      el.testResult.textContent = error.message;
+    }).then(function () {
+      pressing = false;
+      updateTryPress();
     });
   }
 
@@ -730,7 +828,7 @@
       : 'required';
 
     renderAll();
-    savedSnapshot = JSON.stringify(formValues());
+    savedForm = snapshotForm();
     updateSaveState();
   }
 
@@ -816,6 +914,62 @@
     });
   }
 
+  /* ---------- discarding ---------- */
+
+  /* Put the last loaded settings back, drop anything typed into the secrets. */
+  function restoreSaved() {
+    var keys = savedForm == null || !Array.isArray(savedForm.keys) ? [] : savedForm.keys;
+
+    draft = [];
+    for (var i = 0; i < KEY_COUNT; i++) {
+      draft.push(keys[i] == null ? emptyKey() : copyKey(keys[i]));
+    }
+
+    setInputValue(el.haUrl, savedForm == null ? '' : savedForm.ha_url);
+    setInputValue(el.wifiSsid, savedForm == null ? '' : savedForm.wifi_ssid);
+    setInputValue(el.haToken, '');
+    setInputValue(el.wifiPassword, '');
+    el.testResult.textContent = '';
+    renderAll();
+  }
+
+  function onDiscard() {
+    if (!isDirty()) {
+      return;
+    }
+    if (!window.confirm('Discard all unsaved changes?')) {
+      return;
+    }
+    restoreSaved();
+    showNotice('', false);
+  }
+
+  /* ---------- showing secrets ---------- */
+
+  function revealHandler(button) {
+    return function () {
+      var input = $(button.getAttribute('data-reveal'));
+
+      if (input == null) {
+        return;
+      }
+
+      var hidden = input.type === 'password';
+
+      input.type = hidden ? 'text' : 'password';
+      button.textContent = hidden ? 'Hide' : 'Show';
+      button.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+    };
+  }
+
+  function bindReveal() {
+    var buttons = document.querySelectorAll('[data-reveal]');
+
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', revealHandler(buttons[i]));
+    }
+  }
+
   function onBeforeUnload(event) {
     if (!isDirty()) {
       return undefined;
@@ -839,6 +993,7 @@
 
   function bindEvents() {
     el.save.addEventListener('click', onSave);
+    el.discard.addEventListener('click', onDiscard);
     el.kind.addEventListener('change', onKindChange);
     el.entity.addEventListener('input', onEntityInput);
     el.entity.addEventListener('keydown', onEntityKeyDown);
@@ -846,7 +1001,9 @@
     el.entity.addEventListener('blur', closeSuggestions);
     el.label.addEventListener('input', onLabelInput);
     el.test.addEventListener('click', onTest);
+    el.tryPress.addEventListener('click', onTryPress);
     el.clear.addEventListener('click', onClear);
+    bindReveal();
 
     [el.haUrl, el.wifiSsid, el.haToken, el.wifiPassword].forEach(function (input) {
       input.addEventListener('input', updateSaveState);
@@ -858,6 +1015,7 @@
     el.grid = $('grid');
     el.notice = $('notice');
     el.save = $('save');
+    el.discard = $('discard');
     el.saveState = $('save-state');
     el.heading = $('editor-heading');
     el.kind = $('kind');
@@ -867,6 +1025,7 @@
     el.entitiesStatus = $('entities-status');
     el.label = $('label');
     el.test = $('test');
+    el.tryPress = $('try-press');
     el.clear = $('clear');
     el.testResult = $('test-result');
     el.problem = $('key-problem');
@@ -883,7 +1042,7 @@
     buildKindOptions();
     bindEvents();
     renderAll();
-    savedSnapshot = JSON.stringify(formValues());
+    savedForm = snapshotForm();
     updateSaveState();
 
     loadConfig().catch(function (error) {

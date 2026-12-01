@@ -18,10 +18,10 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). T-012..T-015 done; owner tried the settings page: works well. Owner asked for: show/hide password, discard changes, Try press (T-016), live Wi-Fi scan (T-018/T-019). Next: T-016, then emulator trial (capped), then T-017 NVS. Board-side tickets renumbered T-016..T-019
+- M3 planned (T-012..T-018, ADR-006). T-012..T-015 done; settings page done incl. owner extras (T-016). Latency is now a priority (ADR-008): next T-017 presses jump the line + timing logs, T-018 press feedback, T-019 instant updates; then T-020..T-023 board-side M3. Emulator trial (capped) still pending. Board-side tickets renumbered T-016..T-019
 
 ## Open questions for the owner
-- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-017/T-018/T-020.
+- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before the board-side M3 tickets (T-020..T-023).
 - License before going public (MIT suggested)
 
 ## Waiting on the owner

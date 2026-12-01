@@ -1,10 +1,12 @@
 #ifndef WEB_API_H
 #define WEB_API_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "deck_config.h"
 #include "ha_api.h"
+#include "key_view.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,6 +59,43 @@ const char *web_entity_template_body(void);
  * size > 0.
  */
 int web_state_to_json(const ha_state_t *state, char *out, size_t size);
+
+/*
+ * "Try press" from the settings page: what a key press would do, without the
+ * deck. The rules are those of key_view_press, but the browser asks first
+ * instead of relying on a second press within KEY_CONFIRM_MS.
+ */
+
+#define WEB_PRESS_NOTHING 0   /* nothing to do (sensor/none, or a lock that is neither locked nor unlocked) */
+#define WEB_PRESS_CALL    1   /* *out holds the service to call */
+#define WEB_PRESS_CONFIRM 2   /* lock is locked and confirm was false: ask the user first */
+
+/*
+ * Read {"kind":..., "entity_id":..., "confirm": bool (optional, default false)};
+ * other fields are ignored. The entity id is trimmed.
+ *
+ * Returns 0 and fills *def (from a zeroed struct, label empty) and *confirm.
+ * Returns -1 and writes the problem to err (when non-NULL): "bad JSON",
+ * "kind must be text", "unknown type '<kind>'", "nothing to press",
+ * "missing entity", "'<entity>' is not a <domain> entity", or
+ * "confirm must be true or false".
+ */
+int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *confirm, char *err,
+                        size_t err_size);
+
+/* True only for KEY_LOCK; false for NULL and every other kind. */
+bool web_press_needs_state(const key_def_t *def);
+
+/*
+ * Decide what a press from the page does. *out is zeroed first. state may be
+ * NULL unless web_press_needs_state(def). A locked lock returns
+ * WEB_PRESS_CONFIRM until confirm is true.
+ *
+ * Returns one of the WEB_PRESS_* values, or -1 for a NULL def/out or a lock
+ * without a state.
+ */
+int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
+                     key_action_t *out);
 
 #ifdef __cplusplus
 }

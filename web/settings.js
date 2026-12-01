@@ -248,6 +248,78 @@
     return payload;
   }
 
+  /*
+   * The POST /api/press body: no label, the entity trimmed, confirm explicit.
+   * confirm is true only when the user agreed to unlock.
+   */
+  function pressPayload(key, confirm) {
+    var source = key == null ? {} : key;
+
+    return {
+      kind: source.kind,
+      entity_id: trimText(source.entity_id),
+      confirm: !!confirm
+    };
+  }
+
+  /* True when a key press would actually ask Home Assistant to do something. */
+  function canPress(key) {
+    if (key == null || key.kind == null || key.kind === '' || key.kind === 'none' ||
+        key.kind === 'sensor') {
+      return false;
+    }
+    return validateKey(key) === null;
+  }
+
+  /* A key reduced to what matters: kind plus, unless empty, trimmed text. */
+  function comparableKey(key) {
+    var source = key == null ? {} : key;
+    var kind = source.kind == null || source.kind === '' ? 'none' : source.kind;
+
+    if (kind === 'none') {
+      return { kind: 'none' };
+    }
+    return { kind: kind, entity_id: trimText(source.entity_id), label: trimText(source.label) };
+  }
+
+  /* True when the form differs from the last saved/loaded config. */
+  function isDirty(saved, form) {
+    var base = saved == null ? {} : saved;
+    var draft = form == null ? {} : form;
+
+    if (trimText(base.ha_url) !== trimText(draft.ha_url)) {
+      return true;
+    }
+    if (trimText(base.wifi_ssid) !== trimText(draft.wifi_ssid)) {
+      return true;
+    }
+    /* Secrets are write-only: any text typed here is a change. */
+    if (trimText(draft.ha_token) !== '') {
+      return true;
+    }
+    if (trimText(draft.wifi_password) !== '') {
+      return true;
+    }
+
+    var savedKeys = Array.isArray(base.keys) ? base.keys : [];
+    var formKeys = Array.isArray(draft.keys) ? draft.keys : [];
+    var count = Math.max(savedKeys.length, formKeys.length);
+
+    for (var i = 0; i < count; i++) {
+      var before = comparableKey(savedKeys[i]);
+      var after = comparableKey(formKeys[i]);
+
+      if (before.kind !== after.kind) {
+        return true;
+      }
+      if (before.kind !== 'none' &&
+          (before.entity_id !== after.entity_id || before.label !== after.label)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   var api = {
     KINDS: KINDS,
     domainForKind: domainForKind,
@@ -255,7 +327,10 @@
     searchEntities: searchEntities,
     tileTitle: tileTitle,
     validateKey: validateKey,
-    buildSavePayload: buildSavePayload
+    buildSavePayload: buildSavePayload,
+    canPress: canPress,
+    pressPayload: pressPayload,
+    isDirty: isDirty
   };
 
   if (typeof module === 'object' && module !== null && module.exports) {

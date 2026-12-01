@@ -316,27 +316,22 @@ static int apply_ha_url(const cJSON *object, deck_config_t *cfg, char *err, size
 /* An input buffer big enough for the longest kind word ("media_play_pause"). */
 #define KIND_WORD_MAX 24
 
-static int apply_key_entity(const cJSON *item, int number, key_kind_t kind, key_def_t *key,
-                            char *err, size_t err_size)
+/*
+ * Validate a trimmed entity id for kind and store it in key->entity_id.
+ * prefix is "" for the settings page press or "key N: " for a save, and starts
+ * every message.
+ */
+static int store_entity(span_t entity, key_kind_t kind, key_def_t *key, const char *prefix,
+                        char *err, size_t err_size)
 {
-    const cJSON *entity_item = cJSON_GetObjectItemCaseSensitive(item, "entity_id");
-
-    if (entity_item != NULL && (!cJSON_IsString(entity_item) || entity_item->valuestring == NULL)) {
-        return failf(err, err_size, "key %d: entity_id must be text", number);
-    }
-
-    span_t entity = {NULL, 0};
-    if (entity_item != NULL) {
-        entity = trim(entity_item->valuestring);
-    }
     if (entity.len == 0) {
-        return failf(err, err_size, "key %d: missing entity", number);
+        return failf(err, err_size, "%smissing entity", prefix);
     }
     if (entity.len >= sizeof key->entity_id) {
-        return failf(err, err_size, "key %d: entity_id is too long", number);
+        return failf(err, err_size, "%sentity_id is too long", prefix);
     }
     if (span_has_control(entity)) {
-        return failf(err, err_size, "key %d: entity_id contains invalid characters", number);
+        return failf(err, err_size, "%sentity_id contains invalid characters", prefix);
     }
 
     char entity_id[CFG_ENTITY_MAX];
@@ -349,12 +344,55 @@ static int apply_key_entity(const cJSON *item, int number, key_kind_t kind, key_
                      entity.text[domain_len] == '.';
 
     if (!ha_valid_entity_id(entity_id) || !in_domain) {
-        return failf(err, err_size, "key %d: '%.*s' is not a %s entity", number, (int)entity.len,
+        return failf(err, err_size, "%s'%.*s' is not a %s entity", prefix, (int)entity.len,
                      entity.text, domain);
     }
 
     write_field(key->entity_id, sizeof key->entity_id, entity);
     return 0;
+}
+
+/* The kind for a trimmed kind word; prefix leads every message like store_entity. */
+static int store_kind(span_t kind_span, key_kind_t *kind, const char *prefix, char *err,
+                      size_t err_size)
+{
+    char kind_word[KIND_WORD_MAX];
+
+    if (span_equals(kind_span, "none")) {
+        *kind = KEY_NONE;
+        return 0;
+    }
+    if (kind_span.len >= sizeof kind_word) {
+        return failf(err, err_size, "%sunknown type '%.*s'", prefix, (int)kind_span.len,
+                     kind_span.text);
+    }
+    memcpy(kind_word, kind_span.text, kind_span.len);
+    kind_word[kind_span.len] = '\0';
+
+    *kind = key_kind_from_name(kind_word);
+    if (*kind == KEY_NONE) {
+        return failf(err, err_size, "%sunknown type '%s'", prefix, kind_word);
+    }
+    return 0;
+}
+
+static int apply_key_entity(const cJSON *item, int number, key_kind_t kind, key_def_t *key,
+                            char *err, size_t err_size)
+{
+    const cJSON *entity_item = cJSON_GetObjectItemCaseSensitive(item, "entity_id");
+    char prefix[16];
+
+    if (entity_item != NULL && (!cJSON_IsString(entity_item) || entity_item->valuestring == NULL)) {
+        return failf(err, err_size, "key %d: entity_id must be text", number);
+    }
+
+    (void)snprintf(prefix, sizeof prefix, "key %d: ", number);
+
+    span_t entity = {NULL, 0};
+    if (entity_item != NULL) {
+        entity = trim(entity_item->valuestring);
+    }
+    return store_entity(entity, kind, key, prefix, err, err_size);
 }
 
 static int apply_key_label(const cJSON *item, int number, key_def_t *key, char *err,
@@ -383,6 +421,8 @@ static int apply_key_label(const cJSON *item, int number, key_def_t *key, char *
 
 static int apply_key(const cJSON *item, int number, key_def_t *key, char *err, size_t err_size)
 {
+    char prefix[16];
+
     if (!cJSON_IsObject(item)) {
         return failf(err, err_size, "key %d is not valid", number);
     }
@@ -393,27 +433,14 @@ static int apply_key(const cJSON *item, int number, key_def_t *key, char *err, s
     }
 
     memset(key, 0, sizeof *key);
+    (void)snprintf(prefix, sizeof prefix, "key %d: ", number);
 
-    span_t kind_span = trim(kind_item->valuestring);
-    if (span_equals(kind_span, "none")) {
-        key->kind = KEY_NONE;
-        return 0;
+    int rc = store_kind(trim(kind_item->valuestring), &key->kind, prefix, err, err_size);
+    if (rc != 0 || key->kind == KEY_NONE) {
+        return rc;
     }
 
-    char kind_word[KIND_WORD_MAX];
-    if (kind_span.len >= sizeof kind_word) {
-        return failf(err, err_size, "key %d: unknown type '%.*s'", number, (int)kind_span.len,
-                     kind_span.text);
-    }
-    memcpy(kind_word, kind_span.text, kind_span.len);
-    kind_word[kind_span.len] = '\0';
-
-    key->kind = key_kind_from_name(kind_word);
-    if (key->kind == KEY_NONE) {
-        return failf(err, err_size, "key %d: unknown type '%s'", number, kind_word);
-    }
-
-    int rc = apply_key_entity(item, number, key->kind, key, err, err_size);
+    rc = apply_key_entity(item, number, key->kind, key, err, err_size);
     if (rc != 0) {
         return rc;
     }
@@ -542,4 +569,157 @@ int web_state_to_json(const ha_state_t *state, char *out, size_t size)
         out[0] = '\0';
     }
     return rc;
+}
+
+/* ---------- press from the settings page ---------- */
+
+static int read_press_kind(const cJSON *root, key_def_t *key, char *err, size_t err_size)
+{
+    const cJSON *kind_item = cJSON_GetObjectItemCaseSensitive(root, "kind");
+
+    if (!cJSON_IsString(kind_item) || kind_item->valuestring == NULL) {
+        return fail(err, err_size, "kind must be text");
+    }
+
+    key_kind_t kind = KEY_NONE;
+    int rc = store_kind(trim(kind_item->valuestring), &kind, "", err, err_size);
+    if (rc != 0) {
+        return rc;
+    }
+    if (kind == KEY_NONE || kind == KEY_SENSOR) {
+        return fail(err, err_size, "nothing to press");
+    }
+
+    key->kind = kind;
+    return 0;
+}
+
+static int read_press_entity(const cJSON *root, key_def_t *key, char *err, size_t err_size)
+{
+    const cJSON *entity_item = cJSON_GetObjectItemCaseSensitive(root, "entity_id");
+
+    if (entity_item != NULL && (!cJSON_IsString(entity_item) || entity_item->valuestring == NULL)) {
+        return fail(err, err_size, "entity_id must be text");
+    }
+
+    span_t entity = {NULL, 0};
+    if (entity_item != NULL) {
+        entity = trim(entity_item->valuestring);
+    }
+    return store_entity(entity, key->kind, key, "", err, err_size);
+}
+
+static int read_press_confirm(const cJSON *root, bool *confirm, char *err, size_t err_size)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(root, "confirm");
+
+    if (item == NULL) {
+        *confirm = false;
+        return 0;
+    }
+    if (!cJSON_IsBool(item)) {
+        return fail(err, err_size, "confirm must be true or false");
+    }
+
+    *confirm = cJSON_IsTrue(item) != 0;
+    return 0;
+}
+
+int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *confirm, char *err,
+                        size_t err_size)
+{
+    if (err != NULL && err_size > 0) {
+        err[0] = '\0';
+    }
+    if (json == NULL || def == NULL || confirm == NULL || len == 0) {
+        return fail(err, err_size, "bad JSON");
+    }
+
+    cJSON *root = cJSON_ParseWithLength(json, len);
+    if (root == NULL) {
+        return fail(err, err_size, "bad JSON");
+    }
+    if (!cJSON_IsObject(root)) {
+        cJSON_Delete(root);
+        return fail(err, err_size, "bad JSON");
+    }
+
+    key_def_t key;
+    bool wants_confirm = false;
+
+    memset(&key, 0, sizeof key);
+    int rc = read_press_kind(root, &key, err, err_size);
+    if (rc == 0) {
+        rc = read_press_entity(root, &key, err, err_size);
+    }
+    if (rc == 0) {
+        rc = read_press_confirm(root, &wants_confirm, err, err_size);
+    }
+
+    cJSON_Delete(root);
+
+    if (rc != 0) {
+        return -1;
+    }
+    *def = key;
+    *confirm = wants_confirm;
+    return 0;
+}
+
+bool web_press_needs_state(const key_def_t *def)
+{
+    return def != NULL && def->kind == KEY_LOCK;
+}
+
+static int action_call(key_action_t *out, const char *domain, const char *service)
+{
+    copy_text(out->domain, sizeof out->domain, domain);
+    copy_text(out->service, sizeof out->service, service);
+    return WEB_PRESS_CALL;
+}
+
+/* The service for a lock: same rules as key_view_press, with confirm in place of a second press. */
+static int lock_action(const ha_state_t *state, bool confirm, key_action_t *out)
+{
+    if (strcmp(state->state, "unlocked") == 0) {
+        return action_call(out, "lock", "lock");
+    }
+    if (strcmp(state->state, "locked") == 0) {
+        return confirm ? action_call(out, "lock", "unlock") : WEB_PRESS_CONFIRM;
+    }
+    return WEB_PRESS_NOTHING;
+}
+
+int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
+                     key_action_t *out)
+{
+    if (def == NULL || out == NULL) {
+        return -1;
+    }
+    memset(out, 0, sizeof *out);
+
+    switch (def->kind) {
+    case KEY_NONE:
+    case KEY_SENSOR:
+        return WEB_PRESS_NOTHING;
+    case KEY_LIGHT:
+        return action_call(out, "light", "toggle");
+    case KEY_LOCK:
+        if (state == NULL) {
+            return -1;
+        }
+        return lock_action(state, confirm, out);
+    case KEY_MEDIA_PREV:
+        return action_call(out, "media_player", "media_previous_track");
+    case KEY_MEDIA_PLAY_PAUSE:
+        return action_call(out, "media_player", "media_play_pause");
+    case KEY_MEDIA_NEXT:
+        return action_call(out, "media_player", "media_next_track");
+    case KEY_MEDIA_VOL_DOWN:
+        return action_call(out, "media_player", "volume_down");
+    case KEY_MEDIA_VOL_UP:
+        return action_call(out, "media_player", "volume_up");
+    default:
+        return WEB_PRESS_NOTHING;
+    }
 }
