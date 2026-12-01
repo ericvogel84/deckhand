@@ -15,14 +15,14 @@ _Last updated: 2026-12-01 by tech lead (session wrap)_
 - T-019c bench WebSocket client (`tools/bench/ws_client.c`) + `ws_probe`: first-attempt accept (after a tech-lead
   fixture fix). Tried against real HA: 11 entities, live updates.
 - T-019e Mac bench over WebSocket (shared `tools/bench/ws_link.c`; `ws_probe` rebuilt on it): first-attempt accept +
-  two small tech-lead clock fixes. **Owner demo pending** (tasks/T-019e.md "Manual check").
+  tech-lead fixes (clocks; zero-wait read bug found in the demo). **Owner tried it: works, presses confirm in 73–165 ms.**
 - Allow list extended with the project test/build scripts (owner approved) to cut permission prompts.
 
 ## In progress
 - Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`).
 
 ## Next up
-1. Owner: try T-019e on the Mac bench (4 steps in tasks/T-019e.md). Then T-019d ESP32 over WebSocket (compile-only)
+1. T-019d ESP32 over WebSocket (compile-only)
 Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 
 ## Open questions for the owner
