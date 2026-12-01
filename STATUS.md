@@ -1,16 +1,11 @@
 # STATUS
 
-_Last updated: 2026-12-01 by tech lead (session wrap, 2nd session of the day)_
+_Last updated: 2026-12-01 by tech lead (session wrap, 3rd session of the day)_
 
-**Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 in progress (latency, ADR-008).
+**Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 in progress (latency, ADR-008):
+WebSocket work (T-019..T-019f) all done; settings/setup tickets T-020..T-023 remain.
 
 ## Done this session
-- T-019c bench WebSocket client + `ws_probe` (first-attempt accept; tech-lead fixture fix). Real HA: 11 entities live.
-- T-019e Mac bench over WebSocket (shared `tools/bench/ws_link.c`). Tech-lead fixes: clock width/wrap, and a zero-wait
-  read bug found in the owner demo. **Owner tried it: works, presses confirm in 73–165 ms.** (Wi-Fi off/on not yet tried.)
-- T-019d `ha_session` in deck_core: HA WebSocket conversation as pure, unit-tested C (first-attempt accept, 216 tests).
-- Allow list extended with the project test/build scripts (owner approved).
-
 - T-019f ESP32 over WebSocket (`src/ha_link.c`): live states + presses over one connection, HTTP fallback.
   First-attempt accept + 2 tech-lead line fixes. Compile-only; board test adds T-019f "Manual check".
 
@@ -43,4 +38,7 @@ _Last updated: 2026-12-01 by tech lead (session wrap, 2nd session of the day)_
 - Review time math across module boundaries: one clock (width + source) per module pair.
 - Fake servers must not count `nc -z` readiness probes as clients. Compile new tests standalone before delegating.
 - Lock order with esp_websocket_client: never call the client while holding our own mutex (see T-019f).
+- Grep-based checks: a missing file makes `! grep` pass silently; pair them with an "exists" check. Check that
+  forbidden-pattern greps don't match harmless existing lines (T-019f "token never logged" nearly did).
+- Library facts in tickets need the exact condition (T-019f: "payload_offset == 0" also matched continuation frames).
 - Draft next tickets in the scratchpad while the dev runs; repo files written mid-run pollute its diff.
