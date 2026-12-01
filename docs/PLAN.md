@@ -40,10 +40,11 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 - [x] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
 - [x] T-014 Mac settings dev server: serves the page + the same JSON API the device will (real HA, entity list streamed; curl-tested against a fake HA)
 - [x] T-015 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save (owner tries it in a browser)
-- [ ] T-016 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
-- [ ] T-017 ESP32: web server on the home network (page, JSON API, streamed entity list, `deckhand.local`)
-- [ ] T-018 Setup page (one HTML/JS file): Wi-Fi network + password, HA URL + token (Mac dev server too)
-- [ ] T-019 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
+- [ ] T-016 Settings page extras (owner feedback): show/hide password, Discard changes, "Try press" (runs the key's real action; unlock asks to confirm)
+- [ ] T-017 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
+- [ ] T-018 ESP32: web server on the home network (page, JSON API, streamed entity list, Try press, live Wi-Fi network scan, `deckhand.local`)
+- [ ] T-019 Setup page (one HTML/JS file): Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)
+- [ ] T-020 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
 
 ## Milestone 4: Icons (rough)
 **Demo:** In the settings page, pick a Home Assistant icon (e.g. `mdi:lightbulb`) for any key, optionally one per state

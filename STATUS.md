@@ -18,10 +18,10 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). T-012..T-015 done; owner to try the settings page (`bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev`, open http://127.0.0.1:8080/). Next: emulator trial (capped), then T-016 NVS settings. Board-side tickets renumbered T-016..T-019
+- M3 planned (T-012..T-018, ADR-006). T-012..T-015 done; owner tried the settings page: works well. Owner asked for: show/hide password, discard changes, Try press (T-016), live Wi-Fi scan (T-018/T-019). Next: T-016, then emulator trial (capped), then T-017 NVS. Board-side tickets renumbered T-016..T-019
 
 ## Open questions for the owner
-- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-016/T-017/T-019.
+- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-017/T-018/T-020.
 - License before going public (MIT suggested)
 
 ## Waiting on the owner
