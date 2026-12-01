@@ -33,6 +33,16 @@ Owner-approved layout (2026-11-30), 5 across x 3 rows:
 ## Milestone 3: Settings web page (rough)
 **Demo:** On first boot the device creates its own Wi-Fi network; from your phone you enter home Wi-Fi + HA details.
 Afterwards, a page on the home network lets you choose what each of the 15 keys shows/does; changes apply without re-flashing.
+Design: ADR-006 (setup password shown on the deck, no page login, searchable entity dropdown streamed from HA).
+Built Mac-first: the page is tried in a browser against a Mac dev server + real HA, then ported.
+
+- [ ] T-012 Settings writer in `deck_core`: `deck_config_format` turns settings back into the text file (round-trips with the parser; unit-tested)
+- [ ] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
+- [ ] T-014 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save; plus the Mac dev server (owner tries it in a browser)
+- [ ] T-015 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
+- [ ] T-016 ESP32: web server on the home network (page, JSON API, streamed entity list, `deckhand.local`)
+- [ ] T-017 Setup page (one HTML/JS file): Wi-Fi network + password, HA URL + token (Mac dev server too)
+- [ ] T-018 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
 
 ## Parking lot (ideas, not scheduled)
 - Sonos album art on a key

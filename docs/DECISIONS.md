@@ -62,3 +62,18 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **JSON:** vendored cJSON (MIT) in `deck_core/third_party`, same code on the Mac and the ESP32.
 - **Privacy:** real entity IDs and the token stay in the git-ignored config; tests and examples use made-up IDs, since code
   is sent to third-party models.
+
+## ADR-006: Milestone 3 settings page design (2026-12-01)
+- **Owner choices:** setup Wi-Fi network is protected by a random password shown on the deck's keys; the settings page on
+  the home network has **no login**; entities are picked from a **searchable dropdown** (friendly names).
+- **Memory:** the board has ~320 KB RAM (8 MB is flash). The entity list is never held on the device: the device asks HA
+  for a filtered list via `POST /api/template` (only `sensor/light/lock/media_player`, id + friendly name) and streams the
+  answer to the browser in ~2 KB chunks; the browser builds the dropdown. The token never reaches the browser.
+- **Storage:** the settings stay in the existing `key = value` text format (T-007 parser) and are saved as one NVS blob;
+  `deck_config_format` writes it back. Changes apply live, no reboot (Wi-Fi changes reboot).
+- **Web API (JSON, cJSON):** the page talks to the device with small JSON requests; secrets are write-only (never sent
+  back; empty = keep). The page is one static HTML/JS file embedded in the firmware.
+- **Mac first again:** a Mac dev server (`tools/webdev`) implements the same API against the real HA so the owner tries
+  the page in a browser before the ESP32 version exists.
+- **Default (owner may change):** setup mode starts when no settings are saved, or when keys 1 and 15 are held for 5 s.
+  A temporary Wi-Fi outage never switches to setup mode by itself.
