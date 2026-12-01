@@ -43,6 +43,7 @@ Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
 - macOS bash 3.2 (`${a[@]+"${a[@]}"}`); builds in ~/.cache; ESP-IDF 6.1.1; guard generated files with `CMAKE_BUILD_EARLY_EXPANSION`.
 - Draft next tickets in the scratchpad while the dev runs; files written into the repo mid-run pollute its diff.
+- Test shared code the way each caller uses it (T-019e: probe waited 250 ms, bench 0 ms; only the bench broke).
 - Review time math across module boundaries: one clock (width + source) per module pair (T-019e wrap bug).
 - Fake servers must not count `nc -z` readiness probes as clients (T-019c fixture bug).
 - Tech-lead test bugs happen (missing `#include <stdio.h>` in T-019): compile new tests standalone before delegating.
