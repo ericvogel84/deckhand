@@ -1,3 +1,899 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>deckhand settings</title></head>
-<body><p>deckhand settings page (placeholder; built in T-015)</p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deckhand</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1319;
+    --panel: #171d26;
+    --field: #0b0f14;
+    --tile: #222b37;
+    --tile-empty: #151a21;
+    --text: #eef1f5;
+    --muted: #9aa6b5;
+    --line: #2b3543;
+    --accent: #4ea1ff;
+    --warn: #ffb020;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+
+  h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
+  h2 {
+    margin: 0 0 10px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    max-width: 1100px;
+    margin: 0 auto 14px;
+  }
+  .top-actions { display: flex; align-items: center; gap: 12px; }
+  .save-state { color: var(--warn); font-size: 14px; }
+
+  .notice {
+    max-width: 1100px;
+    margin: 0 auto 14px;
+    padding: 11px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    overflow-wrap: anywhere;
+  }
+  .notice.error { border-color: #7a2c2c; background: #2a1414; color: #ffd9d9; }
+
+  .layout { display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
+  @media (min-width: 820px) {
+    .layout { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr); align-items: start; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+
+  .key {
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    aspect-ratio: 1 / 1;
+    /* The top strip is reserved for the key number, so it never covers the title. */
+    padding: 14px 2px 4px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    background: var(--tile);
+    color: var(--text);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+  }
+  .key.empty { background: var(--tile-empty); border-color: #202833; }
+  .key.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(78, 161, 255, 0.25); }
+
+  .key-num {
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    font-size: 11px;
+    font-size: clamp(9.5px, 11cqi, 12px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  /* The title scales with the tile (container units), so a 9 character title fits on
+     one line on a phone. Words are never split: wrap at a space at most, else ellipsis. */
+  .key-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(7.5px, 2.3vw, 17px);
+    font-size: clamp(7.5px, 14.5cqi, 17px);
+    font-weight: 700;
+    line-height: 1.12;
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
+    text-overflow: ellipsis;
+  }
+
+  .key-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(8px, 1.9vw, 12px);
+    font-size: clamp(8px, 14cqi, 12px);
+    line-height: 1.15;
+    color: var(--muted);
+    word-break: normal;
+    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+  }
+
+  .key-warn {
+    position: absolute;
+    top: 2px;
+    right: 5px;
+    color: var(--warn);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .field { margin-bottom: 12px; }
+  label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+
+  input, select {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--field);
+    color: var(--text);
+    font: inherit;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .combo { position: relative; }
+  .suggestions {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    max-height: 280px;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .suggestion { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+  .suggestion.active, .suggestion:hover { background: #1e2b3b; }
+  .suggestion-name { display: block; }
+  .suggestion-id { display: block; font-size: 12px; color: var(--muted); }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .row button { flex: 1 1 auto; }
+
+  button.action {
+    min-height: 44px;
+    padding: 10px 18px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #222b37;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.action:hover:not(:disabled) { background: #2a3543; }
+  button.action:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: #1f6feb; border-color: #1f6feb; }
+  button.primary:hover:not(:disabled) { background: #2f7df5; }
+  button.secondary { background: transparent; }
+
+  .muted { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .problem { margin: 8px 0 0; color: var(--warn); font-size: 14px; }
+
+  .settings-section { max-width: 1100px; margin: 16px auto 24px; }
+  .settings-grid { display: grid; gap: 10px; }
+  @media (min-width: 820px) {
+    .settings-grid { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  }
+
+  /* Phones: give the five deck columns as much width as possible. */
+  @media (max-width: 560px) {
+    body { padding: 6px; }
+    .panel { padding: 5px; }
+    .grid { gap: 5px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>deckhand</h1>
+  <div class="top-actions">
+    <span id="save-state" class="save-state"></span>
+    <button id="save" class="action primary" type="button" disabled>Save</button>
+  </div>
+</header>
+
+<p id="notice" class="notice" hidden></p>
+
+<main class="layout">
+  <section class="panel" aria-label="Keys">
+    <h2>Keys</h2>
+    <div id="grid" class="grid"></div>
+  </section>
+
+  <section class="panel" aria-label="Key editor">
+    <h2 id="editor-heading">Key 1</h2>
+    <div class="field">
+      <label for="kind">Type</label>
+      <select id="kind"></select>
+    </div>
+    <div class="field" id="entity-field">
+      <label for="entity">Entity</label>
+      <div class="combo">
+        <input id="entity" type="text" autocomplete="off" spellcheck="false"
+               placeholder="Search by name or id">
+        <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+      </div>
+    </div>
+    <p id="entities-status" class="muted"></p>
+    <div class="field">
+      <label for="label">Label</label>
+      <input id="label" type="text" maxlength="15" autocomplete="off">
+    </div>
+    <div class="row">
+      <button id="test" class="action" type="button">Test</button>
+      <button id="clear" class="action secondary" type="button">Clear key</button>
+    </div>
+    <p id="test-result" class="muted"></p>
+    <p id="key-problem" class="problem" hidden></p>
+  </section>
+</main>
+
+<section class="settings-section panel">
+  <h2>Home Assistant</h2>
+  <div class="settings-grid">
+    <div class="field">
+      <label for="ha-url">HA URL</label>
+      <input id="ha-url" type="url" autocomplete="url" placeholder="http://homeassistant.local:8123">
+    </div>
+    <div class="field">
+      <label for="ha-token">HA token</label>
+      <input id="ha-token" type="password" autocomplete="off" spellcheck="false">
+    </div>
+  </div>
+  <h2>Wi-Fi</h2>
+  <div class="settings-grid">
+    <div class="field">
+      <label for="wifi-ssid">Wi-Fi name</label>
+      <input id="wifi-ssid" type="text" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="wifi-password">Wi-Fi password</label>
+      <input id="wifi-password" type="password" autocomplete="new-password" spellcheck="false">
+    </div>
+  </div>
+</section>
+
+<noscript><p class="notice">deckhand needs JavaScript to edit the settings.</p></noscript>
+
+<script src="settings.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var S = window.DeckSettings;
+  var KEY_COUNT = 15;
+  var SEARCH_LIMIT = 50;
+
+  var el = {};
+  var entities = [];
+  var draft = [];
+  var selected = 0;
+  var savedSnapshot = '';
+  var saving = false;
+  var suggestions = [];
+  var activeSuggestion = -1;
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function emptyKey() {
+    return { kind: 'none', entity_id: '', label: '' };
+  }
+
+  function trimText(text) {
+    return text == null ? '' : String(text).replace(/^\s+|\s+$/g, '');
+  }
+
+  /* Set an input's text without losing the caret when nothing changes. */
+  function setInputValue(input, text) {
+    var value = text == null ? '' : String(text);
+
+    if (input.value !== value) {
+      input.value = value;
+    }
+    input.setAttribute('value', value);
+  }
+
+  function entityName(id) {
+    for (var i = 0; i < entities.length; i++) {
+      if (entities[i].id === id) {
+        return entities[i].name;
+      }
+    }
+    return id;
+  }
+
+  /* ---------- state ---------- */
+
+  function formValues() {
+    return {
+      ha_url: el.haUrl.value,
+      wifi_ssid: el.wifiSsid.value,
+      ha_token: el.haToken.value,
+      wifi_password: el.wifiPassword.value,
+      keys: draft
+    };
+  }
+
+  function isDirty() {
+    return JSON.stringify(formValues()) !== savedSnapshot;
+  }
+
+  function updateSaveState() {
+    var dirty = isDirty();
+
+    el.save.disabled = saving || !dirty;
+    if (!saving) {
+      el.saveState.textContent = dirty ? 'Unsaved changes' : '';
+    }
+  }
+
+  function showNotice(text, isError) {
+    el.notice.textContent = text;
+    el.notice.className = isError ? 'notice error' : 'notice';
+    el.notice.hidden = text === '';
+  }
+
+  /* The server's error text when it sent JSON, otherwise the status code. */
+  function responseError(response) {
+    return response.text().then(function (text) {
+      try {
+        var data = JSON.parse(text);
+
+        if (data && typeof data.error === 'string' && data.error !== '') {
+          return data.error;
+        }
+      } catch (notJson) {
+        /* not JSON: the status line below is all we have */
+      }
+      return 'HTTP ' + response.status;
+    });
+  }
+
+  function getJson(url) {
+    return fetch(url).then(function (response) {
+      if (!response.ok) {
+        return responseError(response).then(function (message) {
+          throw new Error(message);
+        });
+      }
+      return response.json();
+    });
+  }
+
+  /* ---------- key grid ---------- */
+
+  function buildGrid() {
+    el.tiles = [];
+
+    for (var i = 0; i < KEY_COUNT; i++) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'key';
+      button.setAttribute('data-key', String(i + 1));
+      button.setAttribute('aria-label', 'Key ' + (i + 1));
+
+      var number = document.createElement('span');
+      number.className = 'key-num';
+      number.textContent = String(i + 1);
+
+      var title = document.createElement('span');
+      title.className = 'key-title';
+
+      var name = document.createElement('span');
+      name.className = 'key-name';
+
+      var warn = document.createElement('span');
+      warn.className = 'key-warn';
+
+      button.appendChild(number);
+      button.appendChild(title);
+      button.appendChild(name);
+      button.appendChild(warn);
+      button.addEventListener('click', tileHandler(i));
+      el.grid.appendChild(button);
+      el.tiles.push({ button: button, title: title, name: name, warn: warn });
+    }
+  }
+
+  function tileHandler(index) {
+    return function () {
+      select(index);
+    };
+  }
+
+  function renderTiles() {
+    for (var i = 0; i < KEY_COUNT; i++) {
+      var key = draft[i] || emptyKey();
+      var tile = el.tiles[i];
+      var problem = S.validateKey(key);
+      var id = trimText(key.entity_id);
+      var empty = key.kind === 'none';
+
+      tile.button.classList.toggle('selected', i === selected);
+      tile.button.classList.toggle('warn', problem !== null);
+      tile.button.classList.toggle('empty', empty);
+      tile.button.setAttribute('aria-pressed', i === selected ? 'true' : 'false');
+      tile.button.setAttribute('title', problem === null
+        ? 'Key ' + (i + 1)
+        : 'Key ' + (i + 1) + ': ' + problem);
+      tile.title.textContent = S.tileTitle(key);
+      tile.name.textContent = empty || id === '' ? '' : entityName(id);
+      tile.warn.textContent = problem === null ? '' : '!';
+    }
+  }
+
+  /* ---------- key editor ---------- */
+
+  function renderEditor() {
+    var key = draft[selected] || emptyKey();
+    var problem = S.validateKey(key);
+
+    el.heading.textContent = 'Key ' + (selected + 1);
+    el.kind.value = key.kind;
+    el.entityField.hidden = key.kind === 'none';
+    setInputValue(el.entity, key.entity_id);
+    setInputValue(el.label, key.label);
+    el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
+    el.test.disabled = key.kind === 'none' || trimText(key.entity_id) === '';
+    el.problem.textContent = problem === null ? '' : problem;
+    el.problem.hidden = problem === null;
+    closeSuggestions();
+  }
+
+  function updateLabelPlaceholder() {
+    var key = draft[selected];
+
+    el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
+  }
+
+  function updateProblem() {
+    var problem = S.validateKey(draft[selected]);
+
+    el.problem.textContent = problem === null ? '' : problem;
+    el.problem.hidden = problem === null;
+  }
+
+  function updateTestable() {
+    var key = draft[selected];
+
+    el.test.disabled = key.kind === 'none' || trimText(key.entity_id) === '';
+  }
+
+  function renderAll() {
+    renderTiles();
+    renderEditor();
+    updateSaveState();
+  }
+
+  function select(index) {
+    selected = index;
+    el.testResult.textContent = '';
+    renderAll();
+  }
+
+  function onKindChange() {
+    var key = draft[selected];
+    var kind = el.kind.value;
+    var domain = S.domainForKind(kind);
+    var entity = trimText(key.entity_id);
+
+    key.kind = kind;
+    if (kind === 'none') {
+      key.entity_id = '';
+      key.label = '';
+    } else if (entity !== '' && domain !== '' && entity.indexOf(domain + '.') !== 0) {
+      key.entity_id = '';
+    }
+    el.testResult.textContent = '';
+    renderAll();
+  }
+
+  function onEntityInput() {
+    draft[selected].entity_id = el.entity.value;
+    el.testResult.textContent = '';
+    updateLabelPlaceholder();
+    updateTestable();
+    renderTiles();
+    updateProblem();
+    updateSaveState();
+    updateSuggestions();
+  }
+
+  function onLabelInput() {
+    draft[selected].label = el.label.value;
+    renderTiles();
+    updateProblem();
+    updateSaveState();
+  }
+
+  function onClear() {
+    draft[selected] = emptyKey();
+    el.testResult.textContent = '';
+    renderAll();
+  }
+
+  function onTest() {
+    var id = trimText(draft[selected].entity_id);
+
+    if (id === '') {
+      el.testResult.textContent = 'Pick an entity first';
+      return;
+    }
+
+    el.testResult.textContent = 'Checking…';
+    getJson('/api/state?entity=' + encodeURIComponent(id)).then(function (state) {
+      var unit = typeof state.unit === 'string' && state.unit !== '' ? ' ' + state.unit : '';
+
+      el.testResult.textContent = 'State: ' + state.state + unit;
+    }).catch(function (error) {
+      el.testResult.textContent = error.message;
+    });
+  }
+
+  /* ---------- entity dropdown ---------- */
+
+  function updateSuggestions() {
+    var key = draft[selected];
+
+    suggestions = S.searchEntities(entities, el.entity.value, S.domainForKind(key.kind),
+                                   SEARCH_LIMIT);
+    activeSuggestion = -1;
+    renderSuggestions();
+  }
+
+  function renderSuggestions() {
+    var list = el.suggestions;
+
+    while (list.firstChild) {
+      list.removeChild(list.firstChild);
+    }
+
+    if (suggestions.length === 0) {
+      list.hidden = true;
+      return;
+    }
+
+    for (var i = 0; i < suggestions.length; i++) {
+      var item = document.createElement('li');
+
+      item.className = i === activeSuggestion ? 'suggestion active' : 'suggestion';
+      item.setAttribute('role', 'option');
+
+      var name = document.createElement('span');
+      name.className = 'suggestion-name';
+      name.textContent = suggestions[i].name;
+
+      var id = document.createElement('span');
+      id.className = 'suggestion-id';
+      id.textContent = suggestions[i].id;
+
+      item.appendChild(name);
+      item.appendChild(id);
+      item.addEventListener('mousedown', suggestionHandler(i));
+      list.appendChild(item);
+    }
+
+    list.hidden = false;
+    if (activeSuggestion >= 0 && list.children[activeSuggestion]) {
+      list.children[activeSuggestion].scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function suggestionHandler(index) {
+    return function (event) {
+      event.preventDefault();
+      pickSuggestion(index);
+    };
+  }
+
+  function closeSuggestions() {
+    var list = el.suggestions;
+
+    suggestions = [];
+    activeSuggestion = -1;
+    while (list.firstChild) {
+      list.removeChild(list.firstChild);
+    }
+    list.hidden = true;
+  }
+
+  function pickSuggestion(index) {
+    var entry = suggestions[index];
+
+    if (entry == null) {
+      return;
+    }
+
+    draft[selected].entity_id = entry.id;
+    setInputValue(el.entity, entry.id);
+    el.testResult.textContent = '';
+    closeSuggestions();
+    updateLabelPlaceholder();
+    updateTestable();
+    renderTiles();
+    updateProblem();
+    updateSaveState();
+  }
+
+  function onEntityKeyDown(event) {
+    if (event.key === 'Escape') {
+      closeSuggestions();
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (suggestions.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      if (event.key === 'ArrowDown') {
+        activeSuggestion = activeSuggestion < 0 ? 0
+          : (activeSuggestion + 1) % suggestions.length;
+      } else {
+        activeSuggestion = activeSuggestion < 0 ? suggestions.length - 1
+          : (activeSuggestion - 1 + suggestions.length) % suggestions.length;
+      }
+      renderSuggestions();
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      if (activeSuggestion >= 0 && suggestions[activeSuggestion] != null) {
+        event.preventDefault();
+        pickSuggestion(activeSuggestion);
+      } else {
+        closeSuggestions();
+      }
+    }
+  }
+
+  /* ---------- loading ---------- */
+
+  function applyConfig(config) {
+    var source = config == null ? {} : config;
+    var keys = Array.isArray(source.keys) ? source.keys : [];
+
+    draft = [];
+    for (var i = 0; i < KEY_COUNT; i++) {
+      var key = keys[i] == null ? {} : keys[i];
+      var kind = typeof key.kind === 'string' && key.kind !== '' ? key.kind : 'none';
+
+      if (kind === 'none') {
+        draft.push(emptyKey());
+      } else {
+        draft.push({
+          kind: kind,
+          entity_id: trimText(key.entity_id),
+          label: trimText(key.label)
+        });
+      }
+    }
+
+    setInputValue(el.haUrl, source.ha_url);
+    setInputValue(el.wifiSsid, source.wifi_ssid);
+    setInputValue(el.haToken, '');
+    setInputValue(el.wifiPassword, '');
+    el.haToken.placeholder = source.ha_token_set ? 'saved, leave blank to keep' : 'required';
+    el.wifiPassword.placeholder = source.wifi_password_set
+      ? 'saved, leave blank to keep'
+      : 'required';
+
+    renderAll();
+    savedSnapshot = JSON.stringify(formValues());
+    updateSaveState();
+  }
+
+  function loadConfig() {
+    return getJson('/api/config').then(applyConfig);
+  }
+
+  function loadEntities() {
+    el.entitiesStatus.textContent = 'Loading entities…';
+
+    return fetch('/api/entities').then(function (response) {
+      if (!response.ok) {
+        return responseError(response).then(function (message) {
+          throw new Error(message);
+        });
+      }
+      return response.text();
+    }).then(function (text) {
+      entities = S.parseEntities(text);
+      el.entitiesStatus.textContent = entities.length === 1
+        ? '1 entity loaded'
+        : entities.length + ' entities loaded';
+    }).catch(function (error) {
+      entities = [];
+      el.entitiesStatus.textContent = "Couldn't load entities from Home Assistant: " +
+        error.message;
+    }).then(function () {
+      renderTiles();
+    });
+  }
+
+  /* ---------- saving ---------- */
+
+  function firstKeyProblem() {
+    for (var i = 0; i < KEY_COUNT; i++) {
+      var problem = S.validateKey(draft[i]);
+
+      if (problem !== null) {
+        return { index: i, message: problem };
+      }
+    }
+    return null;
+  }
+
+  function onSave() {
+    var bad = firstKeyProblem();
+
+    if (bad !== null) {
+      select(bad.index);
+      showNotice('Key ' + (bad.index + 1) + ': ' + bad.message, true);
+      return;
+    }
+
+    var payload = S.buildSavePayload(formValues());
+
+    saving = true;
+    el.saveState.textContent = 'Saving…';
+    updateSaveState();
+
+    fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (response) {
+      if (!response.ok) {
+        return responseError(response).then(function (message) {
+          throw new Error(message);
+        });
+      }
+      return response.json();
+    }).then(function () {
+      showNotice('Saved', false);
+      setInputValue(el.haToken, '');
+      setInputValue(el.wifiPassword, '');
+      return loadConfig().catch(function (error) {
+        throw new Error('saved, but reloading the settings failed: ' + error.message);
+      });
+    }).catch(function (error) {
+      showNotice('Could not save: ' + error.message, true);
+    }).then(function () {
+      saving = false;
+      updateSaveState();
+    });
+  }
+
+  function onBeforeUnload(event) {
+    if (!isDirty()) {
+      return undefined;
+    }
+    event.preventDefault();
+    event.returnValue = '';
+    return '';
+  }
+
+  /* ---------- setup ---------- */
+
+  function buildKindOptions() {
+    for (var i = 0; i < S.KINDS.length; i++) {
+      var option = document.createElement('option');
+
+      option.value = S.KINDS[i].kind;
+      option.textContent = S.KINDS[i].label;
+      el.kind.appendChild(option);
+    }
+  }
+
+  function bindEvents() {
+    el.save.addEventListener('click', onSave);
+    el.kind.addEventListener('change', onKindChange);
+    el.entity.addEventListener('input', onEntityInput);
+    el.entity.addEventListener('keydown', onEntityKeyDown);
+    el.entity.addEventListener('focus', updateSuggestions);
+    el.entity.addEventListener('blur', closeSuggestions);
+    el.label.addEventListener('input', onLabelInput);
+    el.test.addEventListener('click', onTest);
+    el.clear.addEventListener('click', onClear);
+
+    [el.haUrl, el.wifiSsid, el.haToken, el.wifiPassword].forEach(function (input) {
+      input.addEventListener('input', updateSaveState);
+    });
+    window.addEventListener('beforeunload', onBeforeUnload);
+  }
+
+  function init() {
+    el.grid = $('grid');
+    el.notice = $('notice');
+    el.save = $('save');
+    el.saveState = $('save-state');
+    el.heading = $('editor-heading');
+    el.kind = $('kind');
+    el.entityField = $('entity-field');
+    el.entity = $('entity');
+    el.suggestions = $('suggestions');
+    el.entitiesStatus = $('entities-status');
+    el.label = $('label');
+    el.test = $('test');
+    el.clear = $('clear');
+    el.testResult = $('test-result');
+    el.problem = $('key-problem');
+    el.haUrl = $('ha-url');
+    el.haToken = $('ha-token');
+    el.wifiSsid = $('wifi-ssid');
+    el.wifiPassword = $('wifi-password');
+
+    for (var i = 0; i < KEY_COUNT; i++) {
+      draft.push(emptyKey());
+    }
+
+    buildGrid();
+    buildKindOptions();
+    bindEvents();
+    renderAll();
+    savedSnapshot = JSON.stringify(formValues());
+    updateSaveState();
+
+    loadConfig().catch(function (error) {
+      showNotice("Couldn't load settings: " + error.message, true);
+    });
+    loadEntities();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>

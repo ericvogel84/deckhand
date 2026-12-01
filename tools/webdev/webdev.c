@@ -621,12 +621,13 @@ static size_t stream_write_cb(char *ptr, size_t size, size_t nmemb, void *userda
 
 /* ---------- endpoint handlers ---------- */
 
-static int serve_page(int fd)
+/* Serve one of the page's files from DECKHAND_WEB_DIR. */
+static int serve_file(int fd, const char *name, const char *content_type)
 {
     char path[PATH_MAX_LEN];
     FILE *file;
     size_t len;
-    int written = snprintf(path, sizeof path, "%s/settings.html", DECKHAND_WEB_DIR);
+    int written = snprintf(path, sizeof path, "%s/%s", DECKHAND_WEB_DIR, name);
 
     if (written < 0 || (size_t)written >= sizeof path) {
         return send_error(fd, 500, "could not read page");
@@ -651,8 +652,18 @@ static int serve_page(int fd)
     }
 
     g_page[len] = '\0';
-    send_response(fd, 200, "text/html; charset=utf-8", g_page, len);
+    send_response(fd, 200, content_type, g_page, len);
     return 200;
+}
+
+static int serve_page(int fd)
+{
+    return serve_file(fd, "settings.html", "text/html; charset=utf-8");
+}
+
+static int serve_page_script(int fd)
+{
+    return serve_file(fd, "settings.js", "text/javascript; charset=utf-8");
 }
 
 static int serve_config_get(int fd)
@@ -982,6 +993,12 @@ static int dispatch(int fd, const request_t *req)
             return send_error(fd, 405, "method not allowed");
         }
         return serve_page(fd);
+    }
+    if (strcmp(req->path, "/settings.js") == 0) {
+        if (strcmp(req->method, "GET") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_page_script(fd);
     }
     if (strcmp(req->path, "/api/config") == 0) {
         if (strcmp(req->method, "GET") == 0) {

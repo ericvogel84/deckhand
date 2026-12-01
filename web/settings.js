@@ -1,0 +1,267 @@
+/*
+ * deckhand settings page logic (T-015).
+ *
+ * Pure functions only: no DOM, no network, no Home Assistant access. Loaded by
+ * the browser as a plain <script> (window.DeckSettings) and by the Node tests
+ * with require(). The title and validation rules mirror lib/deck_core so the
+ * page agrees with the device and with what the deck draws.
+ */
+(function () {
+  'use strict';
+
+  /* Same order and labels as the settings page offers. */
+  var KINDS = [
+    { kind: 'none', label: 'Empty' },
+    { kind: 'sensor', label: 'Sensor (shows value)' },
+    { kind: 'light', label: 'Light (toggle)' },
+    { kind: 'lock', label: 'Lock (press twice to unlock)' },
+    { kind: 'media_prev', label: 'Media: previous' },
+    { kind: 'media_play_pause', label: 'Media: play/pause' },
+    { kind: 'media_next', label: 'Media: next' },
+    { kind: 'media_vol_down', label: 'Media: volume down' },
+    { kind: 'media_vol_up', label: 'Media: volume up' }
+  ];
+
+  var MEDIA_DOMAIN = 'media_player';
+  var TITLE_MAX = 9;   /* key_view.c TITLE_DEFAULT_MAX */
+  var LABEL_MAX = 15;  /* CFG_LABEL_MAX minus the NUL */
+  var SEARCH_DEFAULT_LIMIT = 50;
+
+  function trimText(text) {
+    return text == null ? '' : String(text).replace(/^\s+|\s+$/g, '');
+  }
+
+  /* Uppercase ASCII only, like key_view.c (not locale aware). */
+  function upperAscii(text) {
+    return text.replace(/[a-z]/g, function (ch) {
+      return ch.toUpperCase();
+    });
+  }
+
+  function domainForKind(kind) {
+    switch (kind) {
+    case 'sensor':
+      return 'sensor';
+    case 'light':
+      return 'light';
+    case 'lock':
+      return 'lock';
+    case 'media_prev':
+    case 'media_play_pause':
+    case 'media_next':
+    case 'media_vol_down':
+    case 'media_vol_up':
+      return MEDIA_DOMAIN;
+    default:
+      return '';
+    }
+  }
+
+  /*
+   * Lines of "<entity id>\t<friendly name>" in, entity objects out. Lines
+   * without a tab or without a usable id are skipped; an empty name falls back
+   * to the id.
+   */
+  function parseEntities(text) {
+    var entities = [];
+    var lines = (text == null ? '' : String(text)).split('\n');
+
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var tab = line.indexOf('\t');
+
+      if (tab < 0) {
+        continue;
+      }
+
+      var id = trimText(line.slice(0, tab));
+      var name = trimText(line.slice(tab + 1));
+      var dot = id.indexOf('.');
+
+      if (dot < 1) {
+        continue;
+      }
+      if (name === '') {
+        name = id;
+      }
+      entities.push({ id: id, name: name, domain: id.slice(0, dot) });
+    }
+    return entities;
+  }
+
+  /*
+   * Entities of the given domain (any when domain is ''), where every word of
+   * the query appears in name + ' ' + id, case-insensitively. Names that start
+   * with the whole query come first; otherwise the input order is kept.
+   */
+  function searchEntities(entities, query, domain, limit) {
+    var list = entities == null ? [] : entities;
+    var max = typeof limit === 'number' && limit >= 0 ? Math.floor(limit) : SEARCH_DEFAULT_LIMIT;
+    var text = trimText(query);
+    var needle = text.toLowerCase();
+    var words = needle === '' ? [] : needle.split(/\s+/);
+    var matches = [];
+
+    for (var i = 0; i < list.length; i++) {
+      var entity = list[i];
+
+      if (entity == null) {
+        continue;
+      }
+      if (domain && entity.domain !== domain) {
+        continue;
+      }
+
+      var haystack = (entity.name + ' ' + entity.id).toLowerCase();
+      var hit = true;
+
+      for (var w = 0; w < words.length; w++) {
+        if (haystack.indexOf(words[w]) < 0) {
+          hit = false;
+          break;
+        }
+      }
+      if (!hit) {
+        continue;
+      }
+
+      var rank = entity.name.toLowerCase().indexOf(needle) === 0 ? 0 : 1;
+
+      matches.push({ rank: rank, entity: entity });
+    }
+
+    matches.sort(function (a, b) {
+      return a.rank - b.rank;
+    });
+
+    var result = [];
+
+    for (var m = 0; m < matches.length && result.length < max; m++) {
+      result.push(matches[m].entity);
+    }
+    return result;
+  }
+
+  /* key_view.c build_title without a label: the default title for the kind. */
+  function defaultTitle(key) {
+    switch (key.kind) {
+    case 'sensor':
+    case 'light':
+    case 'lock': {
+      var id = trimText(key.entity_id);
+
+      if (id === '') {
+        return '';
+      }
+
+      var dot = id.lastIndexOf('.');
+      var name = dot < 0 ? id : id.slice(dot + 1);
+
+      return upperAscii(name.slice(0, TITLE_MAX));
+    }
+    case 'media_prev':
+      return '|<<';
+    case 'media_play_pause':
+      return 'PLAY';
+    case 'media_next':
+      return '>>|';
+    case 'media_vol_down':
+      return 'VOL -';
+    case 'media_vol_up':
+      return 'VOL +';
+    default:
+      return '';
+    }
+  }
+
+  function tileTitle(key) {
+    if (key == null) {
+      return '';
+    }
+
+    var label = trimText(key.label);
+
+    if (label !== '') {
+      return label.slice(0, LABEL_MAX);
+    }
+    return defaultTitle(key);
+  }
+
+  /* null when the key can be saved, else the problem to show. */
+  function validateKey(key) {
+    if (key == null || key.kind === 'none' || key.kind == null || key.kind === '') {
+      return null;
+    }
+
+    var entity = trimText(key.entity_id);
+
+    if (entity === '') {
+      return 'Pick an entity';
+    }
+
+    var domain = domainForKind(key.kind);
+
+    if (domain !== '' && entity.indexOf(domain + '.') !== 0) {
+      return 'Pick a ' + domain + ' entity';
+    }
+    if (trimText(key.label).length > LABEL_MAX) {
+      return 'Label is too long (15 max)';
+    }
+    return null;
+  }
+
+  /*
+   * The POST /api/config body: everything trimmed, secrets only when typed
+   * (they are write-only), empty keys reduced to just their kind.
+   */
+  function buildSavePayload(form) {
+    var source = form == null ? {} : form;
+    var keys = Array.isArray(source.keys) ? source.keys : [];
+    var payload = {
+      ha_url: trimText(source.ha_url),
+      wifi_ssid: trimText(source.wifi_ssid)
+    };
+    var token = trimText(source.ha_token);
+    var password = trimText(source.wifi_password);
+
+    if (token !== '') {
+      payload.ha_token = token;
+    }
+    if (password !== '') {
+      payload.wifi_password = password;
+    }
+
+    payload.keys = [];
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i] == null ? {} : keys[i];
+
+      if (key.kind == null || key.kind === '' || key.kind === 'none') {
+        payload.keys.push({ kind: 'none' });
+      } else {
+        payload.keys.push({
+          kind: key.kind,
+          entity_id: trimText(key.entity_id),
+          label: trimText(key.label)
+        });
+      }
+    }
+    return payload;
+  }
+
+  var api = {
+    KINDS: KINDS,
+    domainForKind: domainForKind,
+    parseEntities: parseEntities,
+    searchEntities: searchEntities,
+    tileTitle: tileTitle,
+    validateKey: validateKey,
+    buildSavePayload: buildSavePayload
+  };
+
+  if (typeof module === 'object' && module !== null && module.exports) {
+    module.exports = api;
+  }
+  if (typeof window !== 'undefined') {
+    window.DeckSettings = api;
+  }
+})();

@@ -39,7 +39,7 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 - [x] T-012 Settings writer in `deck_core`: `deck_config_format` turns settings back into the text file (round-trips with the parser; unit-tested)
 - [x] T-013 Web API JSON in `deck_core`: settings -> JSON without secrets; JSON -> settings with validation, empty secret = keep; HA entity-list template request (unit-tested)
 - [x] T-014 Mac settings dev server: serves the page + the same JSON API the device will (real HA, entity list streamed; curl-tested against a fake HA)
-- [ ] T-015 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save (owner tries it in a browser)
+- [x] T-015 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save (owner tries it in a browser)
 - [ ] T-016 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
 - [ ] T-017 ESP32: web server on the home network (page, JSON API, streamed entity list, `deckhand.local`)
 - [ ] T-018 Setup page (one HTML/JS file): Wi-Fi network + password, HA URL + token (Mac dev server too)

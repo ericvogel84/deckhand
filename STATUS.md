@@ -18,7 +18,7 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). T-012..T-014 done. Next: T-015 settings page (owner tries it in a browser via `bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev`). Board-side tickets renumbered T-016..T-019
+- M3 planned (T-012..T-018, ADR-006). T-012..T-015 done; owner to try the settings page (`bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev`, open http://127.0.0.1:8080/). Next: emulator trial (capped), then T-016 NVS settings. Board-side tickets renumbered T-016..T-019
 
 ## Open questions for the owner
 - Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-016/T-017/T-019.
@@ -36,6 +36,7 @@ _Last updated: 2026-11-30 by tech lead_
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
 ## Risks / lessons
+- Desktop Chrome headless will not go below 500 px wide; check phone layouts with a 375 px iframe wrapper.
 - macOS ships bash 3.2: no empty-array expansion under `set -u` (use `${a[@]+"${a[@]}"}`), no `mapfile`, etc. Check test scripts against it.
 - ESPDeck reports Stream Deck startup surge resetting the board: watch power on board day (ADR-007).
 - Firmware build files: ESP-IDF evaluates component CMakeLists once in script mode with the repo as binary dir; never generate files there without `if(NOT CMAKE_BUILD_EARLY_EXPANSION)`.
