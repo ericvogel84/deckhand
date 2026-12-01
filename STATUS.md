@@ -1,29 +1,25 @@
 # STATUS
 
-_Last updated: 2026-12-01 by tech lead (session wrap)_
+_Last updated: 2026-12-01 by tech lead (session wrap, 2nd session of the day)_
 
-**Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 in progress (latency work, ADR-008).
+**Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 in progress (latency, ADR-008).
 
 ## Done this session
-- T-017 ESP32: presses handled before every status fetch + timing logs (press -> sent -> HA reply, redraw time).
-- T-018 Press feedback: flash on press; `ON...`/`OFF...`/`LOCKING...`/`UNLOCKING...` until HA confirms (3 s lights /
-  15 s locks); one press-rule function for deck + settings page. **Owner tried it on the Mac bench: works.**
-- T-019 HA WebSocket messages (`ha_ws`); T-019b WebSocket frame codec (`ws_frame`). All first-attempt accepts.
-- Plan: V2 macOS app pinned. WebSocket work split into T-019c (client + probe), T-019e (bench), T-019d (ESP32).
-- Owner replaced the HA token in `~/.config/deckhand/deckhand.conf` (verified HTTP 200; old file at `.bak`).
-
-- T-019c bench WebSocket client (`tools/bench/ws_client.c`) + `ws_probe`: first-attempt accept (after a tech-lead
-  fixture fix). Tried against real HA: 11 entities, live updates.
-- T-019e Mac bench over WebSocket (shared `tools/bench/ws_link.c`; `ws_probe` rebuilt on it): first-attempt accept +
-  tech-lead fixes (clocks; zero-wait read bug found in the demo). **Owner tried it: works, presses confirm in 73–165 ms.**
-- Allow list extended with the project test/build scripts (owner approved) to cut permission prompts.
+- T-019c bench WebSocket client + `ws_probe` (first-attempt accept; tech-lead fixture fix). Real HA: 11 entities live.
+- T-019e Mac bench over WebSocket (shared `tools/bench/ws_link.c`). Tech-lead fixes: clock width/wrap, and a zero-wait
+  read bug found in the owner demo. **Owner tried it: works, presses confirm in 73–165 ms.** (Wi-Fi off/on not yet tried.)
+- T-019d `ha_session` in deck_core: HA WebSocket conversation as pure, unit-tested C (first-attempt accept, 216 tests).
+- Allow list extended with the project test/build scripts (owner approved).
 
 ## In progress
+- **T-019f ESP32 over WebSocket: draft only** (`tasks/T-019f.md` holds the checked library facts + design). Committed
+  config: `esp_websocket_client` 1.8.0 dependency + CMake requirement (firmware builds). `tests/firmware/ws_glue.sh`
+  drafted, not run; fix its two fragile checks (listed in the ticket) before use. Then write the full ticket and delegate.
 - Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`).
 
 ## Next up
-1. T-019d ESP32 over WebSocket (compile-only)
-Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
+1. Finish T-019f ticket + tests, delegate (compile-only).
+2. T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 
 ## Open questions for the owner
 - Emulator trial (esp-emulator) before T-020..T-023? License before going public (MIT suggested).
@@ -32,19 +28,18 @@ Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 - Board (Digi-Key), 5 V USB-A brick, Micro-USB cable. Wi-Fi name/password (2.4 GHz) into the settings before board day.
 
 ## Notes
-- **Start Claude from `deckhand/`** (not the parent folder) so `.claude/settings.json` permissions load. Keep commands
-  simple (one command, matching the allow list); use the file viewer instead of `sed`/`cat`.
+- **Start Claude from `deckhand/`**. Keep commands simple (one command, matching the allow list); prefer Edit/Write over
+  shell/python edits of files (owner stopped a python-heredoc edit this session).
 - Real settings: `~/.config/deckhand/deckhand.conf` (outside repo, mode 600, developer agents denied). HA: http://homeassistant.local.
-- Settings page: `bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev` → http://127.0.0.1:8080/
 - Mac bench: quit the Elgato app, `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`.
-- Tests: `pio test -e native` (196), `bash tests/bench/ws_run.sh` (34), `bash tests/webdev/run.sh` (41), `node --test tests/web/` (10), `bash tests/web/page.sh` (17).
+- Tests: `pio test -e native` (216), `bash tests/bench/ws_run.sh` (38), `bash tests/webdev/run.sh` (41),
+  `node --test tests/web/` (10), `bash tests/web/page.sh` (17).
 
 ## Risks / lessons
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
-- macOS bash 3.2 (`${a[@]+"${a[@]}"}`); builds in ~/.cache; ESP-IDF 6.1.1; guard generated files with `CMAKE_BUILD_EARLY_EXPANSION`.
-- Draft next tickets in the scratchpad while the dev runs; files written into the repo mid-run pollute its diff.
+- macOS bash 3.2; builds in ~/.cache; ESP-IDF 6.1.1; new managed components only download on reconfigure (touch CMake).
 - Test shared code the way each caller uses it (T-019e: probe waited 250 ms, bench 0 ms; only the bench broke).
-- Review time math across module boundaries: one clock (width + source) per module pair (T-019e wrap bug).
-- Fake servers must not count `nc -z` readiness probes as clients (T-019c fixture bug).
-- Tech-lead test bugs happen (missing `#include <stdio.h>` in T-019): compile new tests standalone before delegating.
-- Dev reports scope gaps instead of overstepping (good): write tickets with exact formats and environment facts.
+- Review time math across module boundaries: one clock (width + source) per module pair.
+- Fake servers must not count `nc -z` readiness probes as clients. Compile new tests standalone before delegating.
+- Lock order with esp_websocket_client: never call the client while holding our own mutex (see T-019f).
+- Draft next tickets in the scratchpad while the dev runs; repo files written mid-run pollute its diff.

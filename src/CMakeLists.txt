@@ -33,4 +33,5 @@ idf_component_register(SRCS "main.c"
                             "${DECKHAND_CONF_C}"
                        INCLUDE_DIRS ""
                        PRIV_REQUIRES deck_core usb esp_driver_gpio esp_wifi esp_netif
-                                     esp_event nvs_flash esp_http_client mbedtls esp_timer)
+                                     esp_event nvs_flash esp_http_client mbedtls esp_timer
+                                     esp_websocket_client)

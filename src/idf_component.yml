@@ -2,3 +2,5 @@
 dependencies:
   # USB Host library (moved out of ESP-IDF core in v6). Used by T-006 USB host glue.
   espressif/usb: "*"
+  # WebSocket client for the live Home Assistant connection (T-019f, ADR-008).
+  espressif/esp_websocket_client: "^1"
