@@ -42,7 +42,7 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 - [x] T-015 Settings page (one HTML/JS file): 5x3 key grid, type picker, searchable entity dropdown, label, Test button, Save (owner tries it in a browser)
 - [x] T-016 Settings page extras (owner feedback): show/hide password, Discard changes, "Try press" (runs the key's real action; unlock asks to confirm)
 Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
-- [ ] T-017 ESP32: presses jump the line (sent immediately, even mid-poll) + timing logs (press -> sent -> HA reply -> redrawn) (compile-only)
+- [x] T-017 ESP32: presses jump the line (sent immediately, even mid-poll) + timing logs (press -> sent -> HA reply -> redrawn) (compile-only)
 - [ ] T-018 Press feedback: key flashes on press; lights/locks show a pending look ("ON...", "LOCKING...") until HA confirms, revert after a timeout; press rules in one place (key_view) (Mac bench first, then ESP32)
 - [ ] T-019 Instant updates: HA WebSocket `subscribe_entities` for just the configured entities (+ presses over the same connection), reconnect, fall back to 2 s polling (Mac bench first; likely split when written)
 - [ ] T-020 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)
@@ -60,6 +60,13 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 3. "Everything locked?" key (green/red; press locks all)
 4. Sonos album art on the play key
 5. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
+
+## V2: macOS app (pinned by the owner 2026-12-01; features to be planned later)
+**V1** = the ESP32 implementation, done and accepted by the owner. **V2** = a separate macOS app that does the
+ESP32's job on a Mac (Stream Deck plugged into the Mac), for people who want better Home Assistant integration than the
+native Stream Deck software gives them. Eventual goal: publish on the Mac App Store. Small audience, which is fine.
+Notes: `deck_core` stays pure C so the app can reuse it (the Mac bench tools already do). Check App Store sandbox
+rules for USB/HID access before choosing the app's stack.
 
 ## Parking lot (ideas, not scheduled)
 - Updates over Wi-Fi (OTA)

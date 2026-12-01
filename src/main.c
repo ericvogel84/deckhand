@@ -24,6 +24,7 @@
 #include "ha_client.h"
 #include "key_view.h"
 #include "net_wifi.h"
+#include "press_timing.h"
 #include "streamdeck.h"
 
 /* The board's host port is limited to 500 mA; the deck asks for up to 500 mA. */
@@ -34,6 +35,9 @@
 #define APP_POLL_MS            2000
 #define APP_REPOLL_MS          400
 #define APP_WIFI_RETRY_MS      1000
+
+/* How long a press keeps waiting for a redraw before its timestamp is dropped. */
+#define APP_REDRAW_WAIT_MS     10000
 
 #define HA_TASK_STACK          8192
 #define HA_TASK_PRIORITY       5
@@ -56,9 +60,14 @@ static SemaphoreHandle_t g_state_lock;
 typedef struct {
     uint8_t key;
     key_action_t action;
+    uint32_t pressed_ms;
 } press_item_t;
 
 static QueueHandle_t g_press_queue;
+
+/* Main task only: when each key was last pressed, so a redraw can be timed. */
+static uint32_t g_press_redraw_ms[SD_KEY_COUNT];
+static bool g_press_redraw_pending[SD_KEY_COUNT];
 
 /* HA task only: per-key last logged failure, so a persistent problem is logged once. */
 typedef struct {
@@ -147,13 +156,30 @@ static int draw_current_looks(key_look_t last[SD_KEY_COUNT], bool also_expire,
     xSemaphoreGive(g_state_lock);
 
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
-        if (!force && memcmp(&looks[key], &last[key], sizeof looks[key]) == 0) {
+        bool changed = memcmp(&looks[key], &last[key], sizeof looks[key]) != 0;
+
+        if (!force && !changed) {
             continue;
         }
         if (draw_key(key, looks[key].bg, looks[key].label) != 0) {
             return -1;
         }
         last[key] = looks[key];
+
+        if (changed && g_press_redraw_pending[key]) {
+            ESP_LOGI(TAG, "key %u: redrawn %u ms after press", (unsigned)key + 1,
+                     (unsigned)press_timing_elapsed(g_press_redraw_ms[key], now_ms()));
+            g_press_redraw_pending[key] = false;
+        }
+    }
+
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        if (!g_press_redraw_pending[key]) {
+            continue;
+        }
+        if (press_timing_elapsed(g_press_redraw_ms[key], now) >= APP_REDRAW_WAIT_MS) {
+            g_press_redraw_pending[key] = false;
+        }
     }
     return 0;
 }
@@ -177,25 +203,30 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
         if (!events[i].pressed) {
             continue;
         }
+        uint32_t pressed_ms = now_ms();
         ESP_LOGI(TAG, "key %u pressed", (unsigned)key + 1);
         if (!settings_ok) {
             continue;
         }
 
-        uint32_t now = now_ms();
         xSemaphoreTake(g_state_lock, portMAX_DELAY);
-        rc = key_view_press(&g_config.keys[key], &g_runtime[key], now, &action);
+        rc = key_view_press(&g_config.keys[key], &g_runtime[key], pressed_ms, &action);
         xSemaphoreGive(g_state_lock);
 
         if (rc < 0) {
             ESP_LOGE(TAG, "key %u: cannot handle the press", (unsigned)key + 1);
             continue;
         }
+
+        /* The look may change either way; time how long its redraw takes. */
+        g_press_redraw_pending[key] = true;
+        g_press_redraw_ms[key] = pressed_ms;
+
         if (rc == 0) {
             continue;
         }
 
-        press_item_t item = {.key = key, .action = action};
+        press_item_t item = {.key = key, .action = action, .pressed_ms = pressed_ms};
         if (xQueueSend(g_press_queue, &item, 0) != pdTRUE) {
             ESP_LOGW(TAG, "key %u: busy, press dropped", (unsigned)key + 1);
         }
@@ -305,31 +336,66 @@ static void poll_key(uint8_t key)
     report_fetch_failure(key, err[0] != '\0' ? err : "fetch failed");
 }
 
-static void poll_all(void)
+static void handle_press_item(const press_item_t *item);
+
+/* Poll every state key, handling waiting presses before each fetch so a press
+ * never waits for more than the one request already in flight. Returns how
+ * many presses were handled. */
+static int poll_all(void)
 {
+    uint32_t start_ms = now_ms();
+    int polled = 0;
+    int pressed = 0;
+
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
-        if (key_view_needs_state(&g_config.keys[key])) {
-            poll_key(key);
+        press_item_t item;
+
+        while (xQueueReceive(g_press_queue, &item, 0) == pdTRUE) {
+            handle_press_item(&item);
+            pressed++;
         }
+
+        if (!key_view_needs_state(&g_config.keys[key])) {
+            continue;
+        }
+        poll_key(key);
+        polled++;
     }
+
+    ESP_LOGD(TAG, "poll: %d entities in %u ms", polled,
+             (unsigned)press_timing_elapsed(start_ms, now_ms()));
+    return pressed;
 }
 
 static void handle_press_item(const press_item_t *item)
 {
     uint8_t key = item->key;
-    int status;
+    press_timing_t timing;
+    char line[160];
 
     if (!net_wifi_is_connected()) {
         ESP_LOGW(TAG, "key %u: not on Wi-Fi, press ignored", (unsigned)key + 1);
         return;
     }
 
-    status = ha_client_call(item->action.domain, item->action.service,
-                            g_config.keys[key].entity_id);
-    ESP_LOGI(TAG, "key %u: %s.%s %s -> HTTP %d", (unsigned)key + 1,
-             item->action.domain, item->action.service,
-             g_config.keys[key].entity_id, status);
-    if (status == 401) {
+    timing.key = key;
+    snprintf(timing.domain, sizeof timing.domain, "%s", item->action.domain);
+    snprintf(timing.service, sizeof timing.service, "%s", item->action.service);
+    timing.pressed_ms = item->pressed_ms;
+    timing.sent_ms = now_ms();
+
+    timing.http_status = ha_client_call(item->action.domain, item->action.service,
+                                        g_config.keys[key].entity_id);
+    timing.replied_ms = now_ms();
+
+    if (press_timing_format(&timing, line, sizeof line) < 0) {
+        ESP_LOGW(TAG, "key %u: timing line did not fit in %u bytes", (unsigned)key + 1,
+                 (unsigned)sizeof line);
+    } else {
+        ESP_LOGI(TAG, "%s", line);
+    }
+
+    if (timing.http_status == 401) {
         log_token_rejected_once();
     }
 
@@ -377,8 +443,8 @@ static void ha_task(void *arg)
             continue;
         }
 
-        poll_all();
-        g_next_poll_ms = now_ms() + APP_POLL_MS;
+        int presses = poll_all();
+        g_next_poll_ms = now_ms() + (presses > 0 ? APP_REPOLL_MS : APP_POLL_MS);
     }
 }
 
