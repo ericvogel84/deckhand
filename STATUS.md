@@ -1,23 +1,25 @@
 # STATUS
 
-_Last updated: 2026-12-01 by tech lead (session wrap)_
+_Last updated: 2026-12-01 by tech lead (after T-017..T-019)_
 
 **Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 (settings page) in progress.
 
 ## Done this session
-- M2 on the Mac (T-007..T-010), **owner confirmed** on the real deck + real HA. T-011 ESP32 Wi-Fi/HA firmware written (compile-only).
-- M3 Mac side: T-012 settings writer, T-013 web JSON API, T-014 Mac dev server, T-015 settings page, T-016 extras
-  (show/hide, Discard, Try press). **Owner tried the page: works well.**
-- Plan: M4 icons + roadmap from ESPDeck lessons (ADR-007); latency made a priority (ADR-008, target: key reacts < 50 ms).
+- T-017 ESP32: presses jump the line (handled before every status fetch) + timing logs (press -> sent -> HA reply, and redraw time).
+- T-018 Press feedback: keys flash on press; lights/locks show `ON...`/`OFF...`/`LOCKING...`/`UNLOCKING...` until HA
+  confirms (revert after 3 s lights / 15 s locks); one press-rule function shared by the deck and the settings page.
+  Mac bench + ESP32 both updated. **Owner bench try pending.**
+- T-019 HA WebSocket messages in `deck_core` (`ha_ws`): auth, subscribe_entities, live state diffs, service calls, ping.
+- Plan: V2 macOS app pinned (after V1 = ESP32 done). T-019 split into T-019/b/c.
+- Owner replaced the HA token; it's in `~/.config/deckhand/deckhand.conf` (verified HTTP 200; old file at `.bak`).
 
 ## In progress
-- Nothing mid-flight. Working tree clean after this commit.
-- Board test pending: one test covers M1 + M2 (tasks/T-011.md "Manual check": `bash tools/flash.sh`). M1 closes on it.
+- Nothing mid-flight.
+- Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`).
 
 ## Next up
-1. T-017 ESP32: presses jump the line + timing logs (compile-only)
-2. T-018 Press feedback (pending looks, press rules in one place; Mac bench first)
-3. T-019 Instant updates: HA WebSocket `subscribe_entities` (only our entities), polling fallback (Mac bench first)
+1. T-019b Mac bench over WebSocket (frame codec in `deck_core`; HA is plain http on the LAN, macOS curl has no ws)
+2. T-019c ESP32 over WebSocket (`esp_websocket_client`, compile-only)
 Then the board-side M3 tickets T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 
 ## Open questions for the owner

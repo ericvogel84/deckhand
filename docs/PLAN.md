@@ -44,7 +44,7 @@ Built Mac-first: the page is tried in a browser against a Mac dev server + real 
 Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-017 ESP32: presses jump the line (sent immediately, even mid-poll) + timing logs (press -> sent -> HA reply -> redrawn) (compile-only)
 - [x] T-018 Press feedback: key flashes on press; lights/locks show a pending look ("ON...", "LOCKING...") until HA confirms, revert after a timeout; press rules in one place (key_view) (Mac bench first, then ESP32)
-- [ ] T-019 HA WebSocket messages in `deck_core` (`ha_ws`): auth, `subscribe_entities` for just our entities, apply live state diffs, service calls, ping (unit-tested)
+- [x] T-019 HA WebSocket messages in `deck_core` (`ha_ws`): auth, `subscribe_entities` for just our entities, apply live state diffs, service calls, ping (unit-tested)
 - [ ] T-019b Mac bench over WebSocket: small WebSocket frame codec in `deck_core` + bench uses it (instant updates + presses on one connection, reconnect, 2 s polling fallback; owner demo on the Mac)
 - [ ] T-019c ESP32 over WebSocket (`esp_websocket_client`), same behavior as T-019b (compile-only)
 - [ ] T-020 ESP32: save/load settings in NVS, apply changes live (compile-only until the board)

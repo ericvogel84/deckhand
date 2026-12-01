@@ -1,4 +1,5 @@
 // T-019 acceptance tests: Home Assistant WebSocket messages. Entity IDs and tokens are made up.
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unity.h>
