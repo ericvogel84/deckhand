@@ -77,3 +77,15 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   the page in a browser before the ESP32 version exists.
 - **Default (owner may change):** setup mode starts when no settings are saved, or when keys 1 and 15 are held for 5 s.
   A temporary Wi-Fi outage never switches to setup mode by itself.
+
+## ADR-007: Lessons from ESPDeck; icons approach; roadmap (2026-12-01)
+- **ESPDeck** (github.com/jangellx/ESPDeck, MIT): ESP32-S3 + Espressif USB host HID drives Stream Decks (lists the
+  Original V2). It is HomeKit-only and needs a Mac running at all times; owner rejects any runtime Mac dependency, so we
+  keep the direct ESP32 -> Home Assistant design. Their board: DevKitC-1 N16R8 (8 MB PSRAM) + powered OTG adapter,
+  deck fed from a 2 A+ supply. They report the deck's startup surge resetting the board / deck stuck on the logo.
+- **Board:** stay on the ESP32-S3-USB-OTG (ordered). Their setup is our fallback if the 500 mA host-port limit
+  bites (small ticket: skip host-power GPIOs, enable PSRAM). Owner: wait and see, no backup ordered.
+- **Icons (M4):** Material Design Icons (HA's set, Apache-2.0), chosen in the settings page, optionally per state.
+  The **browser** rasterizes the chosen icon to a small 1-bit bitmap and uploads it (no Mac, tiny flash/RAM cost);
+  the device tints it by state and adds the label. No PSRAM needed.
+- **Roadmap:** owner approved the "Later" list in PLAN.md and the parking lot.

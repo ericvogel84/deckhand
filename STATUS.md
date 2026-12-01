@@ -18,7 +18,7 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). T-012, T-013 done. Next: T-014 Mac dev server, then T-015 settings page (owner tries it in a browser). Board-side tickets renumbered T-016..T-019
+- M3 planned (T-012..T-018, ADR-006). T-012..T-014 done. Next: T-015 settings page (owner tries it in a browser via `bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev`). Board-side tickets renumbered T-016..T-019
 
 ## Open questions for the owner
 - Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-016/T-017/T-019.
@@ -29,12 +29,15 @@ _Last updated: 2026-11-30 by tech lead_
 - ESP32-S3-USB-OTG board ordered (Digi-Key). Also needed: a 5 V USB-A power brick for the board's USB_DEV plug, and a Micro-USB cable to the Mac for flashing/logs
 
 ## Notes
+- M4 (icons) + roadmap + parking lot agreed with owner (PLAN.md, ADR-007).
 - Real config (HA URL/token, key layout) lives at `~/.config/deckhand/deckhand.conf` (outside the repo, mode 600; developer agents are denied access). HA is at http://homeassistant.local (port 80; `homeassistant.local` doesn't resolve from the Mac).
 - Run the M2 Mac demo: quit the Elgato app, then `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`
 - Re-run the Mac bench anytime: quit the Elgato app, then `bash tools/bench/build.sh && ~/.cache/deckhand-bench/bench 120`
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
 ## Risks / lessons
+- macOS ships bash 3.2: no empty-array expansion under `set -u` (use `${a[@]+"${a[@]}"}`), no `mapfile`, etc. Check test scripts against it.
+- ESPDeck reports Stream Deck startup surge resetting the board: watch power on board day (ADR-007).
 - Firmware build files: ESP-IDF evaluates component CMakeLists once in script mode with the repo as binary dir; never generate files there without `if(NOT CMAKE_BUILD_EARLY_EXPANSION)`.
 - Owner builds with real secrets use a separate build dir (tools/flash.sh → ~/.cache/pio-build/deckhand-owner; developer agents denied).
 - Running `delegate.sh` directly from the network volume sometimes fails with "permission denied"; run it as `bash ~/.claude/skills/delegate/delegate.sh ...`.

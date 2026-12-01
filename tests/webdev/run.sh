@@ -32,7 +32,7 @@ check() { N=$((N+1)); if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FA
 req() {
     local data=()
     [ $# -ge 3 ] && data=(--data-binary "$3" -H "Content-Type: application/json")
-    CODE=$(curl -s -X "$1" "${data[@]}" -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' "$URL$2")
+    CODE=$(curl -s -X "$1" ${data[@]+"${data[@]}"} -o "$TMP/body" -D "$TMP/headers" -w '%{http_code}' "$URL$2")
     BODY=$(cat "$TMP/body")
     CTYPE=$(grep -i '^content-type:' "$TMP/headers" | tr -d '\r' | cut -d' ' -f2-)
     cat "$TMP/body" >> "$TMP/all_bodies"
