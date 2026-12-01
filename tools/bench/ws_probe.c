@@ -1,9 +1,10 @@
 /*
- * T-019c: ws_probe, the bench WebSocket client as a command-line tool.
+ * T-019e: ws_probe, the bench WebSocket client as a command-line tool.
  *
  * Connects to the Home Assistant in the settings file, subscribes to the
  * entities the keys need, prints state/call/pong lines, and reconnects with
- * backoff until the requested time is up. No Stream Deck needed.
+ * backoff until the requested time is up. No Stream Deck needed. All the
+ * connect/retry/subscribe work lives in ws_link.
  *
  * Usage: ws_probe [config_path] [--seconds N] [--call <domain>.<service> <entity_id>] [--ping]
  */
@@ -18,28 +19,13 @@
 
 #include "deck_config.h"
 #include "ha_api.h"
-#include "ha_ws.h"
 #include "key_view.h"
 #include "streamdeck.h"
-#include "ws_client.h"
+#include "ws_link.h"
 
-#define PROBE_CONFIG_MAX    (16 * 1024)
-#define PROBE_PATH_MAX      1024
-#define PROBE_MESSAGE_MAX   8192
-#define PROBE_READ_MS       250
-#define PROBE_BACKOFF_MIN   1000
-#define PROBE_BACKOFF_MAX   30000
-
-typedef struct {
-    const char *entity_id; /* points into the config */
-    ha_state_t state;
-} probe_slot_t;
-
-typedef struct {
-    probe_slot_t *slots;
-    bool *touched;
-    size_t count;
-} probe_lookup_ctx_t;
+#define PROBE_CONFIG_MAX  (16 * 1024)
+#define PROBE_PATH_MAX    1024
+#define PROBE_READ_MS     250
 
 typedef struct {
     const char *config_path;
@@ -53,9 +39,8 @@ typedef struct {
 } probe_options_t;
 
 static deck_config_t g_config;
-static probe_slot_t g_slots[SD_KEY_COUNT];
-static size_t g_slot_count;
-static bool g_touched[SD_KEY_COUNT];
+static const char *g_entity_ids[SD_KEY_COUNT];
+static size_t g_entity_count;
 
 /* Print one line and flush at once: the tests read the output from a file. */
 static void say(const char *format, ...)
@@ -77,21 +62,6 @@ static int64_t now_ms(void)
         return 0;
     }
     return (int64_t)ts.tv_sec * 1000 + (int64_t)ts.tv_nsec / 1000000;
-}
-
-static void sleep_ms(int ms)
-{
-    struct timespec req;
-    struct timespec rem;
-
-    if (ms <= 0) {
-        return;
-    }
-    req.tv_sec = ms / 1000;
-    req.tv_nsec = (long)(ms % 1000) * 1000000L;
-    while (nanosleep(&req, &rem) != 0 && errno == EINTR) {
-        req = rem;
-    }
 }
 
 /* Read and parse the whole settings file, the same way the Mac bench does. */
@@ -132,7 +102,7 @@ static int load_config(const char *path)
 /* Every key that needs a state, in key order, without duplicate entities. */
 static void collect_entities(void)
 {
-    g_slot_count = 0;
+    g_entity_count = 0;
 
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         const key_def_t *def = &g_config.keys[key];
@@ -142,8 +112,8 @@ static void collect_entities(void)
         }
 
         bool seen = false;
-        for (size_t i = 0; i < g_slot_count; i++) {
-            if (strcmp(g_slots[i].entity_id, def->entity_id) == 0) {
+        for (size_t i = 0; i < g_entity_count; i++) {
+            if (strcmp(g_entity_ids[i], def->entity_id) == 0) {
                 seen = true;
                 break;
             }
@@ -151,168 +121,53 @@ static void collect_entities(void)
         if (seen) {
             continue;
         }
-
-        g_slots[g_slot_count].entity_id = def->entity_id;
-        memset(&g_slots[g_slot_count].state, 0, sizeof g_slots[g_slot_count].state);
-        g_slot_count++;
+        g_entity_ids[g_entity_count++] = def->entity_id;
     }
 }
 
-static ha_state_t *probe_lookup(void *ctx, const char *entity_id)
+static void print_state(const char *entity_id, const ha_state_t *state)
 {
-    probe_lookup_ctx_t *lookup = ctx;
-
-    for (size_t i = 0; i < lookup->count; i++) {
-        if (strcmp(lookup->slots[i].entity_id, entity_id) == 0) {
-            lookup->touched[i] = true;
-            return &lookup->slots[i].state;
-        }
+    if (state->unit[0] != '\0') {
+        say("state %s %s %s", entity_id, state->state, state->unit);
+    } else {
+        say("state %s %s", entity_id, state->state);
     }
-    return NULL;
 }
 
-/* Apply one event, then print every subscribed entity it touched, in key order. */
-static void handle_event(const char *json, size_t len)
+static void on_line(void *ctx, const char *line)
 {
-    probe_lookup_ctx_t ctx;
+    (void)ctx;
+    say("%s", line);
+}
 
-    ctx.slots = g_slots;
-    ctx.touched = g_touched;
-    ctx.count = g_slot_count;
+static void on_state(void *ctx, const char *entity_id, const ha_state_t *state)
+{
+    (void)ctx;
+    print_state(entity_id, state);
+}
 
-    memset(g_touched, 0, sizeof g_touched);
-    if (ha_ws_apply_event(json, len, probe_lookup, &ctx) < 0) {
+static void on_result(void *ctx, int id, bool success, const char *error)
+{
+    probe_options_t *options = ctx;
+
+    if (options->call_id == 0 || id != options->call_id) {
         return;
     }
 
-    for (size_t i = 0; i < g_slot_count; i++) {
-        if (!g_touched[i]) {
-            continue;
-        }
-        const ha_state_t *state = &g_slots[i].state;
-
-        if (state->unit[0] != '\0') {
-            say("state %s %s %s", g_slots[i].entity_id, state->state, state->unit);
-        } else {
-            say("state %s %s", g_slots[i].entity_id, state->state);
-        }
+    if (success) {
+        say("call %s.%s %s: ok", options->call_domain, options->call_service,
+            options->call_entity);
+    } else {
+        say("call %s.%s %s: failed: %s", options->call_domain, options->call_service,
+            options->call_entity, error[0] != '\0' ? error : "unknown");
     }
+    options->call_id = 0;
 }
 
-static const char *const *entity_ids(void)
+static void on_pong(void *ctx)
 {
-    static const char *ids[SD_KEY_COUNT];
-
-    for (size_t i = 0; i < g_slot_count; i++) {
-        ids[i] = g_slots[i].entity_id;
-    }
-    return ids;
-}
-
-/* One connection: subscribe, then report messages until it breaks or time is up. */
-static void run_session(int64_t deadline, probe_options_t *options, bool *sent_once)
-{
-    int subscribe_id = wsc_subscribe(entity_ids(), g_slot_count);
-    if (subscribe_id < 0) {
-        say("disconnected: cannot send subscribe");
-        wsc_close();
-        return;
-    }
-
-    bool subscribed = false;
-
-    for (;;) {
-        int64_t left = deadline - now_ms();
-        if (left <= 0) {
-            wsc_close();
-            return;
-        }
-
-        int timeout = left < PROBE_READ_MS ? (int)left : PROBE_READ_MS;
-        char message[PROBE_MESSAGE_MAX];
-        char err[128];
-        size_t len = 0;
-
-        int rc = wsc_read(message, sizeof message, &len, timeout, err, sizeof err);
-        if (rc < 0) {
-            say("disconnected: %s", err[0] != '\0' ? err : "closed");
-            wsc_close();
-            return;
-        }
-        if (rc == 0) {
-            continue;
-        }
-
-        ha_ws_msg_t msg;
-        if (ha_ws_parse(message, len, &msg) != 0) {
-            continue;
-        }
-
-        if (msg.type == HA_WS_PONG) {
-            say("pong");
-        } else if (msg.type == HA_WS_EVENT) {
-            handle_event(message, len);
-        } else if (msg.type == HA_WS_RESULT) {
-            if (msg.id == subscribe_id && !subscribed) {
-                if (!msg.success) {
-                    say("disconnected: subscribe failed: %s",
-                        msg.error[0] != '\0' ? msg.error : "unknown");
-                    wsc_close();
-                    return;
-                }
-                subscribed = true;
-                say("subscribed %zu", g_slot_count);
-
-                if (!*sent_once) {
-                    *sent_once = true;
-                    if (options->has_call) {
-                        int id = wsc_call(options->call_domain, options->call_service,
-                                          options->call_entity);
-                        if (id < 0) {
-                            say("disconnected: cannot send call");
-                            wsc_close();
-                            return;
-                        }
-                        options->call_id = id;
-                    }
-                    if (options->ping && wsc_ping() < 0) {
-                        say("disconnected: cannot send ping");
-                        wsc_close();
-                        return;
-                    }
-                }
-            } else if (options->call_id != 0 && msg.id == options->call_id) {
-                if (msg.success) {
-                    say("call %s.%s %s: ok", options->call_domain, options->call_service,
-                        options->call_entity);
-                } else {
-                    say("call %s.%s %s: failed: %s", options->call_domain,
-                        options->call_service, options->call_entity,
-                        msg.error[0] != '\0' ? msg.error : "unknown");
-                }
-                options->call_id = 0;
-            }
-        }
-    }
-}
-
-/* Print the wait and sleep it (or the time left, whichever is shorter).
-   Returns false when the deadline passed, so the caller should stop. */
-static bool backoff_wait(int ms, int64_t deadline)
-{
-    say("reconnecting in %d ms", ms);
-
-    int64_t left = deadline - now_ms();
-    if (left <= 0) {
-        return false;
-    }
-    sleep_ms((int)((left < ms) ? left : ms));
-    return (deadline - now_ms()) > 0;
-}
-
-static int next_backoff(int ms)
-{
-    return ms >= PROBE_BACKOFF_MAX / 2 ? PROBE_BACKOFF_MAX : ms * 2;
+    (void)ctx;
+    say("pong");
 }
 
 static int split_call(const char *spec, char *domain, size_t domain_size, char *service,
@@ -411,6 +266,25 @@ static int parse_args(int argc, char **argv, probe_options_t *options, char *pat
     return 0;
 }
 
+/* Send the optional call and ping the first time the link is live. */
+static void send_extras_once(probe_options_t *options, bool *sent)
+{
+    if (*sent || !wsl_live()) {
+        return;
+    }
+    *sent = true;
+
+    if (options->has_call) {
+        int id = wsl_call(options->call_domain, options->call_service, options->call_entity);
+        if (id > 0) {
+            options->call_id = id;
+        }
+    }
+    if (options->ping) {
+        (void)wsl_ping();
+    }
+}
+
 int main(int argc, char **argv)
 {
     probe_options_t options;
@@ -424,53 +298,47 @@ int main(int argc, char **argv)
     }
 
     collect_entities();
-    if (g_slot_count == 0) {
+    if (g_entity_count == 0) {
         fprintf(stderr, "config %s: no keys need a state\n", options.config_path);
         return 1;
     }
 
+    wsl_callbacks_t callbacks = {
+        .on_line = on_line,
+        .on_state = on_state,
+        .on_result = on_result,
+        .on_pong = on_pong,
+        .ctx = &options,
+    };
+
+    int started = wsl_start(g_config.ha_url, g_config.ha_token, g_entity_ids, g_entity_count,
+                            &callbacks);
+    if (started == -3) {
+        say("https is not supported by the bench (use http)");
+        return 2;
+    }
+    if (started != 0) {
+        fprintf(stderr, "cannot start the websocket link\n");
+        return 1;
+    }
+
     int64_t deadline = now_ms() + (int64_t)options.seconds * 1000;
-    int backoff = PROBE_BACKOFF_MIN;
     bool sent_once = false;
 
     for (;;) {
-        if (now_ms() >= deadline) {
+        int64_t left = deadline - now_ms();
+        if (left <= 0) {
             break;
         }
 
-        char err[128];
-        int rc = wsc_connect(g_config.ha_url, g_config.ha_token, err, sizeof err);
-
-        if (rc == -3) {
-            say("https is not supported by the bench (use http)");
-            return 2;
-        }
-        if (rc == -2) {
-            say("auth failed: %s", err[0] != '\0' ? err : "unknown");
+        int wait = left < PROBE_READ_MS ? (int)left : PROBE_READ_MS;
+        if (wsl_step(now_ms(), wait) == WSL_AUTH_FAILED) {
+            wsl_stop();
             return 1;
         }
-        if (rc < 0) {
-            say("disconnected: %s", err[0] != '\0' ? err : "closed");
-            if (!backoff_wait(backoff, deadline)) {
-                break;
-            }
-            backoff = next_backoff(backoff);
-            continue;
-        }
-
-        say("connected");
-        backoff = PROBE_BACKOFF_MIN;
-        run_session(deadline, &options, &sent_once);
-
-        if (now_ms() >= deadline) {
-            break;
-        }
-        if (!backoff_wait(backoff, deadline)) {
-            break;
-        }
-        backoff = next_backoff(backoff);
+        send_extras_once(&options, &sent_once);
     }
 
-    wsc_close();
+    wsl_stop();
     return 0;
 }

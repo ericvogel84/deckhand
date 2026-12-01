@@ -28,6 +28,7 @@
 #include "ha_api.h"
 #include "key_view.h"
 #include "streamdeck.h"
+#include "ws_link.h"
 
 #define BENCH_BRIGHTNESS      70
 #define BENCH_READ_SIZE       512
@@ -37,6 +38,21 @@
 #define BENCH_CONFIG_MAX      (16 * 1024)
 #define BENCH_HTTP_BODY_MAX   (16 * 1024)
 #define BENCH_PATH_MAX        1024
+#define BENCH_WS_CALLS        8
+
+/* Presses sent over the WebSocket, waiting for their result: call id -> key. */
+typedef struct {
+    bool active;
+    int id;
+    uint8_t key;
+    uint32_t press_ms;
+    char domain[16];
+    char service[32];
+} ws_call_t;
+
+static ws_call_t g_ws_calls[BENCH_WS_CALLS];
+
+static bool g_ws_started;
 
 /* ~41 KB of scratch; keep it off the stack. */
 static sd_draw_buf_t g_draw;
@@ -530,6 +546,163 @@ static void poll_all(void)
     fflush(stdout);
 }
 
+/* Every key that needs a state, in key order, without duplicate entities. */
+static const char *g_ws_entity_ids[SD_KEY_COUNT];
+static size_t g_ws_entity_count;
+
+static void collect_ws_entities(void)
+{
+    g_ws_entity_count = 0;
+
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        const key_def_t *def = &g_config.keys[key];
+
+        if (!key_view_needs_state(def)) {
+            continue;
+        }
+
+        bool seen = false;
+        for (size_t i = 0; i < g_ws_entity_count; i++) {
+            if (strcmp(g_ws_entity_ids[i], def->entity_id) == 0) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        g_ws_entity_ids[g_ws_entity_count++] = def->entity_id;
+    }
+}
+
+static void ws_on_line(void *ctx, const char *line)
+{
+    (void)ctx;
+    printf("ws: %s\n", line);
+    fflush(stdout);
+}
+
+/* A pushed state replaces the runtime of every key that shows this entity. */
+static void ws_on_state(void *ctx, const char *entity_id, const ha_state_t *state)
+{
+    (void)ctx;
+
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        if (g_config.keys[key].kind == KEY_NONE) {
+            continue;
+        }
+        if (strcmp(g_config.keys[key].entity_id, entity_id) != 0) {
+            continue;
+        }
+
+        g_runtime[key].state = *state;
+        g_runtime[key].have_state = true;
+        g_fetch_status[key].failed = false;
+        g_fetch_status[key].reason[0] = '\0';
+    }
+}
+
+/* Remember a WebSocket call until its result arrives; overwrite the oldest when full. */
+static void remember_ws_call(int id, uint8_t key, const key_action_t *action, uint32_t now)
+{
+    ws_call_t *slot = NULL;
+
+    for (size_t i = 0; i < BENCH_WS_CALLS; i++) {
+        if (!g_ws_calls[i].active) {
+            slot = &g_ws_calls[i];
+            break;
+        }
+    }
+    if (slot == NULL) {
+        int32_t oldest_age = -1;
+
+        for (size_t i = 0; i < BENCH_WS_CALLS; i++) {
+            int32_t age = (int32_t)(now - g_ws_calls[i].press_ms);
+            if (age > oldest_age) {
+                oldest_age = age;
+                slot = &g_ws_calls[i];
+            }
+        }
+    }
+
+    slot->active = true;
+    slot->id = id;
+    slot->key = key;
+    slot->press_ms = now;
+    snprintf(slot->domain, sizeof slot->domain, "%s", action->domain);
+    snprintf(slot->service, sizeof slot->service, "%s", action->service);
+}
+
+/* Find and release the entry for this call id. Returns false when it is not ours. */
+static bool take_ws_call(int id, ws_call_t *out)
+{
+    for (size_t i = 0; i < BENCH_WS_CALLS; i++) {
+        if (g_ws_calls[i].active && g_ws_calls[i].id == id) {
+            *out = g_ws_calls[i];
+            g_ws_calls[i].active = false;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void ws_on_result(void *ctx, int id, bool success, const char *error)
+{
+    (void)ctx;
+
+    ws_call_t call;
+    if (!take_ws_call(id, &call)) {
+        return;
+    }
+
+    uint32_t now = 0;
+    if (read_clock_ms(&now) != 0) {
+        now = call.press_ms;
+    }
+    uint32_t elapsed = now - call.press_ms;
+    const char *entity = g_config.keys[call.key].entity_id;
+
+    if (success) {
+        printf("key %u: %s.%s %s -> ok (%u ms)\n", (unsigned)call.key + 1, call.domain,
+               call.service, entity, (unsigned)elapsed);
+    } else {
+        printf("key %u: %s.%s %s -> failed: %s (%u ms)\n", (unsigned)call.key + 1,
+               call.domain, call.service, entity, error[0] != '\0' ? error : "unknown",
+               (unsigned)elapsed);
+        key_view_press_failed(&g_runtime[call.key]);
+    }
+    fflush(stdout);
+}
+
+static void ws_on_pong(void *ctx)
+{
+    (void)ctx;
+}
+
+/* Start the WebSocket link for every entity the keys need. Returns wsl_start's result. */
+static int start_ws_link(void)
+{
+    collect_ws_entities();
+    if (g_ws_entity_count == 0) {
+        return 0;
+    }
+
+    wsl_callbacks_t callbacks = {
+        .on_line = ws_on_line,
+        .on_state = ws_on_state,
+        .on_result = ws_on_result,
+        .on_pong = ws_on_pong,
+        .ctx = NULL,
+    };
+
+    int rc = wsl_start(g_config.ha_url, g_config.ha_token, g_ws_entity_ids, g_ws_entity_count,
+                       &callbacks);
+    if (rc == 0) {
+        g_ws_started = true;
+    }
+    return rc;
+}
+
 static int draw_key(hid_device *dev, uint8_t key, const key_look_t *look)
 {
     if (sd_draw_key(&g_draw, key, look->bg, look->label, bench_write, dev) != 0) {
@@ -609,6 +782,15 @@ static void handle_press(hid_device *dev, uint8_t key, uint32_t now)
         return;
     }
 
+    int ws_id = wsl_call(action.domain, action.service, def->entity_id);
+    if (ws_id > 0) {
+        remember_ws_call(ws_id, key, &action, now);
+        printf("key %u: %s.%s %s -> sent (ws)\n", (unsigned)key + 1, action.domain,
+               action.service, def->entity_id);
+        fflush(stdout);
+        return;
+    }
+
     int code = http_call(&action, def->entity_id);
     printf("key %u: %s.%s %s -> HTTP %d\n", (unsigned)key + 1, action.domain,
            action.service, def->entity_id, code);
@@ -664,8 +846,9 @@ static void run_loop(hid_device *dev)
 {
     bool prev[SD_KEY_COUNT] = {false};
     uint8_t input[BENCH_READ_SIZE];
+    bool was_live = false;
 
-    /* Poll immediately, then on the regular cadence. */
+    /* Due immediately: the HTTP poll runs whenever the WebSocket link is not live. */
     if (read_clock_ms(&g_next_poll_ms) != 0) {
         fprintf(stderr, "clock_gettime failed\n");
         return;
@@ -679,16 +862,6 @@ static void run_loop(hid_device *dev)
             break;
         }
 
-        if ((int32_t)(now - g_next_poll_ms) >= 0) {
-            poll_all();
-
-            uint32_t after_poll = 0;
-            if (read_clock_ms(&after_poll) == 0) {
-                now = after_poll;
-            }
-            g_next_poll_ms = now + BENCH_POLL_MS;
-        }
-
         int len = hid_read_timeout(dev, input, sizeof input, BENCH_READ_TIMEOUT_MS);
         if (len < 0) {
             fprintf(stderr, "read failed: ");
@@ -697,6 +870,36 @@ static void run_loop(hid_device *dev)
         }
         if (len > 0) {
             handle_key_report(dev, input, (size_t)len, prev, now);
+        }
+
+        if (read_clock_ms(&now) != 0) {
+            fprintf(stderr, "clock_gettime failed\n");
+            break;
+        }
+
+        if (g_ws_started) {
+            /* ws_link schedules retries on the full 64-bit monotonic clock, not the 32-bit one. */
+            struct timespec ts;
+            if (clock_gettime(CLOCK_MONOTONIC, &ts) == 0) {
+                (void)wsl_step((int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000, 0);
+            }
+        }
+
+        bool live = wsl_live();
+        if (was_live && !live) {
+            /* The link just dropped: show fresh states right away. */
+            g_next_poll_ms = now;
+        }
+        was_live = live;
+
+        if (!live && (int32_t)(now - g_next_poll_ms) >= 0) {
+            poll_all();
+
+            uint32_t after_poll = 0;
+            if (read_clock_ms(&after_poll) == 0) {
+                now = after_poll;
+            }
+            g_next_poll_ms = now + BENCH_POLL_MS;
         }
 
         if (redraw_keys(dev, now) != 0) {
@@ -745,6 +948,15 @@ int main(int argc, char **argv)
     if (prepare_auth(config_path) != 0) {
         return 1;
     }
+
+    int ws_rc = start_ws_link();
+    if (ws_rc == -3) {
+        printf("websocket: https not supported, using HTTP polling only\n");
+        fflush(stdout);
+    } else if (ws_rc < 0) {
+        fprintf(stderr, "websocket: cannot start, using HTTP polling only\n");
+    }
+
     if (http_setup() != 0) {
         http_cleanup();
         return 1;
@@ -782,6 +994,7 @@ int main(int argc, char **argv)
 
     run_loop(dev);
 
+    wsl_stop();
     blank_keys(dev);
     hid_close(dev);
     release_hid();

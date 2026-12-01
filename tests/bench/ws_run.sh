@@ -99,7 +99,7 @@ check "down: not connected"        '! grep -qx connected "$TMP/out6"'
 # 7. (T-019e) the deck bench builds with the shared WebSocket link, warning-free
 HA_BUILD="$(bash tools/bench/build_ha.sh 2>&1)"; RC7=$?
 check "ha_bench builds"            '[ "$RC7" = 0 ]'
-check "ha_bench no warnings"       '! printf "%s" "$HA_BUILD" | grep -q "warning:"'
+check "ha_bench no warnings"       '! printf "%s" "$HA_BUILD" | grep -v "^ld: warning" | grep -q "warning:"'  # compiler only; Homebrew dylib SDK notes are environmental
 check "probe uses ws_link"         'grep -q "ws_link.h" tools/bench/ws_probe.c && ! grep -q "wsc_" tools/bench/ws_probe.c'
 check "bench uses ws_link"         'grep -q "ws_link.h" tools/bench/ha_bench.c'
 
