@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Fake Home Assistant for the T-014 dev-server tests. Made-up entities. Usage: fake_ha.py PORT"""
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+TOKEN = "test-token"
+STATES = {
+    "light.porch": {"entity_id": "light.porch", "state": "on",
+                    "attributes": {"friendly_name": "Porch Light"}},
+    "sensor.solar_power": {"entity_id": "sensor.solar_power", "state": "1534",
+                           "attributes": {"unit_of_measurement": "W", "friendly_name": "Solar Power"}},
+    "lock.front_door": {"entity_id": "lock.front_door", "state": "locked",
+                        "attributes": {"friendly_name": "Front Door"}},
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, body, ctype="application/json"):
+        data = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def authorized(self):
+        if self.headers.get("Authorization") != "Bearer " + TOKEN:
+            self.reply(401, '{"message":"Unauthorized"}')
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.authorized():
+            return
+        prefix = "/api/states/"
+        if self.path.startswith(prefix) and self.path[len(prefix):] in STATES:
+            self.reply(200, json.dumps(STATES[self.path[len(prefix):]]))
+        else:
+            self.reply(404, '{"message":"Entity not found."}')
+
+    def do_POST(self):
+        if not self.authorized():
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(length) or b"{}")
+        if self.path == "/api/template" and "template" in body:
+            lines = "".join(f"{eid}\t{s['attributes']['friendly_name']}\n" for eid, s in STATES.items())
+            self.reply(200, lines, "text/plain; charset=utf-8")
+        else:
+            self.reply(400, '{"message":"bad request"}')
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()

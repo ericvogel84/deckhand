@@ -18,10 +18,10 @@ _Last updated: 2026-11-30 by tech lead_
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: one board test now covers M1 + M2: tasks/T-011.md "Manual check" (`bash tools/flash.sh`).
 
 ## Next up
-- M3 planned (T-012..T-018, ADR-006). T-012, T-013 done. Next: T-014 settings page + Mac dev server (owner tries it in a browser)
+- M3 planned (T-012..T-018, ADR-006). T-012, T-013 done. Next: T-014 Mac dev server, then T-015 settings page (owner tries it in a browser). Board-side tickets renumbered T-016..T-019
 
 ## Open questions for the owner
-- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-015/T-016/T-018.
+- Emulator (espressif/esp-emulator): cannot test USB host/Stream Deck (it only emulates USB device mode), but could test Wi-Fi/HA/web server/NVS. Suggested: short capped trial after T-014, before T-016/T-017/T-019.
 - License before going public (MIT suggested)
 
 ## Waiting on the owner
