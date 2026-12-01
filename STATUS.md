@@ -8,7 +8,7 @@ _Last updated: 2026-12-01 by tech lead (after T-017..T-019)_
 - T-017 ESP32: presses jump the line (handled before every status fetch) + timing logs (press -> sent -> HA reply, and redraw time).
 - T-018 Press feedback: keys flash on press; lights/locks show `ON...`/`OFF...`/`LOCKING...`/`UNLOCKING...` until HA
   confirms (revert after 3 s lights / 15 s locks); one press-rule function shared by the deck and the settings page.
-  Mac bench + ESP32 both updated. **Owner bench try pending.**
+  Mac bench + ESP32 both updated. **Owner tried it on the bench: works.**
 - T-019 HA WebSocket messages in `deck_core` (`ha_ws`): auth, subscribe_entities, live state diffs, service calls, ping.
 - Plan: V2 macOS app pinned (after V1 = ESP32 done). T-019 split into T-019/b/c.
 - Owner replaced the HA token; it's in `~/.config/deckhand/deckhand.conf` (verified HTTP 200; old file at `.bak`).
