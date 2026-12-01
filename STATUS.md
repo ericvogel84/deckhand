@@ -14,6 +14,7 @@ _Last updated: 2026-11-30 by tech lead_
 - T-005 Mac bench test (`tools/bench`, hidapi): **owner confirmed on the real deck** — protocol, images and key presses all work. Deck is the "Original V2" (PID 0x006D, same protocol; ADR-003)
 
 ## In progress
+- M2 (Home Assistant): T-007..T-010 done; **owner confirmed the M2 demo on the Mac** (real deck + real HA). Only T-011 (ESP32 Wi-Fi/HTTP glue) left, needs the board.
 - T-006 ESP32 USB host glue: code done + reviewed (2 attempts); **waiting for the board (ordered from Digi-Key) for the owner's hardware test**: steps in tasks/T-006.md "Manual check". Passing it = M1 demo; then close M1 and plan M2.
 
 ## Next up
@@ -25,6 +26,8 @@ _Last updated: 2026-11-30 by tech lead_
 - ESP32-S3-USB-OTG board ordered (Digi-Key). Also needed: a 5 V USB-A power brick for the board's USB_DEV plug, and a Micro-USB cable to the Mac for flashing/logs
 
 ## Notes
+- Real config (HA URL/token, key layout) lives at `~/.config/deckhand/deckhand.conf` (outside the repo, mode 600; developer agents are denied access). HA is at http://homeassistant.local (port 80; `homeassistant.local` doesn't resolve from the Mac).
+- Run the M2 Mac demo: quit the Elgato app, then `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`
 - Re-run the Mac bench anytime: quit the Elgato app, then `bash tools/bench/build.sh && ~/.cache/deckhand-bench/bench 120`
 - Backup: private GitHub repo https://github.com/ericvogel84/deckhand (owner plans to make it public for the HA community; pick a license first, MIT suggested)
 
