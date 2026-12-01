@@ -96,8 +96,6 @@ def read_message(conn):
 
 def handle(conn):
     global connections
-    connections += 1
-    my_number = connections
     req = b""
     while b"\r\n\r\n" not in req:
         chunk = conn.recv(4096)
@@ -115,6 +113,8 @@ def handle(conn):
     accept = base64.b64encode(hashlib.sha1((key + GUID).encode()).digest()).decode()
     conn.sendall(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                   "Sec-WebSocket-Accept: %s\r\n\r\n" % accept).encode())
+    connections += 1  # count only real WebSocket clients (not the nc -z readiness probe)
+    my_number = connections
     send_json(conn, {"type": "auth_required", "ha_version": "2026.11.0"})
     msg = read_message(conn)
     if msg.get("type") != "auth" or msg.get("access_token") != TOKEN:

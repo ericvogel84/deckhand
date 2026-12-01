@@ -12,19 +12,18 @@ _Last updated: 2026-12-01 by tech lead (session wrap)_
 - Plan: V2 macOS app pinned. WebSocket work split into T-019c (client + probe), T-019e (bench), T-019d (ESP32).
 - Owner replaced the HA token in `~/.config/deckhand/deckhand.conf` (verified HTTP 200; old file at `.bak`).
 
+- T-019c bench WebSocket client (`tools/bench/ws_client.c`) + `ws_probe`: first-attempt accept (after a tech-lead
+  fixture fix). Tried against real HA: 11 entities, live updates.
+- Allow list extended with the project test/build scripts (owner approved) to cut permission prompts.
+
 ## In progress
-- T-019c ticket + tests are written and committed (`tasks/T-019c.md`, `tests/bench/ws_run.sh`, `tests/bench/fake_ha_ws.py`,
-  `tools/bench/build_probe.sh`). Not yet run: first confirm `bash tests/bench/ws_run.sh` fails with `FAIL build`
-  (ws_probe.c missing), then delegate.
 - Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`).
 
 ## Next up
-1. T-019c bench WebSocket client + `ws_probe` (fake-HA tested)
-2. T-019e Mac bench over WebSocket (owner demo), then T-019d ESP32 over WebSocket (compile-only)
+1. T-019e Mac bench over WebSocket (owner demo), then T-019d ESP32 over WebSocket (compile-only)
 Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 
 ## Open questions for the owner
-- Add safe read-only commands (test/build scripts, grep, sed -n) to `.claude/settings.json`, or run `/fewer-permission-prompts`?
 - Emulator trial (esp-emulator) before T-020..T-023? License before going public (MIT suggested).
 
 ## Waiting on the owner
@@ -36,11 +35,12 @@ Then T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
 - Real settings: `~/.config/deckhand/deckhand.conf` (outside repo, mode 600, developer agents denied). HA: http://homeassistant.local.
 - Settings page: `bash tools/webdev/build.sh && ~/.cache/deckhand-webdev/webdev` → http://127.0.0.1:8080/
 - Mac bench: quit the Elgato app, `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`.
-- Tests: `pio test -e native` (196), `bash tests/webdev/run.sh` (41), `node --test tests/web/` (10), `bash tests/web/page.sh` (17).
+- Tests: `pio test -e native` (196), `bash tests/bench/ws_run.sh` (30), `bash tests/webdev/run.sh` (41), `node --test tests/web/` (10), `bash tests/web/page.sh` (17).
 
 ## Risks / lessons
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
 - macOS bash 3.2 (`${a[@]+"${a[@]}"}`); builds in ~/.cache; ESP-IDF 6.1.1; guard generated files with `CMAKE_BUILD_EARLY_EXPANSION`.
 - Draft next tickets in the scratchpad while the dev runs; files written into the repo mid-run pollute its diff.
+- Fake servers must not count `nc -z` readiness probes as clients (T-019c fixture bug).
 - Tech-lead test bugs happen (missing `#include <stdio.h>` in T-019): compile new tests standalone before delegating.
 - Dev reports scope gaps instead of overstepping (good): write tickets with exact formats and environment facts.
