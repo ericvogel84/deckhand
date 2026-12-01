@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# T-015 acceptance check: load the real page in headless Chrome against the dev server + fake HA, inspect the DOM.
+# Usage: bash tests/web/page.sh
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+if ! bash tools/webdev/build.sh >/dev/null; then echo "FAIL build"; exit 1; fi
+BIN="$HOME/.cache/deckhand-webdev/webdev"
+TMP="$HOME/.cache/deckhand-webdev/pagetest"
+rm -rf "$TMP"; mkdir -p "$TMP"
+HA_PORT=18124; PORT=18081
+cat > "$TMP/test.conf" <<CONF
+ha_url = http://127.0.0.1:$HA_PORT
+ha_token = test-token
+wifi_ssid = TestNet
+wifi_password = testpass
+key1 = sensor sensor.solar_power SOLAR
+key2 = sensor sensor.evil
+key6 = light light.porch
+key12 = media_play_pause media_player.kitchen
+CONF
+python3 tests/webdev/fake_ha.py "$HA_PORT" & HA_PID=$!
+"$BIN" --port "$PORT" "$TMP/test.conf" > "$TMP/server.log" 2>&1 & SRV_PID=$!
+trap 'kill $HA_PID $SRV_PID 2>/dev/null; wait 2>/dev/null' EXIT
+for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$PORT/" && break; sleep 0.1; done
+
+"$CHROME" --headless=new --disable-gpu --no-first-run --user-data-dir="$TMP/chrome" \
+  --virtual-time-budget=8000 --dump-dom "http://127.0.0.1:$PORT/" > "$TMP/dom.html" 2>/dev/null
+
+FAILS=0; N=0
+check() { N=$((N+1)); if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; FAILS=$((FAILS+1)); fi; }
+tile() {  # inner text-ish of the element with data-key="$1"
+  python3 - "$TMP/dom.html" "$1" <<'PY'
+import sys, html.parser
+class P(html.parser.HTMLParser):
+    def __init__(s, k): super().__init__(); s.k=k; s.depth=0; s.out=[]
+    def handle_starttag(s, t, a):
+        if s.depth: s.depth += 1
+        elif dict(a).get('data-key') == s.k: s.depth = 1
+    def handle_endtag(s, t):
+        if s.depth: s.depth -= 1
+    def handle_data(s, d):
+        if s.depth: s.out.append(d)
+p = P(sys.argv[2]); p.feed(open(sys.argv[1]).read()); print(' '.join(' '.join(p.out).split()))
+PY
+}
+check "page loaded"              '[ -s "$TMP/dom.html" ]'
+check "15 key tiles"             '[ "$(grep -o "data-key=\"[0-9]*\"" "$TMP/dom.html" | sort -u | wc -l | tr -d " ")" = 15 ]'
+check "tile 1 shows SOLAR"       '[[ "$(tile 1)" == *SOLAR* ]]'
+check "tile 6 friendly name"     '[[ "$(tile 6)" == *"Porch Light"* ]]'
+check "tile 6 default title"     '[[ "$(tile 6)" == *PORCH* ]]'
+check "tile 12 play title"       '[[ "$(tile 12)" == *PLAY* ]]'
+check "html name shown as text"  '[[ "$(tile 2)" == *"<img src=x id=pwned>Evil"* ]]'
+check "html name not injected"   '! grep -q "id=\"pwned\"" "$TMP/dom.html"'
+check "url filled in"            'grep -q "127.0.0.1:$HA_PORT" "$TMP/dom.html"'
+check "no secrets in page"       '! grep -q -e test-token -e testpass "$TMP/dom.html"'
+check "no external resources"    '! grep -E -i -q "(src|href)=\"(https?:)?//" web/settings.html'
+check "size budget (<60 KB)"     '[ $(( $(wc -c < web/settings.html) + $(wc -c < web/settings.js) )) -lt 61440 ]'
+check "no innerHTML with data"   '! grep -n "innerHTML" web/settings.html web/settings.js | grep -v "innerHTML = \x27\x27" | grep -q .'
+echo "$((N-FAILS))/$N passed"
+[ "$FAILS" -eq 0 ]

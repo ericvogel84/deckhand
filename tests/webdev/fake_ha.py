@@ -12,6 +12,11 @@ STATES = {
                            "attributes": {"unit_of_measurement": "W", "friendly_name": "Solar Power"}},
     "lock.front_door": {"entity_id": "lock.front_door", "state": "locked",
                         "attributes": {"friendly_name": "Front Door"}},
+    # HTML in a friendly name: the page must show it as text, never as markup.
+    "sensor.evil": {"entity_id": "sensor.evil", "state": "1",
+                    "attributes": {"friendly_name": "<img src=x id=pwned>Evil"}},
+    "media_player.kitchen": {"entity_id": "media_player.kitchen", "state": "playing",
+                             "attributes": {"friendly_name": "Kitchen Speaker"}},
 }
 
 
