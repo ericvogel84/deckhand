@@ -2,7 +2,10 @@ CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
 # Console on UART0 (board's Micro-USB serial bridge); native USB is used in host mode for the Stream Deck.
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
-# Main task runs drawing (TinyJPEG needs ~4.5 KB stack).
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# The deck's interrupt IN endpoint sends 512-byte packets even at full speed; the default "balanced" FIFO split allows
+# only 404-byte IN packets. Bias the FIFO to IN (OUT MPS is clamped to 64 in deck_usb.c). Board test 2026-12-02.
+CONFIG_USB_HOST_HW_BUFFER_BIAS_IN=y
+# Main task runs drawing (TinyJPEG + key rendering; 8 KB overflowed on the board, 2026-12-02).
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 # Wi-Fi + HTTP(S) push the app past 1 MB: use the 1.5 MB single-app partition table (8 MB flash).
 CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y

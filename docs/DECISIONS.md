@@ -98,3 +98,11 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   (never claim "LOCKED" before HA reports it; revert after a timeout); HA WebSocket `subscribe_entities` limited to the
   configured entities (NOT `subscribe_events`: 300+ sensors would flood the board), service calls over the same
   connection, 2 s polling as fallback. Expected extra RAM ~15-25 KB; measure on the board.
+
+## ADR-009: Full-speed workarounds for the deck on the ESP32-S3 (2026-12-02, board test)
+- **Finding:** At full speed the deck still reports high-speed endpoint sizes: interrupt IN 512, OUT 1024. Its IN really
+  sends 512-byte packets; it accepts 64-byte OUT packets. The S3's USB FIFO is ~800 bytes in total.
+- **Decision:** `CONFIG_USB_HOST_HW_BUFFER_BIAS_IN` (IN limit ~596 bytes) and clamp the OUT endpoint's MPS to 64 in the
+  host's cached config descriptor before claiming the interface (`deck_usb.c`). Main task stack 8 KB -> 16 KB (overflowed
+  on first real draw). Read errors now flush + clear the IN endpoint so key reading recovers.
+- **Result:** keys draw, presses arrive (press-to-redraw ~67 ms). A brief over-current flag at deck power-up, no cut-off.

@@ -38,6 +38,7 @@
 
 #define KEY_REPORT_SIZE          512    /* the deck's input report size */
 #define KEY_REPORT_BUFFER_SIZE   1024   /* enough for any full-speed MPS rounding */
+#define FS_INTR_MAX_MPS          64     /* USB 2.0 full-speed interrupt endpoint limit */
 
 #define SEND_TIMEOUT_MS          1000
 #define KEY_QUEUE_LENGTH         8
@@ -216,6 +217,10 @@ static void in_transfer_cb(usb_transfer_t *transfer)
                  transfer_status_name(transfer->status));
         if (transfer->status == USB_TRANSFER_STATUS_STALL) {
             current = false;    /* halted endpoint: stop until it is cleared */
+        } else if (current) {
+            /* Errors halt the pipe: flush + clear it so the next read works. */
+            (void)usb_host_endpoint_flush(transfer->device_handle, transfer->bEndpointAddress);
+            (void)usb_host_endpoint_clear(transfer->device_handle, transfer->bEndpointAddress);
         }
     }
 
@@ -379,6 +384,18 @@ static bool find_hid_interface(const usb_config_desc_t *config,
                 continue;
             }
             mps = ep->wMaxPacketSize & USB_W_MAX_PACKET_SIZE_MPS_MASK;
+            if (mps > FS_INTR_MAX_MPS &&
+                !(ep->bEndpointAddress & USB_B_ENDPOINT_ADDRESS_EP_DIR_MASK)) {
+                /* The deck reports high-speed sizes even at full speed. Its IN
+                 * endpoint really sends 512-byte packets (sdkconfig biases the
+                 * FIFO to IN for that), but it accepts 64-byte OUT packets, and
+                 * a 1024-byte OUT MPS cannot fit the S3's ~800-byte FIFO. Clamp
+                 * the OUT MPS in the host's cached copy (heap RAM). */
+                ESP_LOGW(TAG, "EP 0x%02x MPS %d -> %d (full speed)",
+                         ep->bEndpointAddress, mps, FS_INTR_MAX_MPS);
+                ((usb_ep_desc_t *)ep)->wMaxPacketSize = FS_INTR_MAX_MPS;
+                mps = FS_INTR_MAX_MPS;
+            }
             if (ep->bEndpointAddress & USB_B_ENDPOINT_ADDRESS_EP_DIR_MASK) {
                 found.in_addr = ep->bEndpointAddress;
                 found.in_mps = mps;
