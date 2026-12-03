@@ -29,6 +29,7 @@
 #include "settings_plan.h"
 #include "settings_store.h"
 #include "streamdeck.h"
+#include "web_server.h"
 
 /* The board's host port is limited to 500 mA; the deck asks for up to 500 mA. */
 #define APP_BRIGHTNESS         50
@@ -699,6 +700,11 @@ void app_main(void)
         } else if (xTaskCreate(ha_task, "ha", HA_TASK_STACK, NULL, HA_TASK_PRIORITY,
                                NULL) != pdPASS) {
             ESP_LOGE(TAG, "starting the Home Assistant task failed");
+        }
+
+        /* Serve the settings page on the home network (T-021). */
+        if (wifi_err == ESP_OK && web_server_start(&g_config) != 0) {
+            ESP_LOGE(TAG, "starting the web server failed");
         }
     }
 

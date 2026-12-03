@@ -4,7 +4,7 @@
  * Reuses one esp_http_client handle (and its connection when Home Assistant
  * allows keep-alive), builds every request with the already-tested deck_core
  * helpers, and reads responses into a static buffer so the task stack stays
- * small. Only the HA task calls into this file.
+ * small. The HA task and the web server both call in; a mutex serializes them.
  */
 #include "ha_client.h"
 
@@ -13,6 +13,9 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -32,10 +35,27 @@ static char s_auth[CFG_TOKEN_MAX + 8];   /* "Bearer " + token */
 
 static esp_http_client_handle_t s_client;
 
+/* One request at a time: the HA task and the web server share this client. */
+static SemaphoreHandle_t s_lock;
+
 /* Response body of the latest request. Static: no PSRAM, small task stacks. */
 static char s_body[HA_RESPONSE_MAX + 1];
 static size_t s_body_len;
 static bool s_body_too_large;
+
+/* Take the client for one whole request. False when it was never set up. */
+static bool lock_client(void)
+{
+    if (s_lock == NULL) {
+        return false;
+    }
+    return xSemaphoreTake(s_lock, portMAX_DELAY) == pdTRUE;
+}
+
+static void unlock_client(void)
+{
+    (void)xSemaphoreGive(s_lock);
+}
 
 static void set_err(char *err, size_t err_size, const char *text)
 {
@@ -212,6 +232,14 @@ int ha_client_init(const char *base_url, const char *token)
         return -1;
     }
 
+    if (s_lock == NULL) {
+        s_lock = xSemaphoreCreateMutex();
+        if (s_lock == NULL) {
+            ESP_LOGE(TAG, "creating the client lock failed");
+            return -1;
+        }
+    }
+
     written = snprintf(s_base_url, sizeof s_base_url, "%s", base_url);
     if (written < 0 || (size_t)written >= sizeof s_base_url) {
         ESP_LOGE(TAG, "ha_url is too long");
@@ -232,6 +260,7 @@ int ha_client_get_state(const char *entity_id, ha_state_t *out,
     char path[HA_PATH_MAX];
     char url[HA_URL_MAX];
     int status;
+    int result;
 
     set_err(err, err_size, "");
 
@@ -239,32 +268,36 @@ int ha_client_get_state(const char *entity_id, ha_state_t *out,
         set_err(err, err_size, "bad arguments");
         return -1;
     }
+    if (!lock_client()) {
+        set_err(err, err_size, "client not ready");
+        return -1;
+    }
 
     if (ha_state_path(entity_id, path, sizeof path) < 0) {
         set_err(err, err_size, "bad entity id");
-        return -1;
-    }
-    if (build_url(path, url, sizeof url) != 0) {
+        result = -1;
+    } else if (build_url(path, url, sizeof url) != 0) {
         set_err(err, err_size, "URL too long");
-        return -1;
-    }
-
-    status = run_request(url, NULL, err, err_size);
-    if (status < 0) {
-        return -1;
-    }
-    if (status != 200) {
-        if (err != NULL && err_size > 0) {
-            snprintf(err, err_size, "HTTP %d", status);
+        result = -1;
+    } else {
+        status = run_request(url, NULL, err, err_size);
+        if (status < 0) {
+            result = -1;
+        } else if (status != 200) {
+            if (err != NULL && err_size > 0) {
+                snprintf(err, err_size, "HTTP %d", status);
+            }
+            result = status;
+        } else if (ha_parse_state(s_body, s_body_len, out) != 0) {
+            set_err(err, err_size, "bad JSON");
+            result = -1;
+        } else {
+            result = 200;
         }
-        return status;
     }
 
-    if (ha_parse_state(s_body, s_body_len, out) != 0) {
-        set_err(err, err_size, "bad JSON");
-        return -1;
-    }
-    return 200;
+    unlock_client();
+    return result;
 }
 
 int ha_client_call(const char *domain, const char *service, const char *entity_id)
@@ -272,18 +305,27 @@ int ha_client_call(const char *domain, const char *service, const char *entity_i
     char path[HA_PATH_MAX];
     char body[HA_BODY_MAX];
     char url[HA_URL_MAX];
+    int status;
 
     if (domain == NULL || service == NULL || entity_id == NULL) {
         return -1;
     }
+    if (!lock_client()) {
+        ESP_LOGE(TAG, "the Home Assistant client is not ready");
+        return -1;
+    }
+
     if (ha_service_request(domain, service, entity_id,
                            path, sizeof path, body, sizeof body) < 0) {
         ESP_LOGE(TAG, "cannot build the service request for %s", entity_id);
-        return -1;
-    }
-    if (build_url(path, url, sizeof url) != 0) {
+        status = -1;
+    } else if (build_url(path, url, sizeof url) != 0) {
         ESP_LOGE(TAG, "the service request URL is too long");
-        return -1;
+        status = -1;
+    } else {
+        status = run_request(url, body, NULL, 0);
     }
-    return run_request(url, body, NULL, 0);
+
+    unlock_client();
+    return status;
 }

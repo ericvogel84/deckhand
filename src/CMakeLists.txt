@@ -25,6 +25,29 @@ if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${DECKHAND_CONF_SRC}")
 endif()
 
+# The settings page and its script are embedded with EMBED_TXTFILES below.
+# ESP-IDF turns them into assembly with a build rule, but PlatformIO compiles this
+# component with SCons and never runs CMake's build rules, so the same files are
+# generated here, during configure, into the paths CMake expects. Editing web/
+# needs a reconfigure (touch this file) to refresh them.
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    idf_build_get_property(idf_build_dir BUILD_DIR)
+    foreach(page settings.html settings.js)
+        set(page_path "${CMAKE_CURRENT_LIST_DIR}/../web/${page}")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}"
+                    -D "DATA_FILE=${page_path}"
+                    -D "SOURCE_FILE=${idf_build_dir}/${page}.S"
+                    -D "FILE_TYPE=TEXT"
+                    -P "${IDF_PATH}/tools/cmake/scripts/data_file_embed_asm.cmake"
+            RESULT_VARIABLE embed_result)
+        if(NOT embed_result EQUAL 0)
+            message(FATAL_ERROR "could not embed web/${page}")
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${page_path}")
+    endforeach()
+endif()
+
 idf_component_register(SRCS "main.c"
                             "board_otg.c"
                             "deck_usb.c"
@@ -32,8 +55,10 @@ idf_component_register(SRCS "main.c"
                             "ha_client.c"
                             "ha_link.c"
                             "settings_store.c"
+                            "web_server.c"
                             "${DECKHAND_CONF_C}"
                        INCLUDE_DIRS ""
                        PRIV_REQUIRES deck_core usb esp_driver_gpio esp_wifi esp_netif
                                      esp_event nvs_flash esp_http_client mbedtls esp_timer
-                                     esp_websocket_client)
+                                     esp_websocket_client esp_http_server
+                       EMBED_TXTFILES "../web/settings.html" "../web/settings.js")

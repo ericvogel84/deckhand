@@ -12,7 +12,7 @@ extern "C" {
 /*
  * T-011: Home Assistant REST client over HTTP(S).
  *
- * Only one task may use these functions at a time. The client keeps one
+ * Safe to call from several tasks (one internal mutex serializes requests). The client keeps one
  * esp_http_client handle and reuses it until a transport error forces a
  * fresh one.
  */
