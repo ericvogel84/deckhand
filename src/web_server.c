@@ -295,14 +295,14 @@ static int read_body(httpd_req_t *req)
 
 static void serve_page(httpd_req_t *req)
 {
-    size_t len = (size_t)(settings_html_end - settings_html_start);
+    size_t len = (size_t)(settings_html_end - settings_html_start) - 1;  /* EMBED_TXTFILES adds a NUL */
 
     send_body(req, 200, "text/html", settings_html_start, len);
 }
 
 static void serve_page_script(httpd_req_t *req)
 {
-    size_t len = (size_t)(settings_js_end - settings_js_start);
+    size_t len = (size_t)(settings_js_end - settings_js_start) - 1;  /* EMBED_TXTFILES adds a NUL */
 
     send_body(req, 200, "application/javascript", settings_js_start, len);
 }
