@@ -94,9 +94,11 @@ static void check_glyph_bounds(const key_font_t *f) {
 }
 
 static void test_label_fonts(void) {
-    const key_font_id_t ids[] = {KEY_FONT_LABEL_14, KEY_FONT_LABEL_12, KEY_FONT_LABEL_11};
-    const int px[] = {14, 12, 11};
-    for (int k = 0; k < 3; k++) {
+    const key_font_id_t ids[] = {KEY_FONT_LABEL_14, KEY_FONT_LABEL_12, KEY_FONT_LABEL_11,
+                                 KEY_FONT_LABEL_10, KEY_FONT_LABEL_9};   /* 10, 9: T-029 */
+    const int nfonts = (int)(sizeof ids / sizeof ids[0]);
+    const int px[] = {14, 12, 11, 10, 9};
+    for (int k = 0; k < nfonts; k++) {
         const key_font_t *f = key_font(ids[k]);
         TEST_ASSERT_NOT_NULL(f);
         TEST_ASSERT_EQUAL_INT(px[k], f->px);

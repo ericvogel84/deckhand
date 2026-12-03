@@ -38,7 +38,7 @@ ICONS = [
 ]
 ICON_SIZES = [36, 44]
 
-LABEL_SIZES = [14, 12, 11]
+LABEL_SIZES = [14, 12, 11, 10, 9]
 LABEL_CHARSET = [cp for cp in range(0x20, 0x7F)] + [0xB0]
 
 VALUE_SIZES = [36, 30, 24, 20]
@@ -67,6 +67,8 @@ FONTS = [
     ("value", 30, "KEY_FONT_VALUE_30"),
     ("value", 24, "KEY_FONT_VALUE_24"),
     ("value", 20, "KEY_FONT_VALUE_20"),
+    ("label", 10, "KEY_FONT_LABEL_10"),
+    ("label", 9, "KEY_FONT_LABEL_9"),
 ]
 
 BYTES_PER_LINE = 16

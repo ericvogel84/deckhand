@@ -21,6 +21,8 @@ static const key_font_id_t label_fonts[] = {
     KEY_FONT_LABEL_14,
     KEY_FONT_LABEL_12,
     KEY_FONT_LABEL_11,
+    KEY_FONT_LABEL_10,
+    KEY_FONT_LABEL_9,
 };
 #define LABEL_FONT_COUNT ((int)(sizeof label_fonts / sizeof label_fonts[0]))
 
@@ -470,7 +472,7 @@ bool key_face_label_fits(const char *label)
         return true;
     }
 
-    const key_font_t *font = key_font(KEY_FONT_LABEL_11);
+    const key_font_t *font = key_font(label_fonts[LABEL_FONT_COUNT - 1]);
     return font != NULL && text_width(font, label, strlen(label)) <= KEY_LABEL_MAX_WIDTH;
 }
 

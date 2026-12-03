@@ -226,6 +226,25 @@ static void test_label_shrinks_then_truncates(void) {
     TEST_ASSERT_TRUE(c.x0 >= 7 && c.x1 <= 64);
 }
 
+/* T-029: two more sizes (10, 9 px) before a label is cut off. */
+static void test_label_last_resort_sizes(void) {
+    key_face_t f = face(KEY_FACE_TOGGLE, KEY_ROLE_ALERT, KEY_ICON_LOCK, "KITCHEN");
+    key_face_render(&img, NW, &f);
+    box_t k11 = find(&img, NW->ink, 0, 46, 71, 71);           /* KITCHEN uses 11 px */
+    f.label = "DEN DOOR";                                      /* 61 px at 11, fits at 10 */
+    TEST_ASSERT_EQUAL_INT(0, key_face_render(&img, NW, &f));
+    box_t d = find(&img, NW->ink, 0, 46, 71, 71);
+    TEST_ASSERT_TRUE(d.x1 - d.x0 + 1 <= 58);
+    TEST_ASSERT_TRUE(d.y1 - d.y0 < k11.y1 - k11.y0);
+    f.label = "ENTRANCE";                                      /* fits at 9 */
+    TEST_ASSERT_EQUAL_INT(0, key_face_render(&img, NW, &f));
+    box_t e = find(&img, NW->ink, 0, 46, 71, 71);
+    TEST_ASSERT_TRUE(e.x1 - e.x0 + 1 <= 58);
+    TEST_ASSERT_TRUE(e.y1 - e.y0 < d.y1 - d.y0);
+    f.label = "BACK DOOR";                                     /* too wide even at 9: cut off */
+    TEST_ASSERT_EQUAL_INT(1, key_face_render(&img, NW, &f));
+}
+
 static void test_label_unknown_char_is_question_mark(void) {
     key_face_t f = face(KEY_FACE_TOGGLE, KEY_ROLE_LIGHT, KEY_ICON_LIGHTBULB, "CAF\xC3\xA9");   /* CAFé */
     TEST_ASSERT_EQUAL_INT(0, key_face_render(&img, NW, &f));
@@ -298,6 +317,7 @@ int main(void) {
     RUN_TEST(test_value_shrinks_then_truncates);
     RUN_TEST(test_value_unavailable);
     RUN_TEST(test_label_shrinks_then_truncates);
+    RUN_TEST(test_label_last_resort_sizes);
     RUN_TEST(test_label_unknown_char_is_question_mark);
     RUN_TEST(test_label_only_centered_and_two_lines);
     RUN_TEST(test_other_theme);

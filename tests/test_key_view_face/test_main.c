@@ -401,7 +401,9 @@ static void test_label_fits(void) {
     TEST_ASSERT_TRUE(key_face_label_fits(""));
     TEST_ASSERT_TRUE(key_face_label_fits("KITCHEN"));
     TEST_ASSERT_TRUE(key_face_label_fits("kW PV"));
-    TEST_ASSERT_FALSE(key_face_label_fits("ENTRANCE"));
+    TEST_ASSERT_TRUE(key_face_label_fits("ENTRANCE"));          /* T-029: fits at 9 px */
+    TEST_ASSERT_TRUE(key_face_label_fits("DEN DOOR"));
+    TEST_ASSERT_FALSE(key_face_label_fits("BACK DOOR"));        /* 61 px even at 9 px */
     TEST_ASSERT_FALSE(key_face_label_fits("kW SOLAR POWER"));
 }
 

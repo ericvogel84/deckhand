@@ -30,7 +30,7 @@ whole-tile color change. Every color passes at least 4:1 against what it sits on
 - Unavailable entity (HA `unavailable`/`unknown`): value shows `--` in `neutral`; toggles draw inactive with the icon in `neutral`.
 
 ## Type
-- Labels: Inter Bold 14 px, uppercase, ≤7 characters. Shrink to fit 58 px wide, minimum 11 px; then truncate.
+- Labels: Inter Bold 14 px, uppercase, ≤7 characters. Shrink to fit 58 px wide, minimum 9 px (10 and 9 px are a last resort, added 2026-12-03 at the owner's request); then truncate.
 - Values: Anton 36 px, shrink to fit 60 px, minimum 20 px. Charset: `0123456789.,-:%°kWh`.
 
 ## Icons
@@ -54,7 +54,7 @@ The board has no PSRAM and can't render TTF/SVG well at runtime, so:
 - **Fits the board:** colors, contrast (all pairs >= 4.1:1, checked), 72 px geometry, RAM (one 72x72 buffer) and flash
   (assets < ~120 KB; ~350 KB free after T-021). JPEG is 4:4:4 at top quality, so colored labels stay crisp.
 - **Device:** the owner's deck is the Stream Deck *Original V2*; same keys and pixels as the MK.2.
-- **Shrink to fit uses fixed steps** (one glyph atlas per size): labels 14/12/11 px, values 36/30/24/20 px.
+- **Shrink to fit uses fixed steps** (one glyph atlas per size): labels 14/12/11/10/9 px, values 36/30/24/20 px.
 - **Labels:** "uppercase" applies to user labels; unit text (kW, kWh) keeps its case, as in the previews.
   The config allows 15-character labels; long ones (e.g. "DEN DOOR", "ENTRANCE") shrink, then truncate.
 - **Not covered yet (owner to decide the look):** pending state after a press ("ON...", "LOCKING..." today, T-018),

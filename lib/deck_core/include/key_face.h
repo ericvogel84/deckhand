@@ -36,7 +36,7 @@ typedef struct {
 
 /*
  * True if label fits one line of KEY_LABEL_MAX_WIDTH at the smallest label
- * font (LABEL_11), using the renderer's width rules (UTF-8, unknown characters
+ * font (LABEL_9), using the renderer's width rules (UTF-8, unknown characters
  * count as '?'). NULL or "" fits.
  */
 bool key_face_label_fits(const char *label);
