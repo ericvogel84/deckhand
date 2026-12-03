@@ -26,6 +26,8 @@
 #include "key_view.h"
 #include "net_wifi.h"
 #include "press_timing.h"
+#include "settings_plan.h"
+#include "settings_store.h"
 #include "streamdeck.h"
 
 /* The board's host port is limited to 500 mA; the deck asks for up to 500 mA. */
@@ -55,6 +57,10 @@ extern const char deckhand_conf_text[];
 static sd_draw_buf_t g_draw_buf;
 
 static deck_config_t g_config;
+
+/* Settings read from NVS; kept off app_main's small stack. */
+static char g_saved_text[CFG_TEXT_MAX];
+static deck_config_t g_saved_config;
 
 /* Live key state shared by the deck loop and the HA task. Guarded by g_state_lock. */
 static key_runtime_t g_runtime[SD_KEY_COUNT];
@@ -603,9 +609,49 @@ static void ha_task(void *arg)
 static bool load_settings(void)
 {
     char err[128];
+    uint32_t saved_hash = 0;
+    uint32_t builtin_hash = settings_text_hash(deckhand_conf_text);
+    bool have_saved = false;
+    bool saved_parses = false;
+    bool builtin_parses;
+    settings_plan_t plan;
 
-    if (deck_config_parse(deckhand_conf_text, &g_config, err, sizeof err) != 0) {
+    if (settings_store_init() != ESP_OK) {
+        ESP_LOGW(TAG, "settings store unavailable, trying the built-in settings");
+    } else {
+        int found = settings_store_load(g_saved_text, sizeof g_saved_text, &saved_hash);
+
+        if (found < 0) {
+            ESP_LOGW(TAG, "could not read the saved settings, trying the built-in settings");
+        } else if (found > 0) {
+            have_saved = true;
+            saved_parses = deck_config_parse(g_saved_text, &g_saved_config, err,
+                                             sizeof err) == 0;
+            if (!saved_parses) {
+                ESP_LOGE(TAG, "settings error: %s", err);
+            }
+        }
+    }
+
+    builtin_parses = deck_config_parse(deckhand_conf_text, &g_config, err, sizeof err) == 0;
+    if (!builtin_parses) {
         ESP_LOGE(TAG, "settings error: %s", err);
+    }
+
+    plan = settings_plan(have_saved, saved_parses, saved_hash, builtin_hash, builtin_parses);
+
+    if (plan.source == SETTINGS_FROM_SAVED) {
+        g_config = g_saved_config;
+        ESP_LOGI(TAG, "settings: saved");
+    } else if (plan.source == SETTINGS_FROM_BUILTIN) {
+        bool saved = true;
+
+        if (plan.save_builtin) {
+            saved = settings_store_save(deckhand_conf_text, builtin_hash) == 0;
+        }
+        ESP_LOGI(TAG, "settings: built-in (%s)", saved ? "saved" : "not saved");
+    } else {
+        ESP_LOGE(TAG, "settings: none usable");
         return false;
     }
 

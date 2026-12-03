@@ -31,6 +31,7 @@ idf_component_register(SRCS "main.c"
                             "net_wifi.c"
                             "ha_client.c"
                             "ha_link.c"
+                            "settings_store.c"
                             "${DECKHAND_CONF_C}"
                        INCLUDE_DIRS ""
                        PRIV_REQUIRES deck_core usb esp_driver_gpio esp_wifi esp_netif
