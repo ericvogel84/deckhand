@@ -29,6 +29,7 @@
     { kind: 'lock', label: 'Lock (press twice to unlock)' },
     { kind: 'switch', label: 'Switch (toggle): switch, helper, fan, automation' },
     { kind: 'run', label: 'Run: scene, script, button' },
+    { kind: 'status', label: 'Status (shows only): door, motion, person' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -65,6 +66,8 @@
       return ['switch', 'input_boolean', 'fan', 'automation'];
     case 'run':
       return ['scene', 'script', 'button', 'input_button'];
+    case 'status':
+      return ['binary_sensor', 'person', 'device_tracker'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
@@ -228,7 +231,8 @@
     case 'light':
     case 'lock':
     case 'switch':
-    case 'run': {
+    case 'run':
+    case 'status': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
@@ -358,7 +362,7 @@
   /* True when a key press would actually ask Home Assistant to do something. */
   function canPress(key) {
     if (key == null || key.kind == null || key.kind === '' || key.kind === 'none' ||
-        key.kind === 'sensor') {
+        key.kind === 'sensor' || key.kind === 'status') {
       return false;
     }
     return validateKey(key) === null;

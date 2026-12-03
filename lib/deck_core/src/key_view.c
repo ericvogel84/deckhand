@@ -61,7 +61,8 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     case KEY_LIGHT:
     case KEY_LOCK:
     case KEY_SWITCH:
-    case KEY_RUN: {
+    case KEY_RUN:
+    case KEY_STATUS: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -125,6 +126,63 @@ static bool state_is_unavailable(const ha_state_t *state)
     return state_is(state, "unavailable") || state_is(state, "unknown");
 }
 
+static bool entity_domain_is(const char *entity_id, const char *domain)
+{
+    size_t len = strlen(domain);
+
+    return strncmp(entity_id, domain, len) == 0 && entity_id[len] == '.';
+}
+
+/* True when a binary sensor state is one of the two on/off values. */
+static bool state_is_on_or_off(const ha_state_t *state)
+{
+    return state_is(state, "on") || state_is(state, "off");
+}
+
+/* The binary sensor device classes whose on/off reads as open/closed. */
+static bool class_is_door(const ha_state_t *state)
+{
+    static const char *const classes[] = {"door", "garage_door", "window", "opening"};
+
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        if (strcmp(state->device_class, classes[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The binary sensor device classes that read as detected/clear. */
+static bool class_is_motion(const ha_state_t *state)
+{
+    static const char *const classes[] = {"motion", "occupancy", "presence"};
+
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        if (strcmp(state->device_class, classes[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* A status key for a person or a phone tracker rather than a binary sensor. */
+static bool status_is_person(const key_def_t *def)
+{
+    return entity_domain_is(def->entity_id, "person") ||
+           entity_domain_is(def->entity_id, "device_tracker");
+}
+
+static int status_icon(const ha_state_t *state)
+{
+    if (class_is_door(state)) {
+        return state_is(state, "on") ? KEY_ICON_DOOR_OPEN : KEY_ICON_DOOR;
+    }
+    if (class_is_motion(state)) {
+        return KEY_ICON_MOTION;
+    }
+    return KEY_ICON_SENSOR;
+}
+
 /*
  * Render the sensor number: a numeric state is shown with one decimal below
  * 100 (none above), and watts are shown in kW from 1000 up; *unit_out points
@@ -182,6 +240,41 @@ static void look_sensor(const key_runtime_t *rt, const char *title, key_look_t *
 
     format_sensor_value(&rt->state, value, sizeof value);
     set_look(out, COLOR_SENSOR, title, value);
+}
+
+static void look_status(const key_def_t *def, const key_runtime_t *rt, const char *title,
+                        key_look_t *out)
+{
+    char state[HA_STATE_MAX];
+
+    if (status_is_person(def)) {
+        if (state_is(&rt->state, "home")) {
+            set_look(out, COLOR_LIGHT_ON, title, "HOME");
+        } else if (state_is(&rt->state, "not_home")) {
+            set_look(out, COLOR_OFF, title, "AWAY");
+        } else {
+            copy_uppercased(state, sizeof state, rt->state.state);
+            set_look(out, COLOR_OFF, title, state);
+        }
+        return;
+    }
+
+    if (!state_is_on_or_off(&rt->state)) {
+        set_look(out, COLOR_NA, title, "N/A");
+        return;
+    }
+
+    const bool active = state_is(&rt->state, "on");
+    const char *word;
+
+    if (class_is_door(&rt->state)) {
+        word = active ? "OPEN" : "CLOSED";
+    } else if (class_is_motion(&rt->state)) {
+        word = active ? "DETECTED" : "CLEAR";
+    } else {
+        word = active ? "ON" : "OFF";
+    }
+    set_look(out, active ? COLOR_LIGHT_ON : COLOR_OFF, title, word);
 }
 
 /* True while the pending look is in time and the real state has not moved on. */
@@ -266,6 +359,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_LOCK:
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_SWITCH:
+    case KEY_STATUS:
         return true;
     default:
         return false;
@@ -318,12 +412,15 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_LIGHT:
     case KEY_LOCK:
     case KEY_SWITCH:
+    case KEY_STATUS:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
             set_look(out, COLOR_NA, title, "N/A");
         } else if (def->kind == KEY_SENSOR) {
             look_sensor(rt, title, out);
+        } else if (def->kind == KEY_STATUS) {
+            look_status(def, rt, title, out);
         } else if (def->kind == KEY_LIGHT || def->kind == KEY_SWITCH) {
             look_light(def, rt, now_ms, title, out);
         } else {
@@ -472,6 +569,34 @@ static void face_run(const char *title, key_face_look_t *out)
     copy_truncated(out->label, sizeof out->label, title);
 }
 
+/* Display-only: a binary sensor, a person or a phone tracker; nothing happens on press. */
+static void face_status(const key_def_t *def, const key_runtime_t *rt, const char *title,
+                        key_face_look_t *out)
+{
+    out->kind = KEY_FACE_TOGGLE;
+    out->icon_only = false;
+    copy_truncated(out->label, sizeof out->label, title);
+
+    if (status_is_person(def)) {
+        out->role = KEY_ROLE_LIGHT;
+        out->icon = KEY_ICON_PERSON;
+        if (!rt->have_state || state_is_unavailable(&rt->state)) {
+            out->unavailable = true;
+        } else if (state_is(&rt->state, "home")) {
+            out->active = true;
+        }
+        return;
+    }
+
+    out->role = KEY_ROLE_ALERT;
+    out->icon = status_icon(&rt->state);
+    if (!rt->have_state || state_is_unavailable(&rt->state) || !state_is_on_or_off(&rt->state)) {
+        out->unavailable = true;
+        return;
+    }
+    out->active = state_is(&rt->state, "on");
+}
+
 static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
                       const char *title, key_face_look_t *out)
 {
@@ -578,6 +703,10 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         face_run(title, out);
         return;
 
+    case KEY_STATUS:
+        face_status(def, rt, title, out);
+        return;
+
     case KEY_MEDIA_PREV:
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_MEDIA_NEXT:
@@ -592,11 +721,11 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
     }
 }
 
-/* The press flash lights any key except NONE and SENSOR. */
+/* The press flash lights any key except NONE, SENSOR and STATUS. */
 static void apply_face_flash(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
                              key_face_look_t *out)
 {
-    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR) {
+    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS) {
         return;
     }
     if (rt->flash_active && !deadline_reached(now_ms, rt->flash_until_ms)) {
@@ -657,13 +786,6 @@ static int set_entity_action(key_action_t *out, const char *entity_id, const cha
     return KEY_ACTION_CALL;
 }
 
-static bool entity_domain_is(const char *entity_id, const char *domain)
-{
-    size_t len = strlen(domain);
-
-    return strncmp(entity_id, domain, len) == 0 && entity_id[len] == '.';
-}
-
 static bool unlock_confirmed(const key_runtime_t *rt, uint32_t now_ms)
 {
     return rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms);
@@ -680,6 +802,7 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_i
     switch (def->kind) {
     case KEY_NONE:
     case KEY_SENSOR:
+    case KEY_STATUS:
         return KEY_ACTION_NONE;
     case KEY_LIGHT:
         return set_action(out, "light", "toggle");
@@ -729,7 +852,7 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_i
 
 static void start_flash(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms)
 {
-    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR) {
+    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS) {
         return;
     }
     rt->flash_active = true;

@@ -52,7 +52,8 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  * the key type dropdown: a JSON object {"template": "..."} whose template
  * prints "<entity_id>\t<friendly name>\n" for every entity in the sensor,
  * light, lock, media_player, switch, input_boolean, fan, automation, scene,
- * script, button and input_button domains. The string is static.
+ * script, button, input_button, binary_sensor, person and device_tracker
+ * domains. The string is static.
  */
 const char *web_entity_template_body(void);
 

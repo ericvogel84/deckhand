@@ -26,7 +26,7 @@ extern "C" {
 typedef enum {
     KEY_NONE = 0, KEY_SENSOR, KEY_LIGHT, KEY_LOCK,
     KEY_MEDIA_PREV, KEY_MEDIA_PLAY_PAUSE, KEY_MEDIA_NEXT, KEY_MEDIA_VOL_DOWN, KEY_MEDIA_VOL_UP,
-    KEY_SWITCH, KEY_RUN,
+    KEY_SWITCH, KEY_RUN, KEY_STATUS,
 } key_kind_t;
 
 typedef struct {
@@ -83,8 +83,8 @@ int deck_config_format(const deck_config_t *cfg, char *out, size_t size);
 key_theme_id_t deck_theme_for_sun(const deck_config_t *cfg, const char *sun_state);
 
 /*
- * The config-file word for kind ("sensor", "light", ...), or "none" for
- * KEY_NONE and for values that are not a known kind.
+ * The config-file word for kind ("sensor", "light", "status", ...), or "none"
+ * for KEY_NONE and for values that are not a known kind.
  */
 const char *key_kind_name(key_kind_t kind);
 
@@ -96,9 +96,9 @@ key_kind_t key_kind_from_name(const char *name);
 
 /*
  * The first Home Assistant domain an entity id of this kind lives in
- * ("sensor", "light", "lock", "media_player", "switch", "scene", ...), or ""
- * for KEY_NONE and unknown kinds. Used for messages and defaults; use
- * key_kind_allows_entity to accept an entity id.
+ * ("sensor", "light", "lock", "media_player", "switch", "scene", "binary_sensor",
+ * ...), or "" for KEY_NONE and unknown kinds. Used for messages and defaults;
+ * use key_kind_allows_entity to accept an entity id.
  */
 const char *key_kind_domain(key_kind_t kind);
 

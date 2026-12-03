@@ -31,6 +31,7 @@ static const kind_info_t KINDS[] = {
     {"media_vol_up", {"media_player"}, KEY_MEDIA_VOL_UP},
     {"switch", {"switch", "input_boolean", "fan", "automation"}, KEY_SWITCH},
     {"run", {"scene", "script", "button", "input_button"}, KEY_RUN},
+    {"status", {"binary_sensor", "person", "device_tracker"}, KEY_STATUS},
 };
 
 #define KIND_COUNT (sizeof KINDS / sizeof KINDS[0])

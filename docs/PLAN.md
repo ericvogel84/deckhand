@@ -87,8 +87,9 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-035b Settings page: switch and run kinds (multi-domain entity search + validation)
 - [x] T-036 Settings page key grid: drag a key onto another (empty: move; set up: ask replace / swap / cancel); right
   click (long press on phones) menu Copy / Paste / Clear, paste over a set-up key asks first; all in the draft until Save
-- [ ] T-037 Status keys (display only): binary_sensor (door/window OPEN/CLOSED, motion), person (HOME/AWAY)
-- [ ] T-038 Nicer default names: Home Assistant's friendly name instead of the entity id ("Good Night", not "GOOD_NIGH")
+- [x] T-037a Entity states carry the device class (door, motion, ...)
+- [x] T-037b Status keys (display only): binary_sensor (door/window open/closed, motion, other), person / device_tracker (home)
+- [ ] T-038 Picking an entity fills in its Home Assistant name as the label, shortened to fit ("Good Night", not "GOOD_NIGH")
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
