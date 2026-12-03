@@ -331,6 +331,7 @@
   var S = window.DeckSettings;
   var KEY_COUNT = 15;
   var SEARCH_LIMIT = 50;
+  var ENTITY_PLACEHOLDER = 'Search by name or id';
 
   var el = {};
   var entities = [];
@@ -521,6 +522,7 @@
     el.kind.value = key.kind;
     el.entityField.hidden = key.kind === 'none';
     setInputValue(el.entity, key.entity_id);
+    el.entity.placeholder = ENTITY_PLACEHOLDER;
     setInputValue(el.label, key.label);
     el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
     updateTestable();
@@ -698,14 +700,34 @@
   }
 
   /*
-   * Focus selects the whole box, so the first keystroke replaces the saved id,
-   * and lists the key's domain while the box still holds just that saved id.
+   * Focus empties a box that only holds the saved id, so the first keystroke
+   * starts a fresh search, and shows the saved id as the placeholder. The draft
+   * keeps its entity_id until the owner types or picks something.
    */
   function onEntityFocus() {
     var key = draft[selected] || emptyKey();
+    var savedId = trimText(key.entity_id);
 
-    el.entity.select();
+    if (savedId !== '' && S.suggestQuery(el.entity.value, savedId) === '') {
+      el.entity.value = '';
+      el.entity.setAttribute('value', '');
+      el.entity.placeholder = savedId;
+    } else {
+      el.entity.placeholder = ENTITY_PLACEHOLDER;
+    }
     updateSuggestions(S.suggestQuery(el.entity.value, key.entity_id));
+  }
+
+  /* Leaving the box without typing or picking puts the saved id back. */
+  function onEntityBlur() {
+    var key = draft[selected] || emptyKey();
+    var savedId = trimText(key.entity_id);
+
+    closeSuggestions();
+    if (savedId !== '' && el.entity.value === '') {
+      setInputValue(el.entity, savedId);
+    }
+    el.entity.placeholder = ENTITY_PLACEHOLDER;
   }
 
   function renderSuggestions() {
@@ -1017,7 +1039,7 @@
     el.entity.addEventListener('input', onEntityInput);
     el.entity.addEventListener('keydown', onEntityKeyDown);
     el.entity.addEventListener('focus', onEntityFocus);
-    el.entity.addEventListener('blur', closeSuggestions);
+    el.entity.addEventListener('blur', onEntityBlur);
     el.label.addEventListener('input', onLabelInput);
     el.test.addEventListener('click', onTest);
     el.tryPress.addEventListener('click', onTryPress);
