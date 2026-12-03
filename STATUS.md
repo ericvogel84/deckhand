@@ -1,27 +1,31 @@
 # STATUS
 
-_Last updated: 2026-12-01 by tech lead (session wrap, 3rd session of the day)_
+_Last updated: 2026-12-02 by tech lead (board day)_
 
-**Current milestone:** M1+M2 code done, waiting on the board for the hardware test. M3 in progress (latency, ADR-008):
-WebSocket work (T-019..T-019f) all done; settings/setup tickets T-020..T-023 remain.
+**Current milestone:** M1+M2 and T-019f PASS on the real board (owner-confirmed 2026-12-02). M3: settings/setup
+tickets T-020..T-023 remain.
 
 ## Done this session
-- T-019f ESP32 over WebSocket (`src/ha_link.c`): live states + presses over one connection, HTTP fallback.
-  First-attempt accept + 2 tech-lead line fixes. Compile-only; board test adds T-019f "Manual check".
+- Board test: deck runs from the ESP32 with no computer; live values, presses control HA, HA changes update keys.
+  Fixes (tech lead, direct): ADR-009 USB full-speed workarounds + 16 KB main stack; ws:// URL; GET header-clear error.
 
-## In progress
-- Board test pending: one test covers M1 + M2 + T-017/T-018 (tasks/T-011.md "Manual check": `bash tools/flash.sh`)
-  and now T-019f (tasks/T-019f.md "Manual check").
+## Board access (tech lead can flash/read directly, owner granted full access)
+- Wiring: Mac -> USB_DEV (powers board, used for first flash), Mac -> Micro-USB (UART: flash + log), deck -> USB_HOST.
+- Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
+  pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`. Native USB vanishes once firmware runs (host mode).
+- Log: pyserial via `/opt/homebrew/Cellar/platformio/6.2.0_1/libexec/bin/python`; opening the port resets the board.
 
 ## Next up
 1. T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
-2. Owner to approve adding `Bash(bash tests/firmware/ws_glue.sh)` to `.claude/settings.json` (my edit was blocked).
+2. Owner idea: "something fun" on the board's 1.3" LCD once everything works (plan a ticket; ask what they want).
+3. Untested on board: HA restart -> HTTP fallback -> ws recovery (T-019f manual check, last step).
+4. Owner to approve adding `Bash(bash tests/firmware/ws_glue.sh)` to `.claude/settings.json` (my edit was blocked).
 
 ## Open questions for the owner
-- Emulator trial (esp-emulator) before T-020..T-023? License before going public (MIT suggested).
+- License before going public (MIT suggested). (Emulator trial no longer needed: real board works.)
 
 ## Waiting on the owner
-- Board (Digi-Key), 5 V USB-A brick, Micro-USB cable. Wi-Fi name/password (2.4 GHz) into the settings before board day.
+- Nothing.
 
 ## Notes
 - **Start Claude from `deckhand/`**. Keep commands simple (one command, matching the allow list); prefer Edit/Write over
