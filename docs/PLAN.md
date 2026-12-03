@@ -53,7 +53,9 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-020 ESP32: settings saved in NVS; apply = save + restart (ADR-010); board-checked
 - [x] T-021 ESP32: web server on the home network (page, config GET/POST via settings_store_apply, Try press, state); board-checked
 - [x] T-021b ESP32: streamed entity list, `deckhand.local` (mDNS); board-checked
-- [ ] T-022 Setup page (one HTML/JS file) + device Wi-Fi scan API: Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)
+- [x] T-022a Settings page phone fixes (entity search on iPhone, Clear keeps type, touch scrolling)
+- [ ] T-022 Wi-Fi scan: deck_core JSON + `GET /api/wifi/scan` on the device and the Mac dev server (fake list)
+- [ ] T-022b Setup page (one HTML/JS file): Wi-Fi network picked from the scan + password (show/hide), HA URL + token
 - [ ] T-023 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
 
 ## Milestone 4: Key look (docs/design, ADR-011) + icons (rough)
