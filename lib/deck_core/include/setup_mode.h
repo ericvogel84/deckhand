@@ -47,6 +47,10 @@ void setup_hold_init(setup_hold_t *h);
  * can fire again after both were released. Any other key being down does not matter. */
 bool setup_hold_update(setup_hold_t *h, const bool pressed[15], uint32_t now_ms);
 
+/* True when a press of key (0-based) should run no action because it starts the 1 + 15 hold: key 1 pressed while
+ * key 15 is down, or key 15 while key 1 is down. False for other keys, key >= 15 or NULL pressed. */
+bool setup_combo_blocks_press(uint8_t key, const bool pressed[15]);
+
 /* Boot choice: setup mode when the saved settings are unusable, have no Wi-Fi name, or the "setup requested" flag
  * (set by the key hold, cleared when settings are saved) is on. */
 bool setup_needed(bool settings_ok, const char *wifi_ssid, bool setup_requested);

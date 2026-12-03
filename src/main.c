@@ -247,6 +247,10 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
         if (!settings_ok) {
             continue;
         }
+        if (setup_combo_blocks_press(key, cur)) {
+            ESP_LOGI(TAG, "key %u: part of the 1 + 15 hold, no action", (unsigned)key + 1);
+            continue;
+        }
 
         xSemaphoreTake(g_state_lock, portMAX_DELAY);
         rc = key_view_press(&g_config.keys[key], &g_runtime[key], pressed_ms, &action);

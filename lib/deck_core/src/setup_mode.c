@@ -101,6 +101,14 @@ void setup_hold_init(setup_hold_t *h)
     h->since_ms = 0;
 }
 
+bool setup_combo_blocks_press(uint8_t key, const bool pressed[15])
+{
+    if (pressed == NULL) {
+        return false;
+    }
+    return (key == 0 && pressed[14]) || (key == 14 && pressed[0]);
+}
+
 bool setup_hold_update(setup_hold_t *h, const bool pressed[15], uint32_t now_ms)
 {
     if (h == NULL || pressed == NULL) {

@@ -152,6 +152,24 @@ static void test_hold_other_keys_ignored_and_time_wraps(void) {
 
 /* ---- boot choice ---- */
 
+/* T-030: a press of key 1 or 15 while the other one is down starts the hold, so it runs no action. */
+static void test_combo_blocks_press(void) {
+    bool p[15] = {false};
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(14, p));        /* key 15 alone: normal press */
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(0, p));
+    p[0] = true;
+    TEST_ASSERT_TRUE(setup_combo_blocks_press(14, p));         /* key 1 held, key 15 pressed */
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(0, p));         /* key 1's own press: key 15 not down */
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(5, p));         /* other keys are never blocked */
+    p[0] = false;
+    p[14] = true;
+    TEST_ASSERT_TRUE(setup_combo_blocks_press(0, p));          /* the other order */
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(14, p));
+    p[0] = true;
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(15, p));        /* out of range */
+    TEST_ASSERT_FALSE(setup_combo_blocks_press(0, NULL));
+}
+
 static void test_setup_needed(void) {
     TEST_ASSERT_FALSE(setup_needed(true, "HomeNet", false));
     TEST_ASSERT_TRUE(setup_needed(false, "HomeNet", false));
@@ -173,6 +191,7 @@ int main(void) {
     RUN_TEST(test_hold_needs_both_and_resets_on_release);
     RUN_TEST(test_hold_can_fire_again_after_release);
     RUN_TEST(test_hold_other_keys_ignored_and_time_wraps);
+    RUN_TEST(test_combo_blocks_press);
     RUN_TEST(test_setup_needed);
     return UNITY_END();
 }
