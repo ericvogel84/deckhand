@@ -156,3 +156,21 @@ library (ADR-007), which should live in `storage`, not the app.
 **Switching an existing board:** `pio run -t upload` writes the new table, otadata and app (to 0x20000); settings
 in nvs are kept (board-checked 2026-12-03). Changing sdkconfig needs a clean build dir: PlatformIO kept a stale
 certificate bundle until the build folder was deleted.
+
+## ADR-013: Album art on the play/pause key (2026-12-03)
+**Context:** roadmap #4. The owner's Sonos reports `entity_picture` = `/api/media_player_proxy/<entity>?token=...`
+(an entity token in the URL, no auth header needed). The image is whatever the music service gives: Sonos returned
+a 400x400 **PNG of 276 KB**; other services give JPEGs. Home Assistant cannot resize media-player art. The board,
+idle with the owner's settings, has ~100 KB heap free and a 56 KB largest block (no PSRAM).
+**Decision:**
+- Fetch the picture over the HA base URL with the existing HTTP client, **streaming**: never hold the file.
+- Decode while streaming with vendored, permissively licensed decoders in deck_core (so the Mac tests run them):
+  **pngle** (MIT) on **miniz's tinfl** (MIT) for PNG, **TJpgDec** (ChaN, BSD-style) for JPEG. Each decoded pixel
+  goes into a **box downscaler** to a center-cropped 72x72 RGB image (15.5 KB).
+- Memory: PNG inflate needs a 32 KB window + ~11 KB state; allocated only during a decode and freed after. If the
+  largest free block is too small, skip the art (the key keeps its normal look) and log it. Keep one 72x72 art
+  buffer only while there is art to show.
+- Look: art fills the key's rounded tile. Playing: the art as is. Paused or idle: the art dimmed with the play icon
+  on top. No art / unavailable / failure: today's look. Fetch again only when `entity_picture` changes.
+**Rejected:** asking the owner to add an HA image/template entity that resizes (setup burden); a full-size decode
+buffer (400x400x3 = 480 KB, no PSRAM).
