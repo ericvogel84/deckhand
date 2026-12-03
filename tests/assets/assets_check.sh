@@ -33,7 +33,7 @@ check "deck_core stays ESP-IDF free"     '! grep -E "#include *[<\"](esp_|freert
 BUILD="$(pio run -e esp32s3 2>&1)"; RC=$?
 check "firmware builds"                  '[ "$RC" = 0 ]'
 BIN="$HOME/.cache/pio-build/deckhand/esp32s3/firmware.bin"; [ -f "$BIN" ] || BIN=".pio/build/esp32s3/firmware.bin"
-check "firmware < 1.4 MB"                '[ -f "$BIN" ] && [ "$(stat -f %z "$BIN")" -lt 1468006 ]'
+check "firmware < 1.8 MB (ADR-012)"     '[ -f "$BIN" ] && [ "$(stat -f %z "$BIN")" -lt 1887437 ]'
 NATIVE="$(pio test -e native 2>&1 | tail -1)"
 check "native tests pass"                'printf "%s\n" "$NATIVE" | grep -q "succeeded" && ! printf "%s\n" "$NATIVE" | grep -q "failed"'
 

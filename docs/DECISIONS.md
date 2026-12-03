@@ -136,3 +136,23 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **Icons vs ADR-007:** the spec's fixed Material Symbols set becomes the **default icon per key kind**. ADR-007's
   browser-picked per-key icons (M4 later) will upload the same 8-bit alpha mask format; that needs more than the
   24 KB NVS partition (revisit partition table then).
+
+## ADR-012: Flash layout and firmware size (2026-12-03)
+**Context:** the firmware reached 1.36 MB of the stock 1.5 MB single-app slot, while the board has 8 MB of flash.
+The owner asked for room for future features. Measured (cumulative, clean builds): -Os -103 KB, silent asserts
+-53 KB, common certificate bundle -50 KB, no IPv6 -24 KB, no WPA2-Enterprise ~0. Our own code is small: deck_core
+without assets ~30 KB; icons + fonts 92 KB; Wi-Fi, TCP/IP and TLS (~750 KB) are the fixed cost of being on Wi-Fi.
+**Decision:**
+- `partitions.csv`: nvs unchanged (0x9000, 24 KB, so saved settings survive), otadata, two 3.4 MB app slots
+  (ota_0/ota_1, ready for updates over Wi-Fi), 1 MB `storage` reserved (icon library or other data later).
+- `sdkconfig.defaults`: optimize for size, silent asserts, common root certificates (https HA URLs still work for
+  nearly every public certificate), IPv6 off, WPA2-Enterprise off. Result: 1.13 MB in a 3.4 MB slot (31%).
+- Budget (tests/firmware/size_check.sh): firmware under 1.8 MB, about half a slot, so an update over Wi-Fi always
+  fits. Raise it on purpose here, not silently.
+**Not done (not worth it now):** a size refactor of our code (tens of KB at most); a lower log level (logs are how
+the board is debugged); dropping mDNS (37 KB) or the setup page (19 KB).
+**Later:** icons/fonts as 4-bit alpha + run-length coding (92 KB -> roughly 25-35 KB), worth doing with the icon
+library (ADR-007), which should live in `storage`, not the app.
+**Switching an existing board:** `pio run -t upload` writes the new table, otadata and app (to 0x20000); settings
+in nvs are kept (board-checked 2026-12-03). Changing sdkconfig needs a clean build dir: PlatformIO kept a stale
+certificate bundle until the build folder was deleted.

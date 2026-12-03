@@ -408,7 +408,13 @@ static void face_sensor(const key_runtime_t *rt, const char *title, key_face_loo
         copy_uppercased(state, sizeof state, rt->state.state);
         out->kind = KEY_FACE_TOGGLE;
         out->role = KEY_ROLE_NEUTRAL;
-        snprintf(out->label, sizeof out->label, "%s\n%s", title, state);
+        /* "TITLE\nSTATE", cut short when long (the renderer shrinks/truncates it anyway). */
+        copy_truncated(out->label, sizeof out->label, title);
+        const size_t used = strlen(out->label);
+        if (used + 1 < sizeof out->label) {
+            out->label[used] = '\n';
+            copy_truncated(out->label + used + 1, sizeof out->label - used - 1, state);
+        }
         return;
     }
 

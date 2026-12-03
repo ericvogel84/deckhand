@@ -7,5 +7,17 @@ CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_USB_HOST_HW_BUFFER_BIAS_IN=y
 # Main task runs drawing (TinyJPEG + key rendering; 8 KB overflowed on the board, 2026-12-02).
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
-# Wi-Fi + HTTP(S) push the app past 1 MB: use the 1.5 MB single-app partition table (8 MB flash).
-CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# Flash layout (ADR-012): partitions.csv, two 3.4 MB app slots + reserved storage on the 8 MB flash.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+# Size (ADR-012, measured 2026-12-03: 1.36 MB -> 1.13 MB together).
+# Optimize for size instead of debugging (-Os, -103 KB).
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# Failed internal checks still stop the firmware, without the file/line text (-53 KB).
+CONFIG_COMPILER_OPTIMIZATION_ASSERTIONS_SILENT=y
+# https Home Assistant URLs: the common root certificates only (-50 KB; covers nearly every public site).
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
+# No IPv6 (-24 KB): Home Assistant and deckhand.local are reached over IPv4 on the home network.
+CONFIG_LWIP_IPV6=n
+# No WPA2-Enterprise (office) Wi-Fi.
+CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT=n
