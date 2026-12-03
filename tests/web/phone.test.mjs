@@ -40,7 +40,9 @@ test('inputs are 16px so iOS does not zoom on focus', () => {
 test('focus empties the box and Clear keeps the type', () => {
   assert.match(html, /el\.entity\.value\s*=\s*''/, 'focus empties the box so typing starts a new search');
   assert.match(html, /suggestQuery\(/, 'focus uses suggestQuery');
-  assert.doesNotMatch(html, /touchstart/, 'picking on touchstart would pick when a finger starts a scroll');
+  /* T-036: touchstart is allowed for the key grid's long press, never for picking a suggestion. */
+  assert.doesNotMatch(html, /item\.addEventListener\('touchstart'/, 'picking on touchstart would pick when a finger starts a scroll');
+  assert.equal((html.match(/touchstart/g) || []).length, 1, 'touchstart only for the long press on a key tile');
   const clear = html.match(/function onClear\(\)\s*\{[\s\S]*?\n  \}/);
   assert.ok(clear, 'onClear exists');
   assert.ok(!/draft\[selected\]\s*=\s*emptyKey\(\)/.test(clear[0]), 'Clear no longer resets the type');

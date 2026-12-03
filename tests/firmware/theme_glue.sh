@@ -21,7 +21,7 @@ check "riso-paper is the first option"   '[ "$(grep -o "<option value=\"[a-z-]*\
 check "page defaults to riso-paper"      '! grep -q ": .north-woods.;" $H'
 check "firmware uses the saved theme"    'grep -q "deck_theme_for_sun(&g_config" $M'   # T-031b: via the sun rule
 check "North Woods fallback kept"        'grep -q "KEY_THEME_NORTH_WOODS" $M'
-check "page size budget (<60 KB)"        '[ $(( $(wc -c < web/settings.html) + $(wc -c < web/settings.js) )) -lt 61440 ]'
+check "page size budget (<96 KB; served from flash, no RAM copy)"        '[ $(( $(wc -c < web/settings.html) + $(wc -c < web/settings.js) )) -lt 98304 ]'
 NATIVE="$(pio test -e native 2>&1 | tail -1)"
 check "native tests pass"                'printf "%s\n" "$NATIVE" | grep -q "succeeded" && ! printf "%s\n" "$NATIVE" | grep -q "failed"'
 

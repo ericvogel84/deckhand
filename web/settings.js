@@ -534,6 +534,82 @@
     return { px: last.px, fits: false, shown: chars.slice(0, cut).join('') };
   }
 
+  /* ---------- moving, copying and clearing keys (T-036) ---------- */
+
+  function isEmptyKey(key) {
+    return key == null || key.kind == null || key.kind === '' || key.kind === 'none';
+  }
+
+  function copyKeyObject(key) {
+    var source = key == null ? {} : key;
+    return { kind: source.kind, entity_id: source.entity_id, label: source.label };
+  }
+
+  function copyKeys(keys) {
+    var source = Array.isArray(keys) ? keys : [];
+    var out = [];
+    for (var i = 0; i < source.length; i++) out.push(copyKeyObject(source[i]));
+    return out;
+  }
+
+  function inRange(keys, index) {
+    return Array.isArray(keys) && index >= 0 && index < keys.length;
+  }
+
+  function noneKey() {
+    return { kind: 'none', entity_id: '', label: '' };
+  }
+
+  function moveKey(keys, from, to) {
+    var out = copyKeys(keys);
+    if (from === to || !inRange(out, from) || !inRange(out, to)) return out;
+    out[to] = copyKeyObject(out[from]);
+    out[from] = noneKey();
+    return out;
+  }
+
+  function swapKeys(keys, a, b) {
+    var out = copyKeys(keys);
+    if (a === b || !inRange(out, a) || !inRange(out, b)) return out;
+    var held = out[a];
+    out[a] = out[b];
+    out[b] = held;
+    return out;
+  }
+
+  function copyKeyForClipboard(key) {
+    return isEmptyKey(key) ? null : copyKeyObject(key);
+  }
+
+  function pasteKey(keys, to, clip) {
+    var out = copyKeys(keys);
+    if (clip == null || !inRange(out, to)) return out;
+    out[to] = copyKeyObject(clip);
+    return out;
+  }
+
+  function clearKey(keys, index) {
+    var out = copyKeys(keys);
+    if (!inRange(out, index)) return out;
+    out[index] = noneKey();
+    return out;
+  }
+
+  function dropQuestion(keys, from, to) {
+    var list = Array.isArray(keys) ? keys : [];
+    if (from === to || !inRange(list, from) || !inRange(list, to)) return null;
+    if (isEmptyKey(list[to])) return null;
+    return 'Key ' + (to + 1) + ' (' + tileTitle(list[to]) +
+      ') is already set up. Replace it, or swap the two keys?';
+  }
+
+  function pasteQuestion(keys, to, clip) {
+    var list = Array.isArray(keys) ? keys : [];
+    if (clip == null || !inRange(list, to) || isEmptyKey(list[to])) return null;
+    return 'Replace key ' + (to + 1) + ' (' + tileTitle(list[to]) +
+      ') with the copied key?';
+  }
+
   var api = {
     KINDS: KINDS,
     domainsForKind: domainsForKind,
@@ -550,6 +626,14 @@
     pressPayload: pressPayload,
     isDirty: isDirty,
     signalBars: signalBars,
+    isEmptyKey: isEmptyKey,
+    moveKey: moveKey,
+    swapKeys: swapKeys,
+    copyKeyForClipboard: copyKeyForClipboard,
+    pasteKey: pasteKey,
+    clearKey: clearKey,
+    dropQuestion: dropQuestion,
+    pasteQuestion: pasteQuestion,
     setupPayload: setupPayload
   };
 

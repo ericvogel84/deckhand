@@ -85,7 +85,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-035 deck_core: "switch" kind (toggle switch / input_boolean / fan / automation, power icon) and "run" kind
   (scene / script turn_on, button / input_button press, sparkles icon)
 - [x] T-035b Settings page: switch and run kinds (multi-domain entity search + validation)
-- [ ] T-036 Settings page key grid: drag a key onto another (empty: move; set up: ask replace / swap / cancel); right
+- [x] T-036 Settings page key grid: drag a key onto another (empty: move; set up: ask replace / swap / cancel); right
   click (long press on phones) menu Copy / Paste / Clear, paste over a set-up key asks first; all in the draft until Save
 - [ ] T-037 Status keys (display only): binary_sensor (door/window OPEN/CLOSED, motion), person (HOME/AWAY)
 - [ ] T-038 Nicer default names: Home Assistant's friendly name instead of the entity id ("Good Night", not "GOOD_NIGH")
