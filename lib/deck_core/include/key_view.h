@@ -67,6 +67,12 @@ typedef struct {
 bool key_view_needs_state(const key_def_t *def);
 
 /*
+ * True when the album art should be drawn dimmed with the play icon: true
+ * unless rt has a state and it is exactly "playing". True for NULL.
+ */
+bool key_view_art_dim(const key_runtime_t *rt);
+
+/*
  * Fill *out with the look for def given the latest state. *out is zeroed first.
  * Does nothing if any argument is NULL.
  */

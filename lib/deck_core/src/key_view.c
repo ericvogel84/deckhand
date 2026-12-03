@@ -404,6 +404,14 @@ bool key_view_needs_state(const key_def_t *def)
     }
 }
 
+bool key_view_art_dim(const key_runtime_t *rt)
+{
+    if (rt == NULL || !rt->have_state) {
+        return true;
+    }
+    return strcmp(rt->state.state, "playing") != 0;
+}
+
 /* c lightened halfway to white. */
 static uint8_t lighten(uint8_t c)
 {

@@ -32,6 +32,8 @@ typedef struct {
     const char *value;  /* VALUE only: e.g. "4.2"; NULL = "--" */
     bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
     const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
+    const uint8_t *art; /* ART_SIZE x ART_SIZE RGB for the tile, or NULL */
+    bool art_dim;       /* draw the art dimmed, with the face's icon on top */
 } key_face_t;
 
 /*

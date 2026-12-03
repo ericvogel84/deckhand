@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "art.h"
 #include "key_assets.h"
 #include "key_image.h"
 #include "key_tokens.h"
@@ -115,26 +116,53 @@ static bool tile_inside(int sx, int sy)
     return dx * dx + dy * dy <= radius * radius;
 }
 
+/* Coverage (0..255) of key pixel (x, y) inside the rounded tile. */
+static uint8_t tile_coverage(int x, int y)
+{
+    int inside = 0;
+
+    for (int sy = 0; sy < TILE_SUBSAMPLES; sy++) {
+        for (int sx = 0; sx < TILE_SUBSAMPLES; sx++) {
+            const int fx = x * SUBPIXEL_ONE + (2 * sx + 1) * (SUBPIXEL_ONE / 8);
+            const int fy = y * SUBPIXEL_ONE + (2 * sy + 1) * (SUBPIXEL_ONE / 8);
+            if (tile_inside(fx, fy)) {
+                inside++;
+            }
+        }
+    }
+    return (uint8_t)(inside * 255 / TILE_SUBSAMPLES_SQ);
+}
+
 /* Paint the rounded tile over the ground, anti-aliasing the corners. */
 static void draw_tile(key_image_t *img, rgb_t color)
 {
     for (int y = KEY_TILE_Y; y < KEY_TILE_Y + KEY_TILE_H; y++) {
         for (int x = KEY_TILE_X; x < KEY_TILE_X + KEY_TILE_W; x++) {
-            int inside = 0;
-            for (int sy = 0; sy < TILE_SUBSAMPLES; sy++) {
-                for (int sx = 0; sx < TILE_SUBSAMPLES; sx++) {
-                    const int fx = x * SUBPIXEL_ONE + (2 * sx + 1) * (SUBPIXEL_ONE / 8);
-                    const int fy = y * SUBPIXEL_ONE + (2 * sy + 1) * (SUBPIXEL_ONE / 8);
-                    if (tile_inside(fx, fy)) {
-                        inside++;
-                    }
-                }
-            }
-            if (inside == 0) {
+            const uint8_t coverage = tile_coverage(x, y);
+            if (coverage == 0) {
                 continue;
             }
-            const uint8_t coverage = (uint8_t)(inside * 255 / TILE_SUBSAMPLES_SQ);
             blend_pixel(img, x, y, color, coverage);
+        }
+    }
+}
+
+/* Draw the album art over the tile, with the same rounded corners as draw_tile. */
+static void draw_art(key_image_t *img, const uint8_t *art, bool dim)
+{
+    for (int y = 0; y < ART_SIZE; y++) {
+        for (int x = 0; x < ART_SIZE; x++) {
+            const uint8_t *src = &art[(y * ART_SIZE + x) * 3];
+            rgb_t color = {src[0], src[1], src[2]};
+
+            if (dim) {
+                color.r = (uint8_t)(color.r * 45u / 100u);
+                color.g = (uint8_t)(color.g * 45u / 100u);
+                color.b = (uint8_t)(color.b * 45u / 100u);
+            }
+            const int kx = KEY_TILE_X + x;
+            const int ky = KEY_TILE_Y + y;
+            blend_pixel(img, kx, ky, color, tile_coverage(kx, ky));
         }
     }
 }
@@ -525,6 +553,20 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
 {
     if (img == NULL || theme == NULL || face == NULL) {
         return -1;
+    }
+
+    if (face->art != NULL) {
+        key_image_fill(img, theme->ground);
+        draw_art(img, face->art, face->art_dim);
+        if (face->art_dim) {
+            const rgb_t white = {255, 255, 255};
+            const int icon_size = face->icon_only ? KEY_ICON_ONLY_SIZE : KEY_ICON_LABEL_SIZE;
+            const int icon_x = face->icon_only ? KEY_ICON_ONLY_X : KEY_ICON_LABEL_X;
+            const int icon_y = face->icon_only ? KEY_ICON_ONLY_Y : KEY_ICON_LABEL_Y;
+
+            draw_icon(img, face->icon, icon_size, icon_x, icon_y, white);
+        }
+        return 0;
     }
 
     if (face->kind == KEY_FACE_EMPTY) {
