@@ -73,7 +73,7 @@ Owner feedback 2026-12-03 (M3 accepted: setup hold test passed; new look checked
 - [x] T-029 Labels shrink to 10 / 9 px before being cut off (DEN DOOR, ENTRANCE fit)
 - [x] T-030 Key 1 or 15 pressed while the other is held runs no action (setup hold)
 - [x] T-031 Riso Paper is the default theme; new "Automatic" theme (light while sun.sun is above the horizon, dark after sunset): config, JSON, page (deck_core + web)
-- [ ] T-031b ESP32: follow sun.sun for the Automatic theme and redraw every key when it switches
+- [x] T-031b ESP32: follow sun.sun for the Automatic theme and redraw every key when it switches
 - [ ] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)

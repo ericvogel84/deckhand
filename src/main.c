@@ -51,6 +51,9 @@
 /* How long a press keeps waiting for a redraw before its timestamp is dropped. */
 #define APP_REDRAW_WAIT_MS     10000
 
+/* Followed for the Automatic theme (T-031b). */
+#define APP_SUN_ENTITY "sun.sun"
+
 #define HA_TASK_STACK          8192
 #define HA_TASK_PRIORITY       5
 #define HA_QUEUE_LENGTH        8
@@ -65,6 +68,9 @@ static sd_draw_buf_t g_draw_buf;
 
 /* The look every key is drawn in, from the theme setting (T-027). */
 static const key_theme_t *g_theme;
+
+/* Latest sun state for the Automatic theme; "" = not known yet (T-031b). */
+static char g_sun_state[HA_STATE_MAX];
 
 static deck_config_t g_config;
 
@@ -341,8 +347,27 @@ static int run_deck(bool settings_ok, bool setup_mode)
             handle_setup_hold(setup_mode, settings_ok);
         }
 
-        if (!setup_mode && draw_current_looks(last, true, false) != 0) {
-            return -1;
+        if (!setup_mode) {
+            /* Follow the sun for the Automatic theme (T-031b), redrawing every
+             * key when the look changes. */
+            char sun_state[HA_STATE_MAX];
+            const key_theme_t *theme;
+
+            xSemaphoreTake(g_state_lock, portMAX_DELAY);
+            memcpy(sun_state, g_sun_state, sizeof sun_state);
+            xSemaphoreGive(g_state_lock);
+
+            theme = key_theme(deck_theme_for_sun(&g_config, sun_state));
+            if (theme != NULL && theme != g_theme) {
+                g_theme = theme;
+                ESP_LOGI(TAG, "theme: %s (sun %s)", g_theme->id,
+                         sun_state[0] != '\0' ? sun_state : "unknown");
+                if (draw_current_looks(last, true, true) != 0) {
+                    return -1;
+                }
+            } else if (draw_current_looks(last, true, false) != 0) {
+                return -1;
+            }
         }
 
         bool now_overcurrent = board_otg_overcurrent();
@@ -415,6 +440,23 @@ static void poll_key(uint8_t key)
 
 static void handle_press_item(const press_item_t *item);
 
+/* Keep g_sun_state fresh while the WebSocket is down (T-031b). A failure
+ * leaves the old value in place; it is not worth a warning. */
+static void poll_sun(void)
+{
+    ha_state_t state;
+    char err[64];
+    int status = ha_client_get_state(APP_SUN_ENTITY, &state, err, sizeof err);
+
+    if (status == 200) {
+        xSemaphoreTake(g_state_lock, portMAX_DELAY);
+        snprintf(g_sun_state, sizeof g_sun_state, "%s", state.state);
+        xSemaphoreGive(g_state_lock);
+        return;
+    }
+    ESP_LOGD(TAG, "sun: %s", err[0] != '\0' ? err : "fetch failed");
+}
+
 /* Poll every state key, handling waiting presses before each fetch so a press
  * never waits for more than the one request already in flight. Returns how
  * many presses were handled. */
@@ -436,6 +478,11 @@ static int poll_all(void)
             continue;
         }
         poll_key(key);
+        polled++;
+    }
+
+    if (g_config.theme_auto) {
+        poll_sun();
         polled++;
     }
 
@@ -498,6 +545,9 @@ static void on_ws_state(const char *entity_id, const ha_state_t *state)
     }
 
     xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    if (g_config.theme_auto && strcmp(entity_id, APP_SUN_ENTITY) == 0) {
+        snprintf(g_sun_state, sizeof g_sun_state, "%s", state->state);
+    }
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         if (!key_view_needs_state(&g_config.keys[key])) {
             continue;
@@ -541,7 +591,7 @@ static void on_ws_result(uint8_t key, bool ok, uint32_t pressed_ms, const char *
  * not modified after startup. */
 static bool start_ws_link(void)
 {
-    const char *ids[SD_KEY_COUNT];
+    const char *ids[SD_KEY_COUNT + 1];
     size_t count = 0;
     int rc;
 
@@ -562,6 +612,21 @@ static bool start_ws_link(void)
             continue;
         }
         ids[count++] = def->entity_id;
+    }
+
+    /* The Automatic theme follows the sun unless a key already shows it. */
+    if (g_config.theme_auto) {
+        bool seen = false;
+
+        for (size_t i = 0; i < count; i++) {
+            if (strcmp(ids[i], APP_SUN_ENTITY) == 0) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) {
+            ids[count++] = APP_SUN_ENTITY;
+        }
     }
 
     if (count == 0) {
@@ -801,7 +866,7 @@ void app_main(void)
 
     bool settings_ok = load_settings();
 
-    g_theme = key_theme(g_config.theme);
+    g_theme = key_theme(deck_theme_for_sun(&g_config, NULL));
     if (g_theme == NULL) {
         g_theme = key_theme(KEY_THEME_NORTH_WOODS);
     }

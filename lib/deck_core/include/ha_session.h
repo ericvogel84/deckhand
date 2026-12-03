@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-#define HA_SESSION_MAX_ENTITIES SD_KEY_COUNT
+#define HA_SESSION_MAX_ENTITIES (SD_KEY_COUNT + 1)   /* keys plus sun.sun (T-031b) */
 #define HA_SESSION_MAX_CALLS    8
 
 typedef enum {
