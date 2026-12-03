@@ -27,8 +27,8 @@ test('parseEntities: lines, domains, CRLF, skips junk, empty name -> id', () => 
 
 test('KINDS: all config kinds with labels, none first', () => {
   const kinds = S.KINDS.map(k => k.kind);
-  assert.deepEqual(kinds, ['none', 'sensor', 'light', 'lock', 'media_prev', 'media_play_pause',
-                           'media_next', 'media_vol_down', 'media_vol_up']);
+  assert.deepEqual(kinds, ['none', 'sensor', 'light', 'lock', 'switch', 'run', 'media_prev', 'media_play_pause',
+                           'media_next', 'media_vol_down', 'media_vol_up']);   /* T-035b: switch, run */
   for (const k of S.KINDS) assert.equal(typeof k.label, 'string');
 });
 
