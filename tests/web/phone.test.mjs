@@ -37,8 +37,8 @@ test('inputs are 16px so iOS does not zoom on focus', () => {
   assert.match(html, /input,\s*select\s*\{[^}]*font-size:\s*16px/s);
 });
 
-test('focus selects the text and Clear keeps the type', () => {
-  assert.match(html, /\.select\(\)/, 'entity text selected on focus');
+test('focus empties the box and Clear keeps the type', () => {
+  assert.match(html, /el\.entity\.value\s*=\s*''/, 'focus empties the box so typing starts a new search');
   assert.match(html, /suggestQuery\(/, 'focus uses suggestQuery');
   assert.match(html, /touchstart/, 'suggestions handle touch');
   const clear = html.match(/function onClear\(\)\s*\{[\s\S]*?\n  \}/);
