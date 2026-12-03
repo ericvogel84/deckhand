@@ -1047,6 +1047,19 @@ static int call_service(const key_action_t *action, const char *entity_id, char 
     return 0;
 }
 
+/* What a 409 message calls the key: "the lock", "the cover", or "it". */
+static const char *press_subject(key_kind_t kind)
+{
+    switch (kind) {
+    case KEY_LOCK:
+        return "the lock";
+    case KEY_COVER:
+        return "the cover";
+    default:
+        return "it";
+    }
+}
+
 /* Try press from the page: do what the deck's key press would do. Saves nothing. */
 static int serve_press(int fd, size_t body_len)
 {
@@ -1071,13 +1084,23 @@ static int serve_press(int fd, size_t body_len)
     int rc = web_press_action(&key, needs_state ? &state : NULL, confirm, &action);
 
     if (rc == WEB_PRESS_CONFIRM) {
-        static const char body[] = "{\"confirm\":\"unlock\",\"state\":\"locked\"}";
+        char escaped_state[256];
+        int written;
 
-        send_response(fd, 200, "application/json", body, sizeof body - 1);
+        if (json_escape(state.state, escaped_state, sizeof escaped_state) != 0) {
+            return send_error(fd, 500, "could not build response");
+        }
+        written = snprintf(g_json, sizeof g_json, "{\"confirm\":\"%s\",\"state\":\"%s\"}",
+                           web_press_confirm_word(&key), escaped_state);
+        if (written < 0 || (size_t)written >= sizeof g_json) {
+            return send_error(fd, 500, "could not build response");
+        }
+        send_response(fd, 200, "application/json", g_json, (size_t)written);
         return 200;
     }
     if (rc == WEB_PRESS_NOTHING) {
-        return send_errorf(fd, 409, "can't do anything while the lock is %s", state.state);
+        return send_errorf(fd, 409, "can't do anything while %s is %s", press_subject(key.kind),
+                           state.state);
     }
     if (rc != WEB_PRESS_CALL) {
         return send_error(fd, 500, "could not build request");

@@ -89,6 +89,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
   click (long press on phones) menu Copy / Paste / Clear, paste over a set-up key asks first; all in the draft until Save
 - [x] T-037a Entity states carry the device class (door, motion, ...)
 - [x] T-037b Status keys (display only): binary_sensor (door/window open/closed, motion, other), person / device_tracker (home)
+- [x] T-039 / T-039b Cover keys: garage door / gate / door ask before opening (second press, like unlock); blinds open, close, stop; Try press asks "Really open ...?"
 - [x] T-038 Picking an entity fills in its Home Assistant name as the label, shortened to fit ("Good Night", not "GOOD_NIGH")
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)

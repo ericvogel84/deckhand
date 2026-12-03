@@ -980,14 +980,18 @@
     el.testResult.textContent = 'Pressing…';
 
     sendPress(S.pressPayload(key, false)).then(function (result) {
-      if (result == null || result.confirm !== 'unlock') {
+      if (result == null) {
         return result;
       }
 
       var name = entityName(trimText(key.entity_id));
+      var question = S.confirmQuestion(result.confirm, name);
 
-      if (!window.confirm('Really unlock ' + name + '?')) {
-        el.testResult.textContent = 'Unlock cancelled';
+      if (question === null) {
+        return result;
+      }
+      if (!window.confirm(question)) {
+        el.testResult.textContent = 'Cancelled';
         return null;
       }
       return sendPress(S.pressPayload(key, true));

@@ -30,6 +30,7 @@
     { kind: 'switch', label: 'Switch (toggle): switch, helper, fan, automation' },
     { kind: 'run', label: 'Run: scene, script, button' },
     { kind: 'status', label: 'Status (shows only): door, motion, person' },
+    { kind: 'cover', label: 'Cover: garage door, gate, blind (opening a garage door asks first)' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -68,6 +69,8 @@
       return ['scene', 'script', 'button', 'input_button'];
     case 'status':
       return ['binary_sensor', 'person', 'device_tracker'];
+    case 'cover':
+      return ['cover'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
@@ -232,7 +235,8 @@
     case 'lock':
     case 'switch':
     case 'run':
-    case 'status': {
+    case 'status':
+    case 'cover': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
@@ -366,6 +370,21 @@
       return false;
     }
     return validateKey(key) === null;
+  }
+
+  /*
+   * The question Try press asks before a second press, from the confirm word
+   * the device sends: "Really unlock Front Door?" or "Really open Garage Door?".
+   * null for any other word, so an unknown answer is never asked about.
+   */
+  function confirmQuestion(word, name) {
+    if (word === 'unlock') {
+      return 'Really unlock ' + name + '?';
+    }
+    if (word === 'open') {
+      return 'Really open ' + name + '?';
+    }
+    return null;
   }
 
   /* A key reduced to what matters: kind plus, unless empty, trimmed text. */
@@ -680,6 +699,7 @@
     buildSavePayload: buildSavePayload,
     canPress: canPress,
     pressPayload: pressPayload,
+    confirmQuestion: confirmQuestion,
     isDirty: isDirty,
     signalBars: signalBars,
     isEmptyKey: isEmptyKey,

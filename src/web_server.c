@@ -420,6 +420,19 @@ static void serve_state(httpd_req_t *req)
     send_json(req, 200, s_json, (size_t)len);
 }
 
+/* What a 409 message calls the key: "the lock", "the cover", or "it". */
+static const char *press_subject(key_kind_t kind)
+{
+    switch (kind) {
+    case KEY_LOCK:
+        return "the lock";
+    case KEY_COVER:
+        return "the cover";
+    default:
+        return "it";
+    }
+}
+
 static void serve_press(httpd_req_t *req)
 {
     key_def_t key;
@@ -449,13 +462,25 @@ static void serve_press(httpd_req_t *req)
     int rc = web_press_action(&key, needs_state ? &state : NULL, confirm, &action);
 
     if (rc == WEB_PRESS_CONFIRM) {
-        static const char body[] = "{\"confirm\":\"unlock\",\"state\":\"locked\"}";
+        char escaped_state[WEB_MESSAGE_MAX];
+        int written;
 
-        send_json(req, 200, body, sizeof body - 1);
+        if (json_escape(state.state, escaped_state, sizeof escaped_state) != 0) {
+            send_error(req, 500, "could not build response");
+            return;
+        }
+        written = snprintf(s_json, sizeof s_json, "{\"confirm\":\"%s\",\"state\":\"%s\"}",
+                           web_press_confirm_word(&key), escaped_state);
+        if (written < 0 || (size_t)written >= sizeof s_json) {
+            send_error(req, 500, "could not build response");
+            return;
+        }
+        send_json(req, 200, s_json, (size_t)written);
         return;
     }
     if (rc == WEB_PRESS_NOTHING) {
-        send_errorf(req, 409, "can't do anything while the lock is %s", state.state);
+        send_errorf(req, 409, "can't do anything while %s is %s", press_subject(key.kind),
+                    state.state);
         return;
     }
     if (rc != WEB_PRESS_CALL) {
