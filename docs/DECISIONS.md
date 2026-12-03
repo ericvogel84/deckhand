@@ -113,7 +113,7 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   otherwise saved settings win. Applying new settings from the web page = save + restart ~1 s later.
 - **Why restart:** the WebSocket subscription, Wi-Fi and HA client are all set up from the settings at boot; a restart
   (~4 s) re-runs that one well-tested path instead of adding live teardown/rebuild for each. Revisit if the owner finds
-  the pause annoying when editing keys.
+  the pause annoying when editing keys. **Supersedes** ADR-006's "changes apply live, no reboot".
 
 ## ADR-011: Key look follows docs/design (North Woods / Riso Paper); format decisions (2026-12-02)
 - **Adopted:** `docs/design/DESIGN.md` + `tokens.json` (owner's design session) replace the M1 look (solid color + 8x8
