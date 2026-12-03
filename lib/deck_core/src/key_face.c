@@ -11,6 +11,7 @@
 #define LABEL_MAX_LINES 2
 #define REPLACEMENT_CHAR '?'
 #define VALUE_PLACEHOLDER "--"
+#define VALUE_UNIT_GAP 2          /* space between a value and its unit */
 #define TILE_SUBSAMPLES 4
 #define TILE_SUBSAMPLES_SQ (TILE_SUBSAMPLES * TILE_SUBSAMPLES)
 #define SUBPIXEL_SHIFT 3          /* tile coverage is computed in 1/8 px */
@@ -235,15 +236,14 @@ static size_t fit_prefix(const key_font_t *font, const char *text, size_t len, i
     return fit;
 }
 
-/* Draw text centered on the key, first glyph pen-advanced from (72 - width) / 2. */
-static void draw_text(key_image_t *img, const key_font_t *font, const char *text, size_t len,
-                      int baseline, rgb_t color)
+/* Draw text starting at pen, first glyph pen-advanced. */
+static void draw_text_at(key_image_t *img, const key_font_t *font, const char *text, size_t len,
+                         int pen, int baseline, rgb_t color)
 {
     if (font == NULL) {
         return;
     }
 
-    int pen = (KEY_IMAGE_SIZE - text_width(font, text, len)) / 2;
     for (size_t i = 0; i < len;) {
         uint32_t codepoint = 0;
         i += utf8_next(text + i, len - i, &codepoint);
@@ -260,6 +260,18 @@ static void draw_text(key_image_t *img, const key_font_t *font, const char *text
         }
         pen += glyph->advance;
     }
+}
+
+/* Draw text centered on the key, first glyph pen-advanced from (72 - width) / 2. */
+static void draw_text(key_image_t *img, const key_font_t *font, const char *text, size_t len,
+                      int baseline, rgb_t color)
+{
+    if (font == NULL) {
+        return;
+    }
+
+    const int pen = (KEY_IMAGE_SIZE - text_width(font, text, len)) / 2;
+    draw_text_at(img, font, text, len, pen, baseline, color);
 }
 
 /* Height of the font's 'H' glyph: the cap height used to center label blocks. */
@@ -377,6 +389,66 @@ static const key_font_t *value_font_for(const char *text, size_t len)
     return key_font(value_fonts[VALUE_FONT_COUNT - 1]);
 }
 
+/* The unit font that goes with the value font at index i of value_fonts. */
+static const key_font_t *unit_font_for(int value_index)
+{
+    const key_font_id_t value_id = value_fonts[value_index];
+    const bool large = value_id == KEY_FONT_VALUE_36 || value_id == KEY_FONT_VALUE_30;
+    return key_font(large ? KEY_FONT_LABEL_12 : KEY_FONT_LABEL_11);
+}
+
+static int value_group_width(const key_font_t *value_font, const char *value, size_t value_len,
+                             const key_font_t *unit_font, const char *unit, size_t unit_len)
+{
+    return text_width(value_font, value, value_len) + VALUE_UNIT_GAP +
+           text_width(unit_font, unit, unit_len);
+}
+
+/* Index into value_fonts of the largest font at which value + unit fits, or -1. */
+static int value_unit_font_index(const char *value, size_t value_len, const char *unit,
+                                 size_t unit_len)
+{
+    for (int i = 0; i < VALUE_FONT_COUNT; i++) {
+        const key_font_t *font = key_font(value_fonts[i]);
+        const key_font_t *unit_font = unit_font_for(i);
+        if (font != NULL && unit_font != NULL &&
+            value_group_width(font, value, value_len, unit_font, unit, unit_len) <=
+                KEY_VALUE_MAX_WIDTH) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/* Draw the value and its unit as one centered line. Returns false when they do not fit. */
+static bool draw_value_with_unit(key_image_t *img, const char *value, const char *unit,
+                                 rgb_t color)
+{
+    const size_t value_len = strlen(value);
+    const size_t unit_len = strlen(unit);
+    const int index = value_unit_font_index(value, value_len, unit, unit_len);
+    if (index < 0) {
+        return false;
+    }
+
+    const key_font_t *font = key_font(value_fonts[index]);
+    const key_font_t *unit_font = unit_font_for(index);
+    if (font == NULL || unit_font == NULL) {
+        return false;
+    }
+
+    const int value_width = text_width(font, value, value_len);
+    const int group_width =
+        value_group_width(font, value, value_len, unit_font, unit, unit_len);
+    const int baseline = KEY_VALUE_CENTER_Y + zero_height(font) / 2;
+    int pen = (KEY_IMAGE_SIZE - group_width) / 2;
+
+    draw_text_at(img, font, value, value_len, pen, baseline, color);
+    draw_text_at(img, unit_font, unit, unit_len, pen + value_width + VALUE_UNIT_GAP, baseline,
+                 color);
+    return true;
+}
+
 static bool draw_value(key_image_t *img, const char *value, rgb_t color)
 {
     const size_t len = strlen(value);
@@ -400,6 +472,26 @@ bool key_face_label_fits(const char *label)
 
     const key_font_t *font = key_font(KEY_FONT_LABEL_11);
     return font != NULL && text_width(font, label, strlen(label)) <= KEY_LABEL_MAX_WIDTH;
+}
+
+bool key_face_value_fits(const char *value, const char *unit)
+{
+    if (value == NULL || value[0] == '\0') {
+        return true;
+    }
+
+    const size_t value_len = strlen(value);
+    if (unit != NULL && unit[0] != '\0') {
+        return value_unit_font_index(value, value_len, unit, strlen(unit)) >= 0;
+    }
+
+    const key_font_t *font = key_font(value_fonts[VALUE_FONT_COUNT - 1]);
+    if (font == NULL) {
+        return false;
+    }
+    bool truncated = false;
+    fit_prefix(font, value, value_len, KEY_VALUE_MAX_WIDTH, &truncated);
+    return !truncated;
 }
 
 /* ---- icons ---- */
@@ -480,11 +572,20 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
     draw_tile(img, fill);
 
     if (face->kind == KEY_FACE_VALUE) {
-        const char *value = face->unavailable || face->value == NULL ? VALUE_PLACEHOLDER
-                                                                    : face->value;
+        const bool has_value = !face->unavailable && face->value != NULL;
+        const char *value = has_value ? face->value : VALUE_PLACEHOLDER;
+        const char *unit =
+            has_value && face->unit != NULL && face->unit[0] != '\0' ? face->unit : NULL;
         const rgb_t value_color =
             face->unavailable ? theme->role[KEY_ROLE_NEUTRAL] : theme->role[role];
-        truncated |= draw_value(img, value, value_color);
+        if (unit != NULL) {
+            if (!draw_value_with_unit(img, value, unit, value_color)) {
+                truncated = true;   /* the unit did not fit: draw the value alone */
+                truncated |= draw_value(img, value, value_color);
+            }
+        } else {
+            truncated |= draw_value(img, value, value_color);
+        }
         truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, label_color);
         return truncated ? 1 : 0;
     }

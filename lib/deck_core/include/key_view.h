@@ -50,6 +50,7 @@ typedef struct {
     int icon;                          /* key_icon_t or KEY_FACE_NO_ICON */
     char label[KEY_LABEL_MAX];         /* "" = no label */
     char value[KEY_VALUE_TEXT_MAX];    /* VALUE only; "" = draw "--" */
+    char unit[KEY_VALUE_TEXT_MAX];     /* VALUE only; "" = no unit */
 } key_face_look_t;                     /* plain data: safe to copy and memcmp (no pointers) */
 
 /* What a key press asks Home Assistant to do; the entity is the key's entity_id. */

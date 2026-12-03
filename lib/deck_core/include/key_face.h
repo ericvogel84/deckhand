@@ -31,6 +31,7 @@ typedef struct {
     const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
     const char *value;  /* VALUE only: e.g. "4.2"; NULL = "--" */
     bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
+    const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
 } key_face_t;
 
 /*
@@ -39,6 +40,12 @@ typedef struct {
  * count as '?'). NULL or "" fits.
  */
 bool key_face_label_fits(const char *label);
+
+/*
+ * True if value (with unit, if unit is non-empty) fits the value line without
+ * truncation, by the rules key_face_render uses. NULL or "" value -> true.
+ */
+bool key_face_value_fits(const char *value, const char *unit);
 
 /*
  * Draw one key image in the docs/design look: ground, anti-aliased rounded

@@ -415,7 +415,13 @@ static void face_sensor(const key_runtime_t *rt, const char *title, key_face_loo
     out->kind = KEY_FACE_VALUE;
     out->role = unit_is_energy(unit) ? KEY_ROLE_ENERGY : KEY_ROLE_NEUTRAL;
     copy_truncated(out->value, sizeof out->value, number);
-    sensor_label(unit, title, out->label, sizeof out->label);
+    copy_truncated(out->unit, sizeof out->unit, unit);
+    if (out->unit[0] != '\0' && key_face_value_fits(out->value, out->unit)) {
+        copy_truncated(out->label, sizeof out->label, title);
+    } else {
+        out->unit[0] = '\0';
+        sensor_label(unit, title, out->label, sizeof out->label);
+    }
 }
 
 static void face_light(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
@@ -594,6 +600,7 @@ void key_face_from_look(const key_face_look_t *look, key_face_t *face)
     face->icon_only = look->icon_only;
     face->label = look->label[0] != '\0' ? look->label : NULL;
     face->value = look->value[0] != '\0' ? look->value : NULL;
+    face->unit = look->unit[0] != '\0' ? look->unit : NULL;
 }
 
 static int set_action(key_action_t *out, const char *domain, const char *service)
