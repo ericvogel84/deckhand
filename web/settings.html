@@ -626,14 +626,13 @@
   function onKindChange() {
     var key = draft[selected];
     var kind = el.kind.value;
-    var domain = S.domainForKind(kind);
     var entity = trimText(key.entity_id);
 
     key.kind = kind;
     if (kind === 'none') {
       key.entity_id = '';
       key.label = '';
-    } else if (entity !== '' && domain !== '' && entity.indexOf(domain + '.') !== 0) {
+    } else if (entity !== '' && !S.kindAllowsEntity(kind, entity)) {
       key.entity_id = '';
     }
     el.testResult.textContent = '';
@@ -751,7 +750,7 @@
     var key = draft[selected];
     var text = query == null ? el.entity.value : query;
 
-    suggestions = S.searchEntities(entities, text, S.domainForKind(key.kind), SEARCH_LIMIT);
+    suggestions = S.searchEntities(entities, text, S.domainsForKind(key.kind), SEARCH_LIMIT);
     activeSuggestion = -1;
     renderSuggestions();
   }

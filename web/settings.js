@@ -27,6 +27,8 @@
     { kind: 'sensor', label: 'Sensor (shows value)' },
     { kind: 'light', label: 'Light (toggle)' },
     { kind: 'lock', label: 'Lock (press twice to unlock)' },
+    { kind: 'switch', label: 'Switch (toggle): switch, helper, fan, automation' },
+    { kind: 'run', label: 'Run: scene, script, button' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -50,23 +52,49 @@
     });
   }
 
-  function domainForKind(kind) {
+  /* A new array each call, in deck_core's order (deck_config.c kind_info). */
+  function domainsForKind(kind) {
     switch (kind) {
     case 'sensor':
-      return 'sensor';
+      return ['sensor'];
     case 'light':
-      return 'light';
+      return ['light'];
     case 'lock':
-      return 'lock';
+      return ['lock'];
+    case 'switch':
+      return ['switch', 'input_boolean', 'fan', 'automation'];
+    case 'run':
+      return ['scene', 'script', 'button', 'input_button'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
     case 'media_vol_down':
     case 'media_vol_up':
-      return MEDIA_DOMAIN;
+      return [MEDIA_DOMAIN];
     default:
-      return '';
+      return [];
     }
+  }
+
+  function domainForKind(kind) {
+    var domains = domainsForKind(kind);
+
+    return domains.length === 0 ? '' : domains[0];
+  }
+
+  /* "<domain>.<name>" with a name after the dot, for one of the kind's domains. */
+  function kindAllowsEntity(kind, entityId) {
+    var id = trimText(entityId);
+    var domains = domainsForKind(kind);
+
+    for (var i = 0; i < domains.length; i++) {
+      var prefix = domains[i] + '.';
+
+      if (id.indexOf(prefix) === 0 && id.length > prefix.length) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /*
@@ -102,9 +130,34 @@
   }
 
   /*
-   * Entities of the given domain (any when domain is ''), where every word of
-   * the query appears in name + ' ' + id, case-insensitively. Names that start
-   * with the whole query come first; otherwise the input order is kept.
+   * True when the entity's domain passes the filter: '' (or an empty list)
+   * means any domain, a string is one domain, an array is a list of them.
+   */
+  function domainAllowed(domain, entityDomain) {
+    if (domain == null) {
+      return true;
+    }
+    if (Array.isArray(domain)) {
+      if (domain.length === 0) {
+        return true;
+      }
+      for (var i = 0; i < domain.length; i++) {
+        if (domain[i] === entityDomain) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (domain === '') {
+      return true;
+    }
+    return domain === entityDomain;
+  }
+
+  /*
+   * Entities of the given domain or domains (any when '' or []), where every
+   * word of the query appears in name + ' ' + id, case-insensitively. Names that
+   * start with the whole query come first; otherwise the input order is kept.
    */
   function searchEntities(entities, query, domain, limit) {
     var list = entities == null ? [] : entities;
@@ -120,7 +173,7 @@
       if (entity == null) {
         continue;
       }
-      if (domain && entity.domain !== domain) {
+      if (!domainAllowed(domain, entity.domain)) {
         continue;
       }
 
@@ -173,7 +226,9 @@
     switch (key.kind) {
     case 'sensor':
     case 'light':
-    case 'lock': {
+    case 'lock':
+    case 'switch':
+    case 'run': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
@@ -213,6 +268,14 @@
     return defaultTitle(key);
   }
 
+  /* "a", "a or b", "a, b or c", like deck_config.c key_kind_domain_choices. */
+  function domainChoices(domains) {
+    if (domains.length <= 1) {
+      return domains.length === 1 ? domains[0] : '';
+    }
+    return domains.slice(0, domains.length - 1).join(', ') + ' or ' + domains[domains.length - 1];
+  }
+
   /* null when the key can be saved, else the problem to show. */
   function validateKey(key) {
     if (key == null || key.kind === 'none' || key.kind == null || key.kind === '') {
@@ -225,10 +288,10 @@
       return 'Pick an entity';
     }
 
-    var domain = domainForKind(key.kind);
+    var domains = domainsForKind(key.kind);
 
-    if (domain !== '' && entity.indexOf(domain + '.') !== 0) {
-      return 'Pick a ' + domain + ' entity';
+    if (domains.length > 0 && !kindAllowsEntity(key.kind, entity)) {
+      return 'Pick a ' + domainChoices(domains) + ' entity';
     }
     if (trimText(key.label).length > LABEL_MAX) {
       return 'Label is too long (15 max)';
@@ -473,7 +536,9 @@
 
   var api = {
     KINDS: KINDS,
+    domainsForKind: domainsForKind,
     domainForKind: domainForKind,
+    kindAllowsEntity: kindAllowsEntity,
     parseEntities: parseEntities,
     searchEntities: searchEntities,
     suggestQuery: suggestQuery,
