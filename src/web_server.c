@@ -25,6 +25,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_ip_addr.h"
+#include "mdns.h"
 
 #include "deck_config.h"
 #include "ha_api.h"
@@ -446,9 +447,67 @@ static void serve_press(httpd_req_t *req)
 }
 
 /* GET /api/entities streams Home Assistant's entity list (T-021b). */
+typedef struct {
+    httpd_req_t *req;
+    bool started;
+} entity_stream_t;
+
+/* One chunk from Home Assistant is one HTTP chunk to the browser. */
+static int stream_entity_chunk(void *ctx, const char *data, size_t len)
+{
+    entity_stream_t *stream = ctx;
+
+    if (!stream->started &&
+        httpd_resp_set_type(stream->req, "text/plain; charset=utf-8") != ESP_OK) {
+        ESP_LOGW(TAG, "setting the entity list type failed");
+        return -1;
+    }
+    if (httpd_resp_send_chunk(stream->req, data, (ssize_t)len) != ESP_OK) {
+        ESP_LOGW(TAG, "sending an entity list chunk failed");
+        return -1;
+    }
+    stream->started = true;
+    return 0;
+}
+
+static void finish_entities(httpd_req_t *req)
+{
+    if (httpd_resp_send_chunk(req, NULL, 0) != ESP_OK) {
+        ESP_LOGW(TAG, "finishing the entity list failed");
+    }
+}
+
 static void serve_entities(httpd_req_t *req)
 {
-    send_error(req, 501, "not yet");
+    entity_stream_t stream = { .req = req, .started = false };
+    const char *body = web_entity_template_body();
+    int status = ha_client_stream_template(body, stream_entity_chunk, &stream);
+
+    if (status < 0) {
+        if (!stream.started) {
+            send_error(req, 502, "could not reach Home Assistant");
+            return;
+        }
+        ESP_LOGW(TAG, "the entity list ended early");
+        finish_entities(req);
+        return;
+    }
+    if (status != 200) {
+        if (!stream.started) {
+            send_errorf(req, 502, "HTTP %d", status);
+            return;
+        }
+        ESP_LOGW(TAG, "the entity list ended after HTTP %d", status);
+        finish_entities(req);
+        return;
+    }
+    if (!stream.started) {
+        /* Home Assistant answered with an empty body: still a text/plain 200. */
+        if (httpd_resp_set_type(req, "text/plain; charset=utf-8") != ESP_OK) {
+            ESP_LOGW(TAG, "setting the entity list type failed");
+        }
+    }
+    finish_entities(req);
 }
 
 /* Same routes, methods and error texts as webdev's dispatch(). */
@@ -503,6 +562,27 @@ static esp_err_t handle_request(httpd_req_t *req)
 static void log_url(const esp_ip4_addr_t *ip)
 {
     ESP_LOGI(TAG, "web: http://" IPSTR "/", IP2STR(ip));
+}
+
+/* Announce deckhand.local. Not fatal: the IP address still works. */
+static void start_mdns(void)
+{
+    esp_err_t err = mdns_init();
+
+    if (err == ESP_OK) {
+        err = mdns_hostname_set("deckhand");
+    }
+    if (err == ESP_OK) {
+        err = mdns_instance_name_set("deckhand");
+    }
+    if (err == ESP_OK) {
+        err = mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0);
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "starting mDNS failed: %s", esp_err_to_name(err));
+        return;
+    }
+    ESP_LOGI(TAG, "web: http://deckhand.local/");
 }
 
 /* The IP often arrives after net_wifi_start() returns, so log the URL then. */
@@ -564,6 +644,8 @@ int web_server_start(const deck_config_t *config)
         ESP_LOGE(TAG, "starting the web server failed: %s", esp_err_to_name(err));
         return -1;
     }
+
+    start_mdns();
 
     const httpd_uri_t handler = {
         .uri = "/*",

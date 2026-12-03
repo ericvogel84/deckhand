@@ -4,3 +4,5 @@ dependencies:
   espressif/usb: "*"
   # WebSocket client for the live Home Assistant connection (T-019f, ADR-008).
   espressif/esp_websocket_client: "^1"
+  # mDNS for the deckhand.local name (T-021b).
+  espressif/mdns: "^1"

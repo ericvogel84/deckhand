@@ -26,9 +26,12 @@
 static const char *TAG = "ha_client";
 
 #define HA_TIMEOUT_MS     3000
+#define HA_STREAM_TIMEOUT_MS 15000
 #define HA_RESPONSE_MAX   (16 * 1024)
 #define HA_URL_MAX        (CFG_URL_MAX + HA_PATH_MAX)
 #define HA_HTTP_BUF_SIZE  1024
+#define HA_STREAM_BUF_SIZE 512
+#define HA_TEMPLATE_PATH  "/api/template"
 
 static char s_base_url[CFG_URL_MAX];
 static char s_auth[CFG_TOKEN_MAX + 8];   /* "Bearer " + token */
@@ -42,6 +45,12 @@ static SemaphoreHandle_t s_lock;
 static char s_body[HA_RESPONSE_MAX + 1];
 static size_t s_body_len;
 static bool s_body_too_large;
+
+/* The streaming request reads the body itself, so the event handler must not copy it too. */
+static bool s_streaming;
+
+/* One chunk of a streamed response. Static: the mutex serializes callers. */
+static char s_stream_buf[HA_STREAM_BUF_SIZE];
 
 /* Take the client for one whole request. False when it was never set up. */
 static bool lock_client(void)
@@ -66,6 +75,9 @@ static void set_err(char *err, size_t err_size, const char *text)
 
 static esp_err_t http_event_handler(esp_http_client_event_t *event)
 {
+    if (s_streaming) {
+        return ESP_OK;
+    }
     if (event->event_id == HTTP_EVENT_ON_DATA && event->data_len > 0) {
         size_t len = (size_t)event->data_len;
 
@@ -184,11 +196,13 @@ static int run_request(const char *url, const char *post_body,
         }
     } else {
         rc = esp_http_client_set_method(s_client, HTTP_METHOD_POST);
-        if (rc == ESP_OK) {
-            rc = esp_http_client_set_post_field(s_client, post_body, (int)strlen(post_body));
-        }
+        /* Content-Type first: set_post_field looks it up and fails with
+         * ESP_ERR_NOT_FOUND when it is missing (the first POST after boot). */
         if (rc == ESP_OK) {
             rc = esp_http_client_set_header(s_client, "Content-Type", "application/json");
+        }
+        if (rc == ESP_OK) {
+            rc = esp_http_client_set_post_field(s_client, post_body, (int)strlen(post_body));
         }
     }
     if (rc != ESP_OK) {
@@ -323,9 +337,125 @@ int ha_client_call(const char *domain, const char *service, const char *entity_i
         ESP_LOGE(TAG, "the service request URL is too long");
         status = -1;
     } else {
-        status = run_request(url, body, NULL, 0);
+        char err[96];
+
+        status = run_request(url, body, err, sizeof err);
+        if (status < 0) {
+            ESP_LOGW(TAG, "%s.%s %s failed: %s", domain, service, entity_id, err);
+        }
     }
 
     unlock_client();
     return status;
+}
+
+/* Read the rest of a 200 response and hand each chunk to cb. 0, or -1 on an error or abort. */
+static int stream_body(ha_stream_cb cb, void *ctx)
+{
+    for (;;) {
+        int got = esp_http_client_read(s_client, s_stream_buf, (int)sizeof s_stream_buf);
+
+        if (got < 0) {
+            ESP_LOGW(TAG, "reading the template response failed");
+            return -1;
+        }
+        if (got == 0) {
+            return 0;
+        }
+        if (cb(ctx, s_stream_buf, (size_t)got) != 0) {
+            ESP_LOGW(TAG, "the stream consumer stopped the template response");
+            return -1;
+        }
+    }
+}
+
+int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
+{
+    char url[HA_URL_MAX];
+    size_t body_len;
+    int64_t headers;
+    int status;
+    int result = -1;
+    esp_err_t rc;
+
+    if (body == NULL || cb == NULL) {
+        return -1;
+    }
+    if (s_lock == NULL) {
+        return -1;
+    }
+    if (xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) {
+        return -1;
+    }
+
+    body_len = strlen(body);
+    if (build_url(HA_TEMPLATE_PATH, url, sizeof url) != 0) {
+        ESP_LOGE(TAG, "the template request URL is too long");
+        goto done;
+    }
+
+    rc = open_client();
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "creating the HTTP client failed");
+        goto done;
+    }
+    (void)esp_http_client_set_timeout_ms(s_client, HA_STREAM_TIMEOUT_MS);
+
+    rc = esp_http_client_set_url(s_client, url);
+    if (rc == ESP_OK) {
+        rc = esp_http_client_set_method(s_client, HTTP_METHOD_POST);
+    }
+    if (rc == ESP_OK) {
+        rc = esp_http_client_set_header(s_client, "Content-Type", "application/json");
+    }
+    if (rc == ESP_OK) {
+        rc = esp_http_client_open(s_client, (int)body_len);
+    }
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "starting the template request failed: %s", esp_err_to_name(rc));
+        close_client();
+        goto done;
+    }
+
+    if (esp_http_client_write(s_client, body, (int)body_len) != (int)body_len) {
+        ESP_LOGE(TAG, "writing the template request failed");
+        close_client();
+        goto done;
+    }
+
+    s_streaming = true;
+
+    headers = esp_http_client_fetch_headers(s_client);
+    if (headers < 0) {
+        ESP_LOGE(TAG, "reading the template response headers failed");
+        close_client();
+        goto stream_done;
+    }
+
+    status = esp_http_client_get_status_code(s_client);
+    if (status <= 0) {
+        ESP_LOGE(TAG, "no status in the template response");
+        close_client();
+        goto stream_done;
+    }
+    result = status;
+
+    if (status == 200 && stream_body(cb, ctx) != 0) {
+        result = -1;
+    }
+
+    if (result < 0) {
+        close_client();
+    } else {
+        (void)esp_http_client_close(s_client);
+    }
+
+stream_done:
+    s_streaming = false;
+    if (s_client != NULL) {
+        (void)esp_http_client_set_timeout_ms(s_client, HA_TIMEOUT_MS);
+    }
+done:
+    unlock_client();
+    return result;
 }
