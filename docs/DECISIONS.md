@@ -114,3 +114,22 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 - **Why restart:** the WebSocket subscription, Wi-Fi and HA client are all set up from the settings at boot; a restart
   (~4 s) re-runs that one well-tested path instead of adding live teardown/rebuild for each. Revisit if the owner finds
   the pause annoying when editing keys.
+
+## ADR-011: Key look follows docs/design (North Woods / Riso Paper); format decisions (2026-12-02)
+- **Adopted:** `docs/design/DESIGN.md` + `tokens.json` (owner's design session) replace the M1 look (solid color + 8x8
+  font, T-003). T-003 stays as history; the new renderer is new tickets (M4 "Key look", PLAN.md). `tokens.json` is
+  the source of truth for colors/geometry; C code is generated from it, never hand-copied.
+- **Asset format:** a Mac-side script (Python + Pillow/FreeType, run by the tech lead, output committed) rasterizes
+  icons and fonts into C arrays in `deck_core`: 8-bit alpha masks, row-major, one byte per pixel. Fonts: one atlas per
+  **discrete** size (labels 14/12/11 px, values 36/30/24/20 px) with per-glyph width, advance, and baseline offset;
+  "shrink to fit" = the largest discrete size that fits, then truncate. Charset: label `A-Z 0-9 space . - % ° / k W h`,
+  value per spec. Icons at 36 and 44 px. Font/icon source files are not committed (fetched by the script, pinned by
+  URL + SHA-256); attribution in `NOTICE`.
+- **Render path:** pure C in `deck_core`: 72x72 RGB888 buffer (as today) -> ground -> rounded tile (anti-aliased
+  corners via coverage) -> alpha-blend masks tinted with theme colors -> existing 180° rotate + JPEG (tje quality 3,
+  which encodes 4:4:4, so no chroma smear on colored text). A theme is a const struct generated from tokens.json.
+- **Budget (measured 2026-12-02):** firmware 1.11 MB of the 1.5 MB app partition before T-021; assets estimated
+  < 120 KB. Contrast checked from tokens.json: every pair >= 4.1:1 (WCAG formula), matches the spec's claim.
+- **Icons vs ADR-007:** the spec's fixed Material Symbols set becomes the **default icon per key kind**. ADR-007's
+  browser-picked per-key icons (M4 later) will upload the same 8-bit alpha mask format; that needs more than the
+  24 KB NVS partition (revisit partition table then).

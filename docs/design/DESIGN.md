@@ -49,3 +49,14 @@ The board has no PSRAM and can't render TTF/SVG well at runtime, so:
 - Default theme, and whether to switch automatically: North Woods after sunset, Riso Paper by day (from HA `sun.sun`).
   Riso Paper is the brightest look in a dark room.
 - Fonts are OFL and icons are Apache-2.0: fine for an MIT open-source release, but add attribution in a NOTICE file.
+
+## Tech-lead notes for the hardware (2026-12-02, ADR-011)
+- **Fits the board:** colors, contrast (all pairs >= 4.1:1, checked), 72 px geometry, RAM (one 72x72 buffer) and flash
+  (assets < ~120 KB; ~350 KB free after T-021). JPEG is 4:4:4 at top quality, so colored labels stay crisp.
+- **Device:** the owner's deck is the Stream Deck *Original V2*; same keys and pixels as the MK.2.
+- **Shrink to fit uses fixed steps** (one glyph atlas per size): labels 14/12/11 px, values 36/30/24/20 px.
+- **Labels:** "uppercase" applies to user labels; unit text (kW, kWh) keeps its case, as in the previews.
+  The config allows 15-character labels; long ones (e.g. "DEN DOOR", "ENTRANCE") shrink, then truncate.
+- **Not covered yet (owner to decide the look):** pending state after a press ("ON...", "LOCKING..." today, T-018),
+  the unlock confirm (second press needed), Wi-Fi/HA down, and setup mode (T-023 shows a password across the keys).
+- **Icons vs ADR-007:** this set becomes the default icon per key kind; per-key icons picked in the page come later.

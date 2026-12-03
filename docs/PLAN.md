@@ -56,9 +56,14 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [ ] T-022 Setup page (one HTML/JS file): Wi-Fi network picked from a live scan + password (show/hide), HA URL + token (Mac dev server too, with a fake scan list)
 - [ ] T-023 ESP32: setup mode: own Wi-Fi network with a random password shown on the keys; keys 1+15 held 5 s re-enters it
 
-## Milestone 4: Icons (rough)
+## Milestone 4: Key look (docs/design, ADR-011) + icons (rough)
 **Demo:** In the settings page, pick a Home Assistant icon (e.g. `mdi:lightbulb`) for any key, optionally one per state
 (on/off, locked/unlocked); the deck shows the icon tinted by state with a short label underneath. Design: ADR-007.
+Key look first (owner's design spec, replaces the T-003 look):
+- [ ] T-024 Asset generator (Mac script, output committed): icons + font atlases as 8-bit alpha C arrays, theme structs from tokens.json; NOTICE file
+- [ ] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
+- [ ] T-026 Use it everywhere: key_view picks kind/role/icon; pending/confirm/offline looks per owner's choice; ESP32 + bench
+- [ ] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
