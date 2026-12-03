@@ -167,6 +167,8 @@
     background: var(--field);
     color: var(--text);
     font: inherit;
+    /* iOS zooms the page on focus when a field's text is below 16px. */
+    font-size: 16px;
   }
   input:focus-visible, select:focus-visible, button:focus-visible {
     outline: 2px solid var(--accent);
@@ -265,6 +267,7 @@
       <label for="entity">Entity</label>
       <div class="combo">
         <input id="entity" type="text" autocomplete="off" spellcheck="false"
+               inputmode="search" enterkeyhint="search" autocapitalize="none" autocorrect="off"
                placeholder="Search by name or id">
         <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
       </div>
@@ -272,7 +275,8 @@
     <p id="entities-status" class="muted"></p>
     <div class="field">
       <label for="label">Label</label>
-      <input id="label" type="text" maxlength="15" autocomplete="off">
+      <input id="label" type="text" maxlength="15" autocomplete="off"
+             autocapitalize="characters">
     </div>
     <div class="row">
       <button id="test" class="action" type="button">Test</button>
@@ -597,7 +601,10 @@
   }
 
   function onClear() {
-    draft[selected] = emptyKey();
+    /* Keep the type: after Clear the owner picks a new entity for the same kind. */
+    var key = draft[selected] || emptyKey();
+
+    draft[selected] = { kind: key.kind, entity_id: '', label: '' };
     el.testResult.textContent = '';
     renderAll();
   }
@@ -681,13 +688,24 @@
 
   /* ---------- entity dropdown ---------- */
 
-  function updateSuggestions() {
+  function updateSuggestions(query) {
     var key = draft[selected];
+    var text = query == null ? el.entity.value : query;
 
-    suggestions = S.searchEntities(entities, el.entity.value, S.domainForKind(key.kind),
-                                   SEARCH_LIMIT);
+    suggestions = S.searchEntities(entities, text, S.domainForKind(key.kind), SEARCH_LIMIT);
     activeSuggestion = -1;
     renderSuggestions();
+  }
+
+  /*
+   * Focus selects the whole box, so the first keystroke replaces the saved id,
+   * and lists the key's domain while the box still holds just that saved id.
+   */
+  function onEntityFocus() {
+    var key = draft[selected] || emptyKey();
+
+    el.entity.select();
+    updateSuggestions(S.suggestQuery(el.entity.value, key.entity_id));
   }
 
   function renderSuggestions() {
@@ -719,6 +737,7 @@
       item.appendChild(name);
       item.appendChild(id);
       item.addEventListener('mousedown', suggestionHandler(i));
+      item.addEventListener('touchstart', suggestionHandler(i), { passive: false });
       list.appendChild(item);
     }
 
@@ -997,7 +1016,7 @@
     el.kind.addEventListener('change', onKindChange);
     el.entity.addEventListener('input', onEntityInput);
     el.entity.addEventListener('keydown', onEntityKeyDown);
-    el.entity.addEventListener('focus', updateSuggestions);
+    el.entity.addEventListener('focus', onEntityFocus);
     el.entity.addEventListener('blur', closeSuggestions);
     el.label.addEventListener('input', onLabelInput);
     el.test.addEventListener('click', onTest);

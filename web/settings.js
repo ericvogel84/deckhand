@@ -142,6 +142,20 @@
     return result;
   }
 
+  /*
+   * What to search for when the Entity box is focused. The box holds the saved
+   * entity id, so searching it would match only that one; an empty query lists
+   * the key's whole domain instead. Any other text is searched as typed.
+   */
+  function suggestQuery(text, currentId) {
+    var typed = trimText(text);
+
+    if (typed === trimText(currentId)) {
+      return '';
+    }
+    return typed;
+  }
+
   /* key_view.c build_title without a label: the default title for the kind. */
   function defaultTitle(key) {
     switch (key.kind) {
@@ -325,6 +339,7 @@
     domainForKind: domainForKind,
     parseEntities: parseEntities,
     searchEntities: searchEntities,
+    suggestQuery: suggestQuery,
     tileTitle: tileTitle,
     validateKey: validateKey,
     buildSavePayload: buildSavePayload,
