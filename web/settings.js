@@ -1,5 +1,5 @@
 /*
- * deckhand settings page logic (T-015).
+ * deckhand settings page logic (T-015) and setup page helpers (T-022b).
  *
  * Pure functions only: no DOM, no network, no Home Assistant access. Loaded by
  * the browser as a plain <script> (window.DeckSettings) and by the Node tests
@@ -334,6 +334,64 @@
     return false;
   }
 
+  /* Wi-Fi signal strength as 1-4 bars; 0 when the scan gave no number. */
+  function signalBars(rssi) {
+    if (typeof rssi !== 'number' || !isFinite(rssi)) {
+      return 0;
+    }
+    if (rssi >= -55) {
+      return 4;
+    }
+    if (rssi >= -67) {
+      return 3;
+    }
+    if (rssi >= -75) {
+      return 2;
+    }
+    return 1;
+  }
+
+  /*
+   * The POST /api/config body from the setup page: no keys (the device keeps
+   * them), secrets only when typed. saved is the GET /api/config object, which
+   * only says whether a secret is stored, never its text.
+   */
+  function setupPayload(form, saved) {
+    var source = form == null ? {} : form;
+    var config = saved == null ? {} : saved;
+    var ssid = trimText(source.ssid);
+    var url = trimText(source.ha_url);
+    var password = source.password == null ? '' : String(source.password);
+    var token = trimText(source.ha_token);
+
+    if (ssid === '') {
+      return { ok: false, error: 'Pick a Wi-Fi network' };
+    }
+    if (url.indexOf('http://') !== 0 && url.indexOf('https://') !== 0) {
+      return { ok: false, error: 'Home Assistant URL must start with http:// or https://' };
+    }
+
+    /* "" means keep the password in the API, so only a blank on the same network may skip it. */
+    var keepPassword = ssid === trimText(config.wifi_ssid) && config.wifi_password_set === true;
+
+    if (!!source.secure && trimText(password) === '' && !keepPassword) {
+      return { ok: false, error: 'Enter the Wi-Fi password' };
+    }
+    if (token === '' && config.ha_token_set !== true) {
+      return { ok: false, error: 'Enter a Home Assistant token' };
+    }
+
+    var body = { wifi_ssid: ssid, ha_url: url };
+
+    if (password !== '') {
+      body.wifi_password = password;
+    }
+    if (token !== '') {
+      body.ha_token = token;
+    }
+    return { ok: true, body: body };
+  }
+
   var api = {
     KINDS: KINDS,
     domainForKind: domainForKind,
@@ -345,7 +403,9 @@
     buildSavePayload: buildSavePayload,
     canPress: canPress,
     pressPayload: pressPayload,
-    isDirty: isDirty
+    isDirty: isDirty,
+    signalBars: signalBars,
+    setupPayload: setupPayload
   };
 
   if (typeof module === 'object' && module !== null && module.exports) {

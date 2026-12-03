@@ -32,7 +32,7 @@ endif()
 # needs a reconfigure (touch this file) to refresh them.
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     idf_build_get_property(idf_build_dir BUILD_DIR)
-    foreach(page settings.html settings.js)
+    foreach(page settings.html settings.js setup.html)
         set(page_path "${CMAKE_CURRENT_LIST_DIR}/../web/${page}")
         execute_process(
             COMMAND "${CMAKE_COMMAND}"
@@ -61,4 +61,5 @@ idf_component_register(SRCS "main.c"
                        PRIV_REQUIRES deck_core usb esp_driver_gpio esp_wifi esp_netif
                                      esp_event nvs_flash esp_http_client mbedtls esp_timer
                                      esp_websocket_client esp_http_server mdns
-                       EMBED_TXTFILES "../web/settings.html" "../web/settings.js")
+                       EMBED_TXTFILES "../web/settings.html" "../web/settings.js"
+                                      "../web/setup.html")

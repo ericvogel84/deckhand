@@ -676,6 +676,12 @@ static int serve_page_script(int fd)
     return serve_file(fd, "settings.js", "text/javascript; charset=utf-8");
 }
 
+/* GET /setup: the first-run page (T-022b). It shares settings.js with the settings page. */
+static int serve_setup_page(int fd)
+{
+    return serve_file(fd, "setup.html", "text/html; charset=utf-8");
+}
+
 static int serve_config_get(int fd)
 {
     int len = web_config_to_json(&g_config, g_json, sizeof g_json);
@@ -1189,6 +1195,12 @@ static int dispatch(int fd, const request_t *req)
             return send_error(fd, 405, "method not allowed");
         }
         return serve_page_script(fd);
+    }
+    if (strcmp(req->path, "/setup") == 0) {
+        if (strcmp(req->method, "GET") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_setup_page(fd);
     }
     if (strcmp(req->path, "/api/config") == 0) {
         if (strcmp(req->method, "GET") == 0) {

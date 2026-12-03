@@ -48,6 +48,8 @@ extern const char settings_html_start[] asm("_binary_settings_html_start");
 extern const char settings_html_end[] asm("_binary_settings_html_end");
 extern const char settings_js_start[] asm("_binary_settings_js_start");
 extern const char settings_js_end[] asm("_binary_settings_js_end");
+extern const char setup_html_start[] asm("_binary_setup_html_start");
+extern const char setup_html_end[] asm("_binary_setup_html_end");
 
 /* The settings the server works from; changed only by a restart after a save. */
 static deck_config_t s_config;
@@ -315,6 +317,14 @@ static void serve_page_script(httpd_req_t *req)
     send_body(req, 200, "application/javascript", settings_js_start, len);
 }
 
+/* GET /setup: the first-run page (T-022b). It shares settings.js with the settings page. */
+static void serve_setup_page(httpd_req_t *req)
+{
+    size_t len = (size_t)(setup_html_end - setup_html_start) - 1;  /* EMBED_TXTFILES adds a NUL */
+
+    send_body(req, 200, "text/html", setup_html_start, len);
+}
+
 static void serve_config_get(httpd_req_t *req)
 {
     int len = web_config_to_json(&s_config, s_json, sizeof s_json);
@@ -578,6 +588,12 @@ static esp_err_t handle_request(httpd_req_t *req)
             send_error(req, 405, "method not allowed");
         } else {
             serve_page_script(req);
+        }
+    } else if (uri_is(req, "/setup")) {
+        if (req->method != HTTP_GET) {
+            send_error(req, 405, "method not allowed");
+        } else {
+            serve_setup_page(req);
         }
     } else if (uri_is(req, "/api/config")) {
         if (req->method == HTTP_GET) {
