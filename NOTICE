@@ -1,0 +1,25 @@
+deckhand
+========
+
+The key images are drawn with glyphs and icons rasterized from these works
+(see tools/assets/sources.json for the exact versions). The rasterized bitmaps
+live in lib/deck_core/src/key_assets_data.c.
+
+Inter (https://github.com/rsms/inter)
+  Copyright (c) 2016 The Inter Project Authors.
+  Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+
+Anton (https://github.com/googlefonts/AntonFont)
+  Copyright (c) 2020 The Anton Project Authors.
+  Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).
+
+Material Symbols (https://github.com/google/material-design-icons)
+  Copyright Google LLC.
+  Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+cJSON (lib/deck_core/third_party/cJSON.c)
+  Copyright (c) 2009-2017 Dave Gamble and cJSON contributors. MIT License
+  (lib/deck_core/third_party/cJSON_LICENSE).
+
+TinyJPEG (lib/deck_core/third_party/tiny_jpeg.h) - public domain, by Sergio Gonzalez.
+font8x8 (lib/deck_core/third_party/font8x8_basic.h) - public domain, by Daniel Hepper / Marcel Sondaar.
