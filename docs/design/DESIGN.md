@@ -34,7 +34,7 @@ whole-tile color change. Every color passes at least 4:1 against what it sits on
 - Values: Anton 36 px, shrink to fit 60 px, minimum 20 px. Charset: `0123456789.,-:%°kWh`.
 
 ## Icons
-Material Symbols Rounded, filled, weight 600 (Apache-2.0). v1 set: `lock`, `lock_open_right`, `lightbulb`,
+Material Symbols Rounded, filled, weight 600 (Apache-2.0); rendered at weight 700, see ADR-011. v1 set: `lock`, `lock_open_right`, `lightbulb`,
 `light_group`, `skip_previous`, `skip_next`, `play_arrow`, `pause`, `volume_down`, `volume_up`, `solar_power`.
 
 ## Suggested implementation (tech lead's call)

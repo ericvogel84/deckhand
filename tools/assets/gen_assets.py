@@ -268,12 +268,12 @@ def emit_themes(tokens):
 def emit_icons(src_dir, codepoints):
     font_path = os.path.join(src_dir, "msr.ttf")
     out = []
-    out.append("/* Icon alpha masks: Material Symbols Rounded, FILL=1 GRAD=0 wght=600. */")
+    out.append("/* Icon alpha masks: Material Symbols Rounded, FILL=1 GRAD=0 opsz=24 wght=700 (masters; in-between values show seams, ADR-011). */")
     for name, _ in ICONS:
         if name not in codepoints:
             fail("%s has no codepoint for icon %r" % (font_path, name))
         for size in ICON_SIZES:
-            axes = [1, 0, max(20, min(48, size)), 600]
+            axes = [1, 0, 24, 700]  # opsz 24 + wght 700 are font masters: no interpolation seams
             font = load_font(font_path, size, axes)
             mask = render_icon(font, codepoints[name], size)
             out.append("static const uint8_t icon_%s_%d[%d] = {" % (name, size, len(mask)))

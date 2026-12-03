@@ -130,6 +130,9 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   which encodes 4:4:4, so no chroma smear on colored text). A theme is a const struct generated from tokens.json.
 - **Budget (measured 2026-12-02):** firmware 1.11 MB of the 1.5 MB app partition before T-021; assets estimated
   < 120 KB. Contrast checked from tokens.json: every pair >= 4.1:1 (WCAG formula), matches the spec's claim.
+- **Icon weight (2026-12-02):** icons are rasterized at the font's master axes `opsz=24, wght=700` (FILL=1), not
+  the spec's wght 600: any in-between axis value is interpolated and leaves visible seams inside filled shapes
+  (checked at 36/44 px). 700 is slightly bolder than the spec, which suits 2-ft viewing.
 - **Icons vs ADR-007:** the spec's fixed Material Symbols set becomes the **default icon per key kind**. ADR-007's
   browser-picked per-key icons (M4 later) will upload the same 8-bit alpha mask format; that needs more than the
   24 KB NVS partition (revisit partition table then).
