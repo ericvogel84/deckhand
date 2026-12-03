@@ -165,7 +165,7 @@ idle with the owner's settings, has ~100 KB heap free and a 56 KB largest block 
 **Decision:**
 - Fetch the picture over the HA base URL with the existing HTTP client, **streaming**: never hold the file.
 - Decode while streaming with vendored, permissively licensed decoders in deck_core (so the Mac tests run them):
-  **pngle** (MIT) on **miniz's tinfl** (MIT) for PNG, **TJpgDec** (ChaN, BSD-style) for JPEG. Each decoded pixel
+  **pngle** (MIT) on **miniz's tinfl** (public domain) for PNG, **TJpgDec** (ChaN, BSD-style) for JPEG. Each decoded pixel
   goes into a **box downscaler** to a center-cropped 72x72 RGB image (15.5 KB).
 - Memory: PNG inflate needs a 32 KB window + ~11 KB state; allocated only during a decode and freed after. If the
   largest free block is too small, skip the art (the key keeps its normal look) and log it. Keep one 72x72 art
