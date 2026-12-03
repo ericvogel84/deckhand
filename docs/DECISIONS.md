@@ -106,3 +106,11 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
   host's cached config descriptor before claiming the interface (`deck_usb.c`). Main task stack 8 KB -> 16 KB (overflowed
   on first real draw). Read errors now flush + clear the IN endpoint so key reading recovers.
 - **Result:** keys draw, presses arrive (press-to-redraw ~67 ms). A brief over-current flag at deck power-up, no cut-off.
+
+## ADR-010: Settings live in NVS; applying = save + restart (2026-12-02)
+- **Decision:** The device keeps its settings text in NVS (namespace `deckhand`, blob `conf` + u32 `seed`). Boot picks
+  saved vs built-in with `settings_plan` (deck_core): a re-flash with a *changed* built-in file wins (seed hash differs),
+  otherwise saved settings win. Applying new settings from the web page = save + restart ~1 s later.
+- **Why restart:** the WebSocket subscription, Wi-Fi and HA client are all set up from the settings at boot; a restart
+  (~4 s) re-runs that one well-tested path instead of adding live teardown/rebuild for each. Revisit if the owner finds
+  the pause annoying when editing keys.
