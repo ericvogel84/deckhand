@@ -64,7 +64,7 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 (on/off, locked/unlocked); the deck shows the icon tinted by state with a short label underneath. Design: ADR-007.
 Key look first (owner's design spec, replaces the T-003 look):
 - [x] T-024 Asset generator (Mac script, output committed): icons + font atlases as 8-bit alpha C arrays, theme structs from tokens.json; NOTICE file
-- [ ] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
+- [x] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
 - [ ] T-026 Use it everywhere: key_view picks kind/role/icon; pending/confirm/offline looks per owner's choice; ESP32 + bench
 - [ ] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
 

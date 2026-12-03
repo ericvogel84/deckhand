@@ -1,0 +1,494 @@
+#include "key_face.h"
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+
+#include "key_assets.h"
+#include "key_image.h"
+#include "key_tokens.h"
+
+#define LABEL_MAX_LINES 2
+#define REPLACEMENT_CHAR '?'
+#define VALUE_PLACEHOLDER "--"
+#define TILE_SUBSAMPLES 4
+#define TILE_SUBSAMPLES_SQ (TILE_SUBSAMPLES * TILE_SUBSAMPLES)
+#define SUBPIXEL_SHIFT 3          /* tile coverage is computed in 1/8 px */
+#define SUBPIXEL_ONE (1 << SUBPIXEL_SHIFT)
+
+static const key_font_id_t label_fonts[] = {
+    KEY_FONT_LABEL_14,
+    KEY_FONT_LABEL_12,
+    KEY_FONT_LABEL_11,
+};
+#define LABEL_FONT_COUNT ((int)(sizeof label_fonts / sizeof label_fonts[0]))
+
+static const key_font_id_t value_fonts[] = {
+    KEY_FONT_VALUE_36,
+    KEY_FONT_VALUE_30,
+    KEY_FONT_VALUE_24,
+    KEY_FONT_VALUE_20,
+};
+#define VALUE_FONT_COUNT ((int)(sizeof value_fonts / sizeof value_fonts[0]))
+
+/* One line of a label, as a slice of the caller's string. */
+typedef struct {
+    const char *text;
+    size_t len;
+} face_line_t;
+
+static int role_index(key_role_t role)
+{
+    int index = (int)role;
+    if (index < 0 || index >= KEY_ROLE_COUNT) {
+        return KEY_ROLE_NEUTRAL;
+    }
+    return index;
+}
+
+static rgb_t blend(rgb_t bg, rgb_t fg, uint8_t a)
+{
+    rgb_t out;
+    out.r = (uint8_t)(((unsigned)bg.r * (255u - a) + (unsigned)fg.r * a + 127u) / 255u);
+    out.g = (uint8_t)(((unsigned)bg.g * (255u - a) + (unsigned)fg.g * a + 127u) / 255u);
+    out.b = (uint8_t)(((unsigned)bg.b * (255u - a) + (unsigned)fg.b * a + 127u) / 255u);
+    return out;
+}
+
+static uint8_t *pixel_at(key_image_t *img, int x, int y)
+{
+    if (x < 0 || x >= KEY_IMAGE_SIZE || y < 0 || y >= KEY_IMAGE_SIZE) {
+        return NULL;
+    }
+    return &img->px[(y * KEY_IMAGE_SIZE + x) * 3];
+}
+
+/* Blend fg over the pixel at (x, y) with 8-bit coverage; clamps at the edges. */
+static void blend_pixel(key_image_t *img, int x, int y, rgb_t fg, uint8_t a)
+{
+    uint8_t *px = pixel_at(img, x, y);
+    if (px == NULL || a == 0) {
+        return;
+    }
+
+    const rgb_t bg = {px[0], px[1], px[2]};
+    const rgb_t out = blend(bg, fg, a);
+    px[0] = out.r;
+    px[1] = out.g;
+    px[2] = out.b;
+}
+
+/* ---- tile ---- */
+
+/* Is the tile sub-sample at (sx, sy) inside the rounded rectangle? 1/8 px units. */
+static bool tile_inside(int sx, int sy)
+{
+    const int x0 = KEY_TILE_X * SUBPIXEL_ONE;
+    const int y0 = KEY_TILE_Y * SUBPIXEL_ONE;
+    const int x1 = (KEY_TILE_X + KEY_TILE_W) * SUBPIXEL_ONE;
+    const int y1 = (KEY_TILE_Y + KEY_TILE_H) * SUBPIXEL_ONE;
+    const int radius = KEY_TILE_RADIUS * SUBPIXEL_ONE;
+
+    if (sx < x0 || sx > x1 || sy < y0 || sy > y1) {
+        return false;
+    }
+
+    int cx = sx;
+    if (cx < x0 + radius) {
+        cx = x0 + radius;
+    } else if (cx > x1 - radius) {
+        cx = x1 - radius;
+    }
+
+    int cy = sy;
+    if (cy < y0 + radius) {
+        cy = y0 + radius;
+    } else if (cy > y1 - radius) {
+        cy = y1 - radius;
+    }
+
+    const int dx = sx - cx;
+    const int dy = sy - cy;
+    return dx * dx + dy * dy <= radius * radius;
+}
+
+/* Paint the rounded tile over the ground, anti-aliasing the corners. */
+static void draw_tile(key_image_t *img, rgb_t color)
+{
+    for (int y = KEY_TILE_Y; y < KEY_TILE_Y + KEY_TILE_H; y++) {
+        for (int x = KEY_TILE_X; x < KEY_TILE_X + KEY_TILE_W; x++) {
+            int inside = 0;
+            for (int sy = 0; sy < TILE_SUBSAMPLES; sy++) {
+                for (int sx = 0; sx < TILE_SUBSAMPLES; sx++) {
+                    const int fx = x * SUBPIXEL_ONE + (2 * sx + 1) * (SUBPIXEL_ONE / 8);
+                    const int fy = y * SUBPIXEL_ONE + (2 * sy + 1) * (SUBPIXEL_ONE / 8);
+                    if (tile_inside(fx, fy)) {
+                        inside++;
+                    }
+                }
+            }
+            if (inside == 0) {
+                continue;
+            }
+            const uint8_t coverage = (uint8_t)(inside * 255 / TILE_SUBSAMPLES_SQ);
+            blend_pixel(img, x, y, color, coverage);
+        }
+    }
+}
+
+/* ---- text ---- */
+
+/* Decode the next UTF-8 character; returns the bytes consumed (>= 1). */
+static size_t utf8_next(const char *text, size_t len, uint32_t *codepoint)
+{
+    const unsigned char first = (unsigned char)text[0];
+    unsigned char extra;
+    uint32_t value;
+
+    if (first < 0x80) {
+        *codepoint = first;
+        return 1;
+    }
+
+    if (first >= 0xC2 && first <= 0xDF) {
+        extra = 1;
+        value = first & 0x1Fu;
+    } else if (first >= 0xE0 && first <= 0xEF) {
+        extra = 2;
+        value = first & 0x0Fu;
+    } else if (first >= 0xF0 && first <= 0xF4) {
+        extra = 3;
+        value = first & 0x07u;
+    } else {
+        *codepoint = 0xFFFFFFFFu;   /* never in a font: draws as '?' */
+        return 1;
+    }
+
+    if (len < (size_t)extra + 1) {
+        *codepoint = 0xFFFFFFFFu;
+        return 1;
+    }
+
+    for (unsigned char i = 1; i <= extra; i++) {
+        const unsigned char next = (unsigned char)text[i];
+        if ((next & 0xC0u) != 0x80u) {
+            *codepoint = 0xFFFFFFFFu;
+            return 1;
+        }
+        value = (value << 6) | (next & 0x3Fu);
+    }
+
+    *codepoint = value;
+    return (size_t)extra + 1;
+}
+
+/* Glyph for codepoint, falling back to '?' when the font lacks it. */
+static const key_glyph_t *glyph_for(const key_font_t *font, uint32_t codepoint)
+{
+    if (font == NULL) {
+        return NULL;
+    }
+    const key_glyph_t *glyph = key_font_glyph(font, codepoint);
+    if (glyph == NULL) {
+        glyph = key_font_glyph(font, REPLACEMENT_CHAR);
+    }
+    return glyph;
+}
+
+static int text_width(const key_font_t *font, const char *text, size_t len)
+{
+    int width = 0;
+    for (size_t i = 0; i < len;) {
+        uint32_t codepoint = 0;
+        i += utf8_next(text + i, len - i, &codepoint);
+        const key_glyph_t *glyph = glyph_for(font, codepoint);
+        if (glyph != NULL) {
+            width += glyph->advance;
+        }
+    }
+    return width;
+}
+
+/*
+ * Longest prefix of text that fits max_width px in font. Sets *truncated when
+ * characters were dropped.
+ */
+static size_t fit_prefix(const key_font_t *font, const char *text, size_t len, int max_width,
+                         bool *truncated)
+{
+    int width = 0;
+    size_t fit = 0;
+
+    for (size_t i = 0; i < len;) {
+        uint32_t codepoint = 0;
+        const size_t consumed = utf8_next(text + i, len - i, &codepoint);
+        const key_glyph_t *glyph = glyph_for(font, codepoint);
+        const int advance = glyph != NULL ? glyph->advance : 0;
+        if (width + advance > max_width) {
+            *truncated = true;
+            break;
+        }
+        width += advance;
+        i += consumed;
+        fit = i;
+    }
+    return fit;
+}
+
+/* Draw text centered on the key, first glyph pen-advanced from (72 - width) / 2. */
+static void draw_text(key_image_t *img, const key_font_t *font, const char *text, size_t len,
+                      int baseline, rgb_t color)
+{
+    if (font == NULL) {
+        return;
+    }
+
+    int pen = (KEY_IMAGE_SIZE - text_width(font, text, len)) / 2;
+    for (size_t i = 0; i < len;) {
+        uint32_t codepoint = 0;
+        i += utf8_next(text + i, len - i, &codepoint);
+        const key_glyph_t *glyph = glyph_for(font, codepoint);
+        if (glyph == NULL) {
+            continue;
+        }
+        for (int row = 0; row < glyph->h; row++) {
+            for (int col = 0; col < glyph->w; col++) {
+                const uint32_t offset = glyph->offset + (uint32_t)row * glyph->w + (uint32_t)col;
+                const uint8_t a = font->bitmap[offset];
+                blend_pixel(img, pen + glyph->left + col, baseline - glyph->top + row, color, a);
+            }
+        }
+        pen += glyph->advance;
+    }
+}
+
+/* Height of the font's 'H' glyph: the cap height used to center label blocks. */
+static int cap_height(const key_font_t *font)
+{
+    const key_glyph_t *glyph = glyph_for(font, 'H');
+    return glyph != NULL ? glyph->h : 0;
+}
+
+/* Height of the font's '0' glyph: used to center a value line on the key. */
+static int zero_height(const key_font_t *font)
+{
+    const key_glyph_t *glyph = glyph_for(font, '0');
+    return glyph != NULL ? glyph->h : 0;
+}
+
+/* Largest label font at which every line fits KEY_LABEL_MAX_WIDTH. */
+static const key_font_t *label_font_for(const face_line_t *lines, int count)
+{
+    for (int i = 0; i < LABEL_FONT_COUNT; i++) {
+        const key_font_t *font = key_font(label_fonts[i]);
+        if (font == NULL) {
+            continue;
+        }
+        bool fits = true;
+        for (int line = 0; line < count; line++) {
+            if (text_width(font, lines[line].text, lines[line].len) > KEY_LABEL_MAX_WIDTH) {
+                fits = false;
+            }
+        }
+        if (fits) {
+            return font;
+        }
+    }
+    return key_font(label_fonts[LABEL_FONT_COUNT - 1]);
+}
+
+/* Split a label on '\n' into at most max_lines; sets *dropped for extra lines. */
+static int split_lines(const char *label, int max_lines, face_line_t *lines, bool *dropped)
+{
+    int count = 0;
+    const char *start = label;
+
+    for (;;) {
+        const char *end = strchr(start, '\n');
+        const size_t len = end != NULL ? (size_t)(end - start) : strlen(start);
+        if (count < max_lines) {
+            lines[count].text = start;
+            lines[count].len = len;
+            count++;
+        } else {
+            *dropped = true;
+        }
+        if (end == NULL) {
+            break;
+        }
+        start = end + 1;
+    }
+    return count;
+}
+
+/* Draw a label line block centered vertically on the key. */
+static bool draw_label_block(key_image_t *img, const face_line_t *lines, int count, rgb_t color)
+{
+    const key_font_t *font = label_font_for(lines, count);
+    if (font == NULL) {
+        return false;
+    }
+
+    const int pitch = font->px + 3;
+    const int first_baseline =
+        KEY_IMAGE_SIZE / 2 - (count - 1) * pitch / 2 + cap_height(font) / 2;
+    bool truncated = false;
+
+    for (int line = 0; line < count; line++) {
+        const size_t len = fit_prefix(font, lines[line].text, lines[line].len, KEY_LABEL_MAX_WIDTH,
+                                      &truncated);
+        draw_text(img, font, lines[line].text, len, first_baseline + line * pitch, color);
+    }
+    return truncated;
+}
+
+/* Draw one label line at baseline; a second '\n' line counts as truncated. */
+static bool draw_label_line(key_image_t *img, const char *label, int baseline, rgb_t color)
+{
+    if (label == NULL || label[0] == '\0') {
+        return false;
+    }
+
+    const char *end = strchr(label, '\n');
+    const face_line_t line = {
+        label,
+        end != NULL ? (size_t)(end - label) : strlen(label),
+    };
+    bool truncated = end != NULL;
+
+    const key_font_t *font = label_font_for(&line, 1);
+    if (font == NULL) {
+        return truncated;
+    }
+    const size_t len = fit_prefix(font, line.text, line.len, KEY_LABEL_MAX_WIDTH, &truncated);
+    draw_text(img, font, line.text, len, baseline, color);
+    return truncated;
+}
+
+/* Largest value font at which the text fits KEY_VALUE_MAX_WIDTH, else the smallest. */
+static const key_font_t *value_font_for(const char *text, size_t len)
+{
+    for (int i = 0; i < VALUE_FONT_COUNT; i++) {
+        const key_font_t *font = key_font(value_fonts[i]);
+        if (font != NULL && text_width(font, text, len) <= KEY_VALUE_MAX_WIDTH) {
+            return font;
+        }
+    }
+    return key_font(value_fonts[VALUE_FONT_COUNT - 1]);
+}
+
+static bool draw_value(key_image_t *img, const char *value, rgb_t color)
+{
+    const size_t len = strlen(value);
+    const key_font_t *font = value_font_for(value, len);
+    if (font == NULL) {
+        return false;
+    }
+
+    bool truncated = false;
+    const size_t fit = fit_prefix(font, value, len, KEY_VALUE_MAX_WIDTH, &truncated);
+    const int baseline = KEY_VALUE_CENTER_Y + zero_height(font) / 2;
+    draw_text(img, font, value, fit, baseline, color);
+    return truncated;
+}
+
+/* ---- icons ---- */
+
+/* Blend an icon mask at (x, y). Returns false when the icon or size is unknown. */
+static bool draw_icon(key_image_t *img, int icon, int size, int x, int y, rgb_t color)
+{
+    if (icon < 0 || icon >= KEY_ICON_COUNT) {
+        return false;
+    }
+
+    const uint8_t *mask = key_icon_mask((key_icon_t)icon, size);
+    if (mask == NULL) {
+        return false;
+    }
+
+    for (int row = 0; row < size; row++) {
+        for (int col = 0; col < size; col++) {
+            const uint8_t a = mask[row * size + col];
+            blend_pixel(img, x + col, y + row, color, a);
+        }
+    }
+    return true;
+}
+
+/* ---- key ---- */
+
+int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t *face)
+{
+    if (img == NULL || theme == NULL || face == NULL) {
+        return -1;
+    }
+
+    const int role = role_index(face->role);
+
+    rgb_t fill = theme->tile;
+    rgb_t icon_color = theme->ink;
+    rgb_t label_color = theme->ink;
+    bool truncated = false;
+
+    switch (face->kind) {
+    case KEY_FACE_VALUE:
+        break;
+    case KEY_FACE_TOGGLE:
+        if (face->unavailable) {
+            icon_color = theme->role[KEY_ROLE_NEUTRAL];
+        } else if (face->active) {
+            fill = theme->role[role];
+            icon_color = theme->on_role[role];
+            label_color = theme->on_role[role];
+        }
+        break;
+    case KEY_FACE_ACTION:
+        if (face->unavailable) {
+            icon_color = theme->role[KEY_ROLE_NEUTRAL];
+        } else if (face->active) {
+            fill = theme->role[role];
+            icon_color = theme->on_role[role];
+            label_color = theme->on_role[role];
+        } else if (role == KEY_ROLE_MEDIA) {
+            icon_color = theme->role[KEY_ROLE_MEDIA];
+        }
+        break;
+    default:
+        break;
+    }
+
+    key_image_fill(img, theme->ground);
+    draw_tile(img, fill);
+
+    if (face->kind == KEY_FACE_VALUE) {
+        const char *value = face->unavailable || face->value == NULL ? VALUE_PLACEHOLDER
+                                                                    : face->value;
+        const rgb_t value_color =
+            face->unavailable ? theme->role[KEY_ROLE_NEUTRAL] : theme->role[role];
+        truncated |= draw_value(img, value, value_color);
+        truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, label_color);
+        return truncated ? 1 : 0;
+    }
+
+    const int icon_size = face->icon_only ? KEY_ICON_ONLY_SIZE : KEY_ICON_LABEL_SIZE;
+    const int icon_x = face->icon_only ? KEY_ICON_ONLY_X : KEY_ICON_LABEL_X;
+    const int icon_y = face->icon_only ? KEY_ICON_ONLY_Y : KEY_ICON_LABEL_Y;
+    if (draw_icon(img, face->icon, icon_size, icon_x, icon_y, icon_color)) {
+        if (face->icon_only) {
+            return truncated ? 1 : 0;
+        }
+        truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, label_color);
+        return truncated ? 1 : 0;
+    }
+
+    if (face->label == NULL || face->label[0] == '\0') {
+        return truncated ? 1 : 0;
+    }
+
+    face_line_t lines[LABEL_MAX_LINES];
+    bool dropped = false;
+    const int count = split_lines(face->label, LABEL_MAX_LINES, lines, &dropped);
+    truncated |= dropped;
+    truncated |= draw_label_block(img, lines, count, label_color);
+    return truncated ? 1 : 0;
+}

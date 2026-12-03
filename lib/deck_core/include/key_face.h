@@ -1,0 +1,48 @@
+#ifndef KEY_FACE_H
+#define KEY_FACE_H
+
+#include <stdbool.h>
+
+#include "key_assets.h"
+#include "key_image.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* What a key does, which decides how its state is drawn. */
+typedef enum {
+    KEY_FACE_VALUE,    /* read-only status number (solar, sensor) */
+    KEY_FACE_TOGGLE,   /* on/off entity (light, lock, play/pause) */
+    KEY_FACE_ACTION    /* momentary action (scene, next track, volume) */
+} key_face_kind_t;
+
+/* No icon on this key (the label-only layouts). */
+#define KEY_FACE_NO_ICON (-1)
+
+typedef struct {
+    key_face_kind_t kind;
+    key_role_t role;
+    bool active;        /* toggle: on; action: the ~150 ms press flash. Ignored for VALUE. */
+    bool unavailable;   /* HA entity unavailable/unknown */
+    int icon;           /* key_icon_t, or KEY_FACE_NO_ICON */
+    bool icon_only;     /* big 44 px icon, no label (media transport, volume) */
+    const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
+    const char *value;  /* VALUE only: e.g. "4.2"; NULL = "--" */
+} key_face_t;
+
+/*
+ * Draw one key image in the docs/design look: ground, anti-aliased rounded
+ * tile, tinted icon masks and anti-aliased text. Coordinates are before the
+ * 180 degree rotation, which stays in deck_draw.
+ *
+ * Returns 0 if everything fit, 1 if any text was truncated, -1 (drawing
+ * nothing) if img, theme or face is NULL.
+ */
+int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t *face);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* KEY_FACE_H */
