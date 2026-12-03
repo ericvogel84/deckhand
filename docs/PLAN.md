@@ -78,9 +78,21 @@ Owner feedback 2026-12-03 (M3 accepted: setup hold test passed; new look checked
 - [ ] T-034 Riso Paper colors tuned for the deck's screen (owner: orange looks brown, cream looks gray); swatch picks from the owner, possibly with the designer
 - [x] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
 
+## Milestone 5: More key types + easier key editing (rough)
+**Demo:** On the settings page, pick a Switch key (switch, helper, fan, automation) or a Run key (scene, script,
+button) and it works on the deck. Drag keys around the grid, and copy/paste them with a right click (long press on a
+phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks the order.
+- [x] T-035 deck_core: "switch" kind (toggle switch / input_boolean / fan / automation, power icon) and "run" kind
+  (scene / script turn_on, button / input_button press, sparkles icon)
+- [x] T-035b Settings page: switch and run kinds (multi-domain entity search + validation)
+- [ ] T-036 Settings page key grid: drag a key onto another (empty: move; set up: ask replace / swap / cancel); right
+  click (long press on phones) menu Copy / Paste / Clear, paste over a set-up key asks first; all in the draft until Save
+- [ ] T-037 Status keys (display only): binary_sensor (door/window OPEN/CLOSED, motion), person (HOME/AWAY)
+- [ ] T-038 Nicer default names: Home Assistant's friendly name instead of the entity id ("Good Night", not "GOOD_NIGH")
+
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
-2. Scene and script keys
+2. ~~Scene and script keys~~ (done early as T-035 "run" keys)
 3. "Everything locked?" key (green/red; press locks all)
 4. Sonos album art on the play key
 5. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
