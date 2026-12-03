@@ -57,7 +57,7 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-022 Wi-Fi scan: deck_core JSON + `GET /api/wifi/scan` on the device and the Mac dev server (fake list)
 - [x] T-022b Setup page (one HTML/JS file): Wi-Fi network picked from the scan + password (show/hide), HA URL + token
 - [x] T-023 Setup mode logic (deck_core): password, network name, key texts, keys 1+15 hold detector, boot choice
-- [x] T-023b ESP32: setup mode wiring (owner hold test pending): own Wi-Fi network (password shown on the keys), /setup page, hold 1+15 for 5 s
+- [x] T-023b ESP32: setup mode wiring (owner hold test passed 2026-12-03): own Wi-Fi network (password shown on the keys), /setup page, hold 1+15 for 5 s
 
 ## Milestone 4: Key look (docs/design, ADR-011) + icons (rough)
 **Demo:** In the settings page, pick a Home Assistant icon (e.g. `mdi:lightbulb`) for any key, optionally one per state
@@ -66,8 +66,15 @@ Key look first (owner's design spec, replaces the T-003 look):
 - [x] T-024 Asset generator (Mac script, output committed): icons + font atlases as 8-bit alpha C arrays, theme structs from tokens.json; NOTICE file
 - [x] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
 - [x] T-026a Key looks in the new design (deck_core): key_view_face (kind/role/icon per key, pending/confirm/offline defaults), sd_draw_face, EMPTY + accent
-- [x] T-026b Firmware uses the new look (owner visual check pending) (+ setup-mode keys); theme North Woods until T-027
-- [x] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
+- [x] T-026b Firmware uses the new look (owner checked on the deck 2026-12-03) (+ setup-mode keys); theme North Woods until T-027
+- [x] T-027 Theme setting (North Woods / Riso Paper) in settings + page
+Owner feedback 2026-12-03 (M3 accepted: setup hold test passed; new look checked on the deck):
+- [x] T-028 Unit on the number for value keys ("4.2 kW"); the label holds just the name
+- [x] T-029 Labels shrink to 10 / 9 px before being cut off (DEN DOOR, ENTRANCE fit)
+- [x] T-030 Key 1 or 15 pressed while the other is held runs no action (setup hold)
+- [ ] T-031 Riso Paper is the default theme; new "Automatic" theme (light while sun.sun is above the horizon, dark after sunset): config, JSON, page (deck_core + web)
+- [ ] T-031b ESP32: follow sun.sun for the Automatic theme and redraw every key when it switches
+- [ ] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
