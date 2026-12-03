@@ -14,7 +14,8 @@ extern "C" {
 typedef enum {
     KEY_FACE_VALUE,    /* read-only status number (solar, sensor) */
     KEY_FACE_TOGGLE,   /* on/off entity (light, lock, play/pause) */
-    KEY_FACE_ACTION    /* momentary action (scene, next track, volume) */
+    KEY_FACE_ACTION,   /* momentary action (scene, next track, volume) */
+    KEY_FACE_EMPTY     /* nothing drawn: the ground only, no tile */
 } key_face_kind_t;
 
 /* No icon on this key (the label-only layouts). */
@@ -29,12 +30,21 @@ typedef struct {
     bool icon_only;     /* big 44 px icon, no label (media transport, volume) */
     const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
     const char *value;  /* VALUE only: e.g. "4.2"; NULL = "--" */
+    bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
 } key_face_t;
 
 /*
+ * True if label fits one line of KEY_LABEL_MAX_WIDTH at the smallest label
+ * font (LABEL_11), using the renderer's width rules (UTF-8, unknown characters
+ * count as '?'). NULL or "" fits.
+ */
+bool key_face_label_fits(const char *label);
+
+/*
  * Draw one key image in the docs/design look: ground, anti-aliased rounded
- * tile, tinted icon masks and anti-aliased text. Coordinates are before the
- * 180 degree rotation, which stays in deck_draw.
+ * tile, tinted icon masks and anti-aliased text. An EMPTY face draws only the
+ * ground. Coordinates are before the 180 degree rotation, which stays in
+ * deck_draw.
  *
  * Returns 0 if everything fit, 1 if any text was truncated, -1 (drawing
  * nothing) if img, theme or face is NULL.

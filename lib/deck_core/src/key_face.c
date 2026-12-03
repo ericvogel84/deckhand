@@ -392,6 +392,16 @@ static bool draw_value(key_image_t *img, const char *value, rgb_t color)
     return truncated;
 }
 
+bool key_face_label_fits(const char *label)
+{
+    if (label == NULL || label[0] == '\0') {
+        return true;
+    }
+
+    const key_font_t *font = key_font(KEY_FONT_LABEL_11);
+    return font != NULL && text_width(font, label, strlen(label)) <= KEY_LABEL_MAX_WIDTH;
+}
+
 /* ---- icons ---- */
 
 /* Blend an icon mask at (x, y). Returns false when the icon or size is unknown. */
@@ -423,6 +433,11 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
         return -1;
     }
 
+    if (face->kind == KEY_FACE_EMPTY) {
+        key_image_fill(img, theme->ground);
+        return 0;
+    }
+
     const int role = role_index(face->role);
 
     rgb_t fill = theme->tile;
@@ -440,6 +455,8 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
             fill = theme->role[role];
             icon_color = theme->on_role[role];
             label_color = theme->on_role[role];
+        } else if (face->accent) {
+            icon_color = theme->role[role];
         }
         break;
     case KEY_FACE_ACTION:
@@ -449,6 +466,8 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
             fill = theme->role[role];
             icon_color = theme->on_role[role];
             label_color = theme->on_role[role];
+        } else if (face->accent) {
+            icon_color = theme->role[role];
         } else if (role == KEY_ROLE_MEDIA) {
             icon_color = theme->role[KEY_ROLE_MEDIA];
         }

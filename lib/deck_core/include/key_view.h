@@ -6,6 +6,7 @@
 
 #include "deck_config.h"
 #include "ha_api.h"
+#include "key_face.h"
 #include "key_image.h"
 
 #ifdef __cplusplus
@@ -40,6 +41,17 @@ typedef struct {
     char label[KEY_LABEL_MAX];
 } key_look_t;
 
+/* What one key shows in the docs/design look (see key_view_face). */
+#define KEY_VALUE_TEXT_MAX 16
+typedef struct {
+    key_face_kind_t kind;
+    key_role_t role;
+    bool active, unavailable, accent, icon_only;
+    int icon;                          /* key_icon_t or KEY_FACE_NO_ICON */
+    char label[KEY_LABEL_MAX];         /* "" = no label */
+    char value[KEY_VALUE_TEXT_MAX];    /* VALUE only; "" = draw "--" */
+} key_face_look_t;                     /* plain data: safe to copy and memcmp (no pointers) */
+
 /* What a key press asks Home Assistant to do; the entity is the key's entity_id. */
 typedef struct {
     char domain[16];
@@ -58,6 +70,21 @@ bool key_view_needs_state(const key_def_t *def);
  * Does nothing if any argument is NULL.
  */
 void key_view_look(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms, key_look_t *out);
+
+/*
+ * Fill *out with the docs/design look for def given the latest state: kind,
+ * role, icon, label and value, from the same state logic key_view_look uses.
+ * *out is zeroed first (and its icon is KEY_FACE_NO_ICON).
+ * Does nothing if any argument is NULL.
+ */
+void key_view_face(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                   key_face_look_t *out);
+
+/*
+ * Fill *face from *look (pointers into look; "" label/value -> NULL). The
+ * look must outlive the face. Does nothing if either argument is NULL.
+ */
+void key_face_from_look(const key_face_look_t *look, key_face_t *face);
 
 /*
  * Decide what a press does. Returns 1 and fills *out (zeroed first) when Home

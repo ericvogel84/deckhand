@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "key_face.h"
 #include "key_image.h"
 #include "key_jpeg.h"
 #include "streamdeck.h"
@@ -37,6 +38,14 @@ typedef struct {
  */
 int sd_draw_key(sd_draw_buf_t *buf, uint8_t key, rgb_t bg, const char *label,
                 sd_write_fn write, void *ctx);
+
+/*
+ * Like sd_draw_key, but renders face with key_face_render(theme). Same return
+ * codes as sd_draw_key; returns -1 (and calls write zero times) also when theme
+ * or face is NULL. Truncated text is not an error.
+ */
+int sd_draw_face(sd_draw_buf_t *buf, uint8_t key, const key_theme_t *theme, const key_face_t *face,
+                 sd_write_fn write, void *ctx);
 
 /*
  * Demo palette for the M1 demo: returns color number (n % 6) of:

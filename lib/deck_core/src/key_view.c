@@ -124,11 +124,13 @@ static bool state_is_unavailable(const ha_state_t *state)
 }
 
 /*
- * Render the sensor value: a numeric state is shown with one decimal below
- * 100 (none above), and watts are shown in kW from 1000 up. Anything else is
- * passed through untouched. The unit follows with no space.
+ * Render the sensor number: a numeric state is shown with one decimal below
+ * 100 (none above), and watts are shown in kW from 1000 up; *unit_out points
+ * at the (possibly converted) unit. A non-numeric state is copied as given
+ * and returns false.
  */
-static void format_sensor_value(const ha_state_t *state, char *out, size_t size)
+static bool format_sensor_number(const ha_state_t *state, char *out, size_t size,
+                                 const char **unit_out)
 {
     char *end = NULL;
     double value = strtod(state->state, &end);
@@ -137,8 +139,9 @@ static void format_sensor_value(const ha_state_t *state, char *out, size_t size)
     const char *unit = state->unit;
 
     if (!numeric) {
-        snprintf(out, size, "%s%s", state->state, unit);
-        return;
+        copy_truncated(out, size, state->state);
+        *unit_out = unit;
+        return false;
     }
 
     if (strcmp(unit, "W") == 0) {
@@ -153,10 +156,22 @@ static void format_sensor_value(const ha_state_t *state, char *out, size_t size)
     double magnitude = value < 0.0 ? -value : value;
 
     if (magnitude < 100.0) {
-        snprintf(out, size, "%.1f%s", value, unit);
+        snprintf(out, size, "%.1f", value);
     } else {
-        snprintf(out, size, "%.0f%s", value, unit);
+        snprintf(out, size, "%.0f", value);
     }
+    *unit_out = unit;
+    return true;
+}
+
+/* The old look's sensor text: the number, then the unit with no space. */
+static void format_sensor_value(const ha_state_t *state, char *out, size_t size)
+{
+    char number[KEY_LABEL_MAX];
+    const char *unit = "";
+
+    format_sensor_number(state, number, sizeof number, &unit);
+    snprintf(out, size, "%s%s", number, unit);
 }
 
 static void look_sensor(const key_runtime_t *rt, const char *title, key_look_t *out)
@@ -330,6 +345,255 @@ void key_view_look(const key_def_t *def, const key_runtime_t *rt, uint32_t now_m
     build_title(def, title, sizeof title);
     build_look(def, rt, now_ms, title, out);
     apply_flash(rt, now_ms, out);
+}
+
+/* Copy the first len bytes of src, truncated to fit dst. */
+static void copy_prefix(char *dst, size_t dst_size, const char *src, size_t len)
+{
+    if (len >= dst_size) {
+        len = dst_size - 1;
+    }
+    memcpy(dst, src, len);
+    dst[len] = '\0';
+}
+
+/* The pending word without its trailing dots: "ON..." -> "ON". */
+static void pending_label(const key_runtime_t *rt, char *out, size_t size)
+{
+    size_t len = strlen(rt->pending_word);
+
+    while (len > 0 && rt->pending_word[len - 1] == '.') {
+        len--;
+    }
+    copy_prefix(out, size, rt->pending_word, len);
+}
+
+static bool unit_is_energy(const char *unit)
+{
+    return strcmp(unit, "W") == 0 || strcmp(unit, "kW") == 0 || strcmp(unit, "Wh") == 0 ||
+           strcmp(unit, "kWh") == 0 || strcmp(unit, "MWh") == 0;
+}
+
+/* "<unit> <title>" when it still fits the value line, else just the title. */
+static void sensor_label(const char *unit, const char *title, char *out, size_t size)
+{
+    if (unit[0] != '\0') {
+        char with_unit[KEY_LABEL_MAX];
+        const int len = snprintf(with_unit, sizeof with_unit, "%s %s", unit, title);
+
+        if (len > 0 && (size_t)len < sizeof with_unit && key_face_label_fits(with_unit)) {
+            copy_truncated(out, size, with_unit);
+            return;
+        }
+    }
+    copy_truncated(out, size, title);
+}
+
+static void face_sensor(const key_runtime_t *rt, const char *title, key_face_look_t *out)
+{
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->kind = KEY_FACE_VALUE;
+        out->role = KEY_ROLE_ENERGY;
+        out->unavailable = true;
+        copy_truncated(out->label, sizeof out->label, title);
+        return;
+    }
+
+    char number[KEY_LABEL_MAX];
+    const char *unit = "";
+
+    if (!format_sensor_number(&rt->state, number, sizeof number, &unit)) {
+        char state[HA_STATE_MAX];
+
+        copy_uppercased(state, sizeof state, rt->state.state);
+        out->kind = KEY_FACE_TOGGLE;
+        out->role = KEY_ROLE_NEUTRAL;
+        snprintf(out->label, sizeof out->label, "%s\n%s", title, state);
+        return;
+    }
+
+    out->kind = KEY_FACE_VALUE;
+    out->role = unit_is_energy(unit) ? KEY_ROLE_ENERGY : KEY_ROLE_NEUTRAL;
+    copy_truncated(out->value, sizeof out->value, number);
+    sensor_label(unit, title, out->label, sizeof out->label);
+}
+
+static void face_light(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                       const char *title, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_TOGGLE;
+    out->role = KEY_ROLE_LIGHT;
+    out->icon = KEY_ICON_LIGHTBULB;
+    copy_truncated(out->label, sizeof out->label, title);
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->unavailable = true;
+    } else if (pending_visible(def, rt, now_ms)) {
+        out->accent = true;
+        pending_label(rt, out->label, sizeof out->label);
+    } else if (state_is(&rt->state, "on")) {
+        out->active = true;
+    } else if (!state_is(&rt->state, "off")) {
+        out->unavailable = true;
+    }
+}
+
+static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                      const char *title, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_TOGGLE;
+    out->role = KEY_ROLE_ALERT;
+    out->icon = KEY_ICON_LOCK;
+    copy_truncated(out->label, sizeof out->label, title);
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->unavailable = true;
+        return;
+    }
+    if (rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms)) {
+        out->icon = KEY_ICON_LOCK_OPEN;
+        out->active = true;
+        copy_truncated(out->label, sizeof out->label, "UNLOCK?");
+        return;
+    }
+    if (pending_visible(def, rt, now_ms)) {
+        out->accent = true;
+        pending_label(rt, out->label, sizeof out->label);
+        return;
+    }
+    if (state_is(&rt->state, "locked")) {
+        return;
+    }
+    if (state_is(&rt->state, "unlocked")) {
+        out->icon = KEY_ICON_LOCK_OPEN;
+        out->active = true;
+        return;
+    }
+
+    char state[HA_STATE_MAX];
+
+    copy_uppercased(state, sizeof state, rt->state.state);
+    out->accent = true;
+    copy_truncated(out->label, sizeof out->label, state);
+}
+
+static void face_media(key_kind_t kind, const key_runtime_t *rt, const char *title,
+                       key_face_look_t *out)
+{
+    copy_truncated(out->label, sizeof out->label, title);
+
+    out->role = KEY_ROLE_MEDIA;
+    out->icon_only = true;
+
+    switch (kind) {
+    case KEY_MEDIA_PREV:
+        out->kind = KEY_FACE_ACTION;
+        out->icon = KEY_ICON_SKIP_PREVIOUS;
+        return;
+    case KEY_MEDIA_NEXT:
+        out->kind = KEY_FACE_ACTION;
+        out->icon = KEY_ICON_SKIP_NEXT;
+        return;
+    case KEY_MEDIA_VOL_DOWN:
+        out->kind = KEY_FACE_ACTION;
+        out->icon = KEY_ICON_VOLUME_DOWN;
+        return;
+    case KEY_MEDIA_VOL_UP:
+        out->kind = KEY_FACE_ACTION;
+        out->icon = KEY_ICON_VOLUME_UP;
+        return;
+    case KEY_MEDIA_PLAY_PAUSE:
+    default:
+        out->kind = KEY_FACE_TOGGLE;
+        out->icon = KEY_ICON_PLAY;
+        if (!rt->have_state || state_is_unavailable(&rt->state)) {
+            out->unavailable = true;
+        } else if (state_is(&rt->state, "playing")) {
+            out->icon = KEY_ICON_PAUSE;
+            out->active = true;
+        }
+        return;
+    }
+}
+
+static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                            const char *title, key_face_look_t *out)
+{
+    switch (def->kind) {
+    case KEY_NONE:
+        out->kind = KEY_FACE_EMPTY;
+        return;
+
+    case KEY_SENSOR:
+        face_sensor(rt, title, out);
+        return;
+
+    case KEY_LIGHT:
+        face_light(def, rt, now_ms, title, out);
+        return;
+
+    case KEY_LOCK:
+        face_lock(def, rt, now_ms, title, out);
+        return;
+
+    case KEY_MEDIA_PREV:
+    case KEY_MEDIA_PLAY_PAUSE:
+    case KEY_MEDIA_NEXT:
+    case KEY_MEDIA_VOL_DOWN:
+    case KEY_MEDIA_VOL_UP:
+        face_media(def->kind, rt, title, out);
+        return;
+
+    default:
+        out->kind = KEY_FACE_EMPTY;
+        return;
+    }
+}
+
+/* The press flash lights any key except NONE and SENSOR. */
+static void apply_face_flash(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                             key_face_look_t *out)
+{
+    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR) {
+        return;
+    }
+    if (rt->flash_active && !deadline_reached(now_ms, rt->flash_until_ms)) {
+        out->active = true;
+    }
+}
+
+void key_view_face(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                   key_face_look_t *out)
+{
+    char title[KEY_LABEL_MAX];
+
+    if (def == NULL || rt == NULL || out == NULL) {
+        return;
+    }
+    memset(out, 0, sizeof *out);
+    out->icon = KEY_FACE_NO_ICON;
+
+    build_title(def, title, sizeof title);
+    build_face_look(def, rt, now_ms, title, out);
+    apply_face_flash(def, rt, now_ms, out);
+}
+
+void key_face_from_look(const key_face_look_t *look, key_face_t *face)
+{
+    if (look == NULL || face == NULL) {
+        return;
+    }
+
+    memset(face, 0, sizeof *face);
+    face->kind = look->kind;
+    face->role = look->role;
+    face->active = look->active;
+    face->unavailable = look->unavailable;
+    face->accent = look->accent;
+    face->icon = look->icon;
+    face->icon_only = look->icon_only;
+    face->label = look->label[0] != '\0' ? look->label : NULL;
+    face->value = look->value[0] != '\0' ? look->value : NULL;
 }
 
 static int set_action(key_action_t *out, const char *domain, const char *service)

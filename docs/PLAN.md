@@ -65,7 +65,7 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 Key look first (owner's design spec, replaces the T-003 look):
 - [x] T-024 Asset generator (Mac script, output committed): icons + font atlases as 8-bit alpha C arrays, theme structs from tokens.json; NOTICE file
 - [x] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
-- [ ] T-026a Key looks in the new design (deck_core): key_view_face (kind/role/icon per key, pending/confirm/offline defaults), sd_draw_face, EMPTY + accent
+- [x] T-026a Key looks in the new design (deck_core): key_view_face (kind/role/icon per key, pending/confirm/offline defaults), sd_draw_face, EMPTY + accent
 - [ ] T-026b Firmware uses the new look (+ setup-mode keys); theme North Woods until T-027
 - [ ] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
 
