@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -24,6 +25,8 @@ static const char *TAG = "net_wifi";
 static volatile bool s_connected;
 /* True once a disconnect reason has been logged since the last connection. */
 static bool s_disconnect_logged;
+/* Setup mode: the station never joins a network, so never reconnect. */
+static bool s_setup_mode;
 
 static esp_err_t init_nvs(void)
 {
@@ -53,6 +56,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
         esp_err_t err;
 
         s_connected = false;
+        if (s_setup_mode) {
+            return;
+        }
         if (!s_disconnect_logged) {
             ESP_LOGW(TAG, "Wi-Fi disconnected (reason %d), retrying",
                      event != NULL ? event->reason : -1);
@@ -84,20 +90,12 @@ static esp_err_t copy_wifi_string(uint8_t *dst, size_t size, const char *src,
     return ESP_OK;
 }
 
-esp_err_t net_wifi_start(const char *ssid, const char *password)
+/* NVS, netif, event loop and the Wi-Fi driver: the steps both start modes share.
+ * The station netif always comes up; with_ap also brings up the access point netif. */
+static esp_err_t init_stack(bool with_ap)
 {
     wifi_init_config_t init_config = WIFI_INIT_CONFIG_DEFAULT();
-    wifi_config_t wifi_config = {0};
-    esp_netif_t *sta_netif;
     esp_err_t err;
-
-    if (ssid == NULL || ssid[0] == '\0') {
-        ESP_LOGE(TAG, "no wifi_ssid in the settings");
-        return ESP_ERR_INVALID_ARG;
-    }
-    if (password == NULL) {
-        password = "";
-    }
 
     err = init_nvs();
     if (err != ESP_OK) {
@@ -116,8 +114,12 @@ esp_err_t net_wifi_start(const char *ssid, const char *password)
         return err;
     }
 
-    sta_netif = esp_netif_create_default_wifi_sta();
-    if (sta_netif == NULL) {
+    if (with_ap && esp_netif_create_default_wifi_ap() == NULL) {
+        ESP_LOGE(TAG, "creating the default Wi-Fi access point netif failed");
+        return ESP_FAIL;
+    }
+
+    if (esp_netif_create_default_wifi_sta() == NULL) {
         ESP_LOGE(TAG, "creating the default Wi-Fi station netif failed");
         return ESP_FAIL;
     }
@@ -139,6 +141,26 @@ esp_err_t net_wifi_start(const char *ssid, const char *password)
                                               &wifi_event_handler, NULL, NULL);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "registering the IP event handler failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    return ESP_OK;
+}
+
+esp_err_t net_wifi_start(const char *ssid, const char *password)
+{
+    wifi_config_t wifi_config = {0};
+    esp_err_t err;
+
+    if (ssid == NULL || ssid[0] == '\0') {
+        ESP_LOGE(TAG, "no wifi_ssid in the settings");
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (password == NULL) {
+        password = "";
+    }
+
+    err = init_stack(false);
+    if (err != ESP_OK) {
         return err;
     }
 
@@ -176,6 +198,65 @@ esp_err_t net_wifi_start(const char *ssid, const char *password)
         ESP_LOGE(TAG, "Wi-Fi connect failed: %s", esp_err_to_name(err));
         return err;
     }
+    return ESP_OK;
+}
+
+esp_err_t net_wifi_start_setup(const char *ssid, const char *password)
+{
+    wifi_config_t ap_config = {0};
+    esp_err_t err;
+
+    if (ssid == NULL || ssid[0] == '\0') {
+        ESP_LOGE(TAG, "no setup network name");
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (password == NULL || strlen(password) < 8) {
+        ESP_LOGE(TAG, "the setup credentials are invalid");
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    err = init_stack(true);
+    if (err != ESP_OK) {
+        return err;
+    }
+
+    err = copy_wifi_string(ap_config.ap.ssid, sizeof ap_config.ap.ssid, ssid,
+                           "setup network name");
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = copy_wifi_string(ap_config.ap.password, sizeof ap_config.ap.password,
+                           password, "setup credentials");
+    if (err != ESP_OK) {
+        return err;
+    }
+    ap_config.ap.ssid_len = (uint8_t)strlen(ssid);
+    ap_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    ap_config.ap.channel = 1;
+    ap_config.ap.max_connection = 4;
+
+    s_setup_mode = true;
+    err = esp_wifi_set_mode(WIFI_MODE_APSTA);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "setting access point mode failed: %s", esp_err_to_name(err));
+        return err;
+    }
+
+    err = esp_wifi_set_config(WIFI_IF_AP, &ap_config);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "setting the access point configuration failed: %s",
+                 esp_err_to_name(err));
+        return err;
+    }
+
+    /* The station interface is only there so the scan page can list networks;
+     * it never joins one in setup mode. */
+    err = esp_wifi_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "starting the access point failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    ESP_LOGI(TAG, "setup access point started");
     return ESP_OK;
 }
 

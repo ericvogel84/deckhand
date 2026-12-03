@@ -57,7 +57,7 @@ Latency first (owner priority 2026-12-01, ADR-008), then the rest of M3:
 - [x] T-022 Wi-Fi scan: deck_core JSON + `GET /api/wifi/scan` on the device and the Mac dev server (fake list)
 - [x] T-022b Setup page (one HTML/JS file): Wi-Fi network picked from the scan + password (show/hide), HA URL + token
 - [x] T-023 Setup mode logic (deck_core): password, network name, key texts, keys 1+15 hold detector, boot choice
-- [ ] T-023b ESP32: setup mode wiring: own Wi-Fi network (password shown on the keys), /setup page, hold 1+15 for 5 s
+- [x] T-023b ESP32: setup mode wiring (owner hold test pending): own Wi-Fi network (password shown on the keys), /setup page, hold 1+15 for 5 s
 
 ## Milestone 4: Key look (docs/design, ADR-011) + icons (rough)
 **Demo:** In the settings page, pick a Home Assistant icon (e.g. `mdi:lightbulb`) for any key, optionally one per state

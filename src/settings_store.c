@@ -15,6 +15,7 @@
 #define STORE_NAMESPACE "deckhand"
 #define STORE_KEY_TEXT  "conf"
 #define STORE_KEY_SEED  "seed"
+#define STORE_KEY_SETUP "setup"
 
 /* Long enough for the HTTP reply of an apply to reach the browser first. */
 #define STORE_RESTART_DELAY_US (1 * 1000 * 1000)
@@ -179,6 +180,57 @@ int settings_store_save(const char *text, uint32_t seed_hash)
     return 0;
 }
 
+int settings_store_request_setup(bool on)
+{
+    nvs_handle_t handle;
+    esp_err_t err;
+
+    err = nvs_open(STORE_NAMESPACE, NVS_READWRITE, &handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "opening the settings store failed: %s", esp_err_to_name(err));
+        return -1;
+    }
+
+    err = nvs_set_u8(handle, STORE_KEY_SETUP, on ? 1 : 0);
+    if (err == ESP_OK) {
+        err = nvs_commit(handle);
+    }
+    nvs_close(handle);
+
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "saving the setup request failed: %s", esp_err_to_name(err));
+        return -1;
+    }
+    return 0;
+}
+
+bool settings_store_setup_requested(void)
+{
+    nvs_handle_t handle;
+    uint8_t value = 0;
+    esp_err_t err;
+
+    err = nvs_open(STORE_NAMESPACE, NVS_READONLY, &handle);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        return false;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "opening the settings store failed: %s", esp_err_to_name(err));
+        return false;
+    }
+
+    err = nvs_get_u8(handle, STORE_KEY_SETUP, &value);
+    nvs_close(handle);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        return false;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "reading the setup request failed: %s", esp_err_to_name(err));
+        return false;
+    }
+    return value != 0;
+}
+
 static void restart_timer_cb(void *arg)
 {
     (void)arg;
@@ -230,6 +282,10 @@ int settings_store_apply(const deck_config_t *cfg)
         return -1;
     }
     if (settings_store_save(s_apply_text, seed_hash) != 0) {
+        return -1;
+    }
+    /* Saved for good: the next boot belongs on the home network, not in setup mode. */
+    if (settings_store_request_setup(false) != 0) {
         return -1;
     }
     if (schedule_restart() != 0) {

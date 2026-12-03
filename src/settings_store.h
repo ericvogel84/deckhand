@@ -1,6 +1,7 @@
 #ifndef SETTINGS_STORE_H
 #define SETTINGS_STORE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -29,8 +30,16 @@ int settings_store_save(const char *text, uint32_t seed_hash);
 
 /* For T-021: format cfg (deck_config_format), save it keeping the current seed hash, then restart the
  * device ~1 s later (esp_timer one-shot -> esp_restart) so the HTTP reply can go out first.
- * 0 if saved and the restart is scheduled; -1 on any error (nothing restarts). */
+ * Also clears the "setup requested" flag. 0 if saved and the restart is scheduled;
+ * -1 on any error (nothing restarts). */
 int settings_store_apply(const deck_config_t *cfg);
+
+/* T-023b: the "setup requested" flag (key hold 1+15). Stored as NVS u8 "setup" in the deckhand
+ * namespace and committed. 0 on success, -1 on error (logged). */
+int settings_store_request_setup(bool on);
+
+/* T-023b: true only when the flag is present and set; false when missing or unreadable. */
+bool settings_store_setup_requested(void);
 
 #ifdef __cplusplus
 }

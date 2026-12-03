@@ -14,6 +14,9 @@
 #include "freertos/task.h"
 
 #include "esp_log.h"
+#include "esp_mac.h"
+#include "esp_random.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 
 #include "board_otg.h"
@@ -28,6 +31,7 @@
 #include "press_timing.h"
 #include "settings_plan.h"
 #include "settings_store.h"
+#include "setup_mode.h"
 #include "streamdeck.h"
 #include "web_server.h"
 
@@ -58,6 +62,12 @@ extern const char deckhand_conf_text[];
 static sd_draw_buf_t g_draw_buf;
 
 static deck_config_t g_config;
+
+/* Setup mode (T-023b): the access point's identity and what the keys show. */
+static bool g_setup_mode;
+static char g_setup_ssid[SETUP_SSID_MAX];
+static char g_setup_password[SETUP_PASSWORD_LEN + 1];
+static char g_setup_keys[SD_KEY_COUNT][SETUP_KEY_TEXT_MAX];
 
 /* Settings read from NVS; kept off app_main's small stack. */
 static char g_saved_text[CFG_TEXT_MAX];
@@ -130,16 +140,22 @@ static int configure_deck(void)
     return 0;
 }
 
-static int draw_setup_error(void)
+/* Setup mode shows the network name, the password and the address on the keys. */
+static int draw_setup_screen(void)
 {
+    rgb_t blue = {0, 40, 90};
+    rgb_t amber = {150, 90, 0};
     rgb_t black = {0, 0, 0};
-    rgb_t red = {120, 0, 0};
 
-    if (draw_key(0, red, "SETUP\nERROR") != 0) {
-        return -1;
-    }
-    for (uint8_t key = 1; key < SD_KEY_COUNT; key++) {
-        if (draw_key(key, black, NULL) != 0) {
+    for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        const char *label = g_setup_keys[key][0] != '\0' ? g_setup_keys[key] : NULL;
+        rgb_t bg = black;
+
+        if (label != NULL) {
+            /* Keys 7 and 8 show the password half each. */
+            bg = (key == 6 || key == 7) ? amber : blue;
+        }
+        if (draw_key(key, bg, label) != 0) {
             return -1;
         }
     }
@@ -245,36 +261,70 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
     memcpy(prev, cur, sizeof(bool) * SD_KEY_COUNT);
 }
 
+/* Keys 1+15 held together for 5 s: request setup mode (or cancel it) and restart.
+ * Only restarts once the flag is safely stored. */
+static void handle_setup_hold(bool setup_mode, bool settings_ok)
+{
+    if (!setup_mode) {
+        if (settings_store_request_setup(true) != 0) {
+            ESP_LOGE(TAG, "could not save the setup request");
+            return;
+        }
+        ESP_LOGI(TAG, "setup requested");
+        esp_restart();
+        return;
+    }
+
+    if (!settings_ok) {
+        /* Nothing usable to go back to. */
+        return;
+    }
+    if (settings_store_request_setup(false) != 0) {
+        ESP_LOGE(TAG, "could not clear the setup request");
+        return;
+    }
+    ESP_LOGI(TAG, "setup cancelled");
+    esp_restart();
+}
+
 /* Runs the deck loop on a connected deck. Returns 0 when the deck disconnects, -1 on error. */
-static int run_deck(bool settings_ok)
+static int run_deck(bool settings_ok, bool setup_mode)
 {
     bool prev[SD_KEY_COUNT] = {false};
+    bool cur[SD_KEY_COUNT] = {false};
     key_look_t last[SD_KEY_COUNT];
+    setup_hold_t hold;
     bool overcurrent = false;
 
     memset(last, 0, sizeof last);
+    setup_hold_init(&hold);
 
     if (configure_deck() != 0) {
         return -1;
     }
 
-    if (settings_ok) {
-        /* After a (re)connect, draw every key from the current state. */
-        if (draw_current_looks(last, false, true) != 0) {
+    if (setup_mode) {
+        if (draw_setup_screen() != 0) {
             return -1;
         }
-    } else if (draw_setup_error() != 0) {
+    } else if (draw_current_looks(last, false, true) != 0) {
+        /* After a (re)connect, draw every key from the current state. */
         return -1;
     }
 
     for (;;) {
-        bool cur[SD_KEY_COUNT];
+        bool got_keys = deck_usb_next_keys(cur, APP_KEY_WAIT_TICKS);
 
-        if (deck_usb_next_keys(cur, APP_KEY_WAIT_TICKS)) {
+        if (got_keys && !setup_mode) {
             handle_press_events(cur, prev, settings_ok);
         }
 
-        if (settings_ok && draw_current_looks(last, true, false) != 0) {
+        /* The hold completes with no new key event, so check it every pass. */
+        if (setup_hold_update(&hold, cur, now_ms())) {
+            handle_setup_hold(setup_mode, settings_ok);
+        }
+
+        if (!setup_mode && draw_current_looks(last, true, false) != 0) {
             return -1;
         }
 
@@ -669,6 +719,50 @@ static bool load_settings(void)
     return true;
 }
 
+/* T-023b: own Wi-Fi network, keys show how to join, the setup page is served there.
+ * Without usable settings the server starts from a zeroed config so the page's
+ * POST builds a fresh one instead of patching stale values. */
+static void start_setup_mode(bool settings_ok)
+{
+    uint8_t random[SETUP_PASSWORD_LEN];
+    uint8_t mac[6];
+    esp_err_t err;
+
+    esp_fill_random(random, sizeof random);
+    if (setup_password(random, sizeof random, g_setup_password,
+                       sizeof g_setup_password) != 0) {
+        ESP_LOGE(TAG, "could not make the setup key");
+    }
+
+    err = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "reading the Wi-Fi MAC failed: %s", esp_err_to_name(err));
+    } else if (setup_ssid(mac, g_setup_ssid, sizeof g_setup_ssid) != 0) {
+        ESP_LOGE(TAG, "could not make the setup network name");
+    }
+
+    if (setup_key_texts(g_setup_ssid, g_setup_password, g_setup_keys) != 0) {
+        ESP_LOGE(TAG, "could not make the setup key texts");
+    }
+
+    err = net_wifi_start_setup(g_setup_ssid, g_setup_password);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the setup network did not start: %s", esp_err_to_name(err));
+    }
+
+    if (!settings_ok) {
+        memset(&g_config, 0, sizeof g_config);
+    }
+
+    web_server_set_setup_mode(true);
+    if (web_server_start(&g_config) != 0) {
+        ESP_LOGE(TAG, "starting the web server failed");
+    }
+
+    /* Never log the password: it is only shown on the keys. */
+    ESP_LOGI(TAG, "setup mode: join %s", g_setup_ssid);
+}
+
 void app_main(void)
 {
     char banner[64];
@@ -689,7 +783,12 @@ void app_main(void)
     }
 
     bool settings_ok = load_settings();
-    if (settings_ok) {
+    g_setup_mode = setup_needed(settings_ok, g_config.wifi_ssid,
+                                settings_store_setup_requested());
+
+    if (g_setup_mode) {
+        start_setup_mode(settings_ok);
+    } else if (settings_ok) {
         esp_err_t wifi_err = net_wifi_start(g_config.wifi_ssid, g_config.wifi_password);
 
         if (wifi_err != ESP_OK) {
@@ -736,7 +835,7 @@ void app_main(void)
             continue;
         }
 
-        if (run_deck(settings_ok) != 0) {
+        if (run_deck(settings_ok, g_setup_mode) != 0) {
             vTaskDelay(pdMS_TO_TICKS(APP_RETRY_DELAY_MS));
         }
     }

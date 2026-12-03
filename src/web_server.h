@@ -1,6 +1,8 @@
 #ifndef WEB_SERVER_H
 #define WEB_SERVER_H
 
+#include <stdbool.h>
+
 #include "deck_config.h"
 
 #ifdef __cplusplus
@@ -27,6 +29,10 @@ extern "C" {
  * Returns 0 when serving, -1 if the server could not start (logged).
  */
 int web_server_start(const deck_config_t *config);
+
+/* T-023b: call before web_server_start(). In setup mode GET / answers 302 Found
+ * with Location: /setup; every other route stays as it is. */
+void web_server_set_setup_mode(bool on);
 
 #ifdef __cplusplus
 }

@@ -67,6 +67,8 @@ static web_wifi_net_t s_scan_nets[WEB_SCAN_MAX];
 
 static bool s_running;
 static bool s_url_logged;
+/* Setup mode: GET / redirects to the setup page. Set before start. */
+static bool s_setup_mode;
 
 /* ---------- responses ---------- */
 
@@ -74,6 +76,7 @@ static const char *status_text(int code)
 {
     switch (code) {
     case 200: return "OK";
+    case 302: return "Found";
     case 400: return "Bad Request";
     case 404: return "Not Found";
     case 405: return "Method Not Allowed";
@@ -177,6 +180,26 @@ static void send_errorf(httpd_req_t *req, int code, const char *fmt, ...)
     va_end(args);
 
     send_error(req, code, s_message);
+}
+
+/* Setup mode: there are no settings to show yet, so send the browser to /setup. */
+static void redirect_to_setup(httpd_req_t *req)
+{
+    char status[64];
+    int written = snprintf(status, sizeof status, "%d %s", 302, status_text(302));
+
+    if (written < 0 || (size_t)written >= sizeof status) {
+        ESP_LOGE(TAG, "the status line for %d is too long", 302);
+        (void)httpd_resp_send_500(req);
+        return;
+    }
+    if (httpd_resp_set_status(req, status) != ESP_OK ||
+        httpd_resp_set_hdr(req, "Location", "/setup") != ESP_OK) {
+        ESP_LOGW(TAG, "setting the redirect headers failed");
+    }
+    if (httpd_resp_send(req, NULL, 0) != ESP_OK) {
+        ESP_LOGW(TAG, "sending the redirect failed");
+    }
 }
 
 /* ---------- routing helpers ---------- */
@@ -580,6 +603,8 @@ static esp_err_t handle_request(httpd_req_t *req)
     if (uri_is(req, "/")) {
         if (req->method != HTTP_GET) {
             send_error(req, 405, "method not allowed");
+        } else if (s_setup_mode) {
+            redirect_to_setup(req);
         } else {
             serve_page(req);
         }
@@ -678,7 +703,9 @@ static void on_ip_event(void *arg, esp_event_base_t base, int32_t id, void *data
 
 static void log_url_if_set(void)
 {
-    esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    /* Setup mode serves on the access point, whose default IP is 192.168.4.1. */
+    const char *ifkey = s_setup_mode ? "WIFI_AP_DEF" : "WIFI_STA_DEF";
+    esp_netif_t *netif = esp_netif_get_handle_from_ifkey(ifkey);
     esp_netif_ip_info_t info;
 
     if (netif == NULL) {
@@ -689,6 +716,11 @@ static void log_url_if_set(void)
     }
     log_url(&info.ip);
     s_url_logged = true;
+}
+
+void web_server_set_setup_mode(bool on)
+{
+    s_setup_mode = on;
 }
 
 int web_server_start(const deck_config_t *config)
