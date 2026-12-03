@@ -130,12 +130,19 @@ static bool find_theme(span_t value, key_theme_id_t *theme)
 static int set_theme(span_t value, deck_config_t *cfg, char *err, size_t err_size,
                      unsigned line_no)
 {
+    if (span_equals(value, "auto")) {
+        cfg->theme = KEY_THEME_RISO_PAPER;
+        cfg->theme_auto = true;
+        return 0;
+    }
+
     key_theme_id_t theme;
 
     if (!find_theme(value, &theme)) {
-        return line_error(err, err_size, line_no, "theme must be north-woods or riso-paper");
+        return line_error(err, err_size, line_no, "theme must be riso-paper, north-woods or auto");
     }
     cfg->theme = theme;
+    cfg->theme_auto = false;
     return 0;
 }
 
@@ -291,6 +298,8 @@ int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t er
     }
 
     memset(cfg, 0, sizeof *cfg);
+    cfg->theme = KEY_THEME_RISO_PAPER; /* T-031: Riso Paper is the default look */
+    cfg->theme_auto = false;
 
     bool seen_key[SD_KEY_COUNT] = {false};
     unsigned line_no = 0;
@@ -319,6 +328,20 @@ int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t er
         return set_error(err, err_size, "missing ha_token");
     }
     return 0;
+}
+
+key_theme_id_t deck_theme_for_sun(const deck_config_t *cfg, const char *sun_state)
+{
+    if (cfg == NULL) {
+        return KEY_THEME_RISO_PAPER;
+    }
+    if (!cfg->theme_auto) {
+        return cfg->theme;
+    }
+    if (sun_state != NULL && strcmp(sun_state, "below_horizon") == 0) {
+        return KEY_THEME_NORTH_WOODS;
+    }
+    return KEY_THEME_RISO_PAPER;
 }
 
 const char *key_kind_name(key_kind_t kind)
@@ -522,7 +545,9 @@ int deck_config_format(const deck_config_t *cfg, char *out, size_t size)
     if (cfg->wifi_password[0] != '\0') {
         put_setting(&writer, "wifi_password", cfg->wifi_password);
     }
-    if (cfg->theme != KEY_THEME_NORTH_WOODS) {
+    if (cfg->theme_auto) {
+        put_setting(&writer, "theme", "auto");
+    } else if (cfg->theme != KEY_THEME_RISO_PAPER) {
         put_setting(&writer, "theme", key_theme(cfg->theme)->id);
     }
 

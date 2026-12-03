@@ -1,6 +1,7 @@
 #ifndef DECK_CONFIG_H
 #define DECK_CONFIG_H
 
+#include <stdbool.h>
 #include <stddef.h>
 
 #include "key_assets.h"
@@ -38,7 +39,8 @@ typedef struct {
     char ha_token[CFG_TOKEN_MAX];
     char wifi_ssid[CFG_SSID_MAX];
     char wifi_password[CFG_PASSWORD_MAX];
-    key_theme_id_t theme;           /* 0 (a zeroed config) is KEY_THEME_NORTH_WOODS */
+    key_theme_id_t theme;           /* 0 (a zeroed config) is KEY_THEME_RISO_PAPER, the default */
+    bool theme_auto;                /* follow the sun (T-031); theme is then ignored */
     key_def_t keys[SD_KEY_COUNT];   /* keys[0] is "key1" (top-left) */
 } deck_config_t;
 
@@ -51,8 +53,9 @@ typedef struct {
  * Settings: ha_url, ha_token, wifi_ssid, wifi_password, theme, key1 .. key15.
  * A key value is "<kind> <entity_id> [label]", where label is the rest of
  * the value. ha_url must start with http:// or https://; trailing '/' are
- * stripped. theme is "north-woods" (the default when missing) or
- * "riso-paper". Keys not mentioned stay KEY_NONE with empty strings.
+ * stripped. theme is "riso-paper" (the default when missing), "north-woods"
+ * or "auto" (follow the sun). Keys not mentioned stay KEY_NONE with empty
+ * strings.
  *
  * cfg is zeroed at the start, so a failed parse leaves a partial config.
  * Returns 0 on success. Returns -1 on the first problem; if err is non-NULL
@@ -70,6 +73,13 @@ int deck_config_parse(const char *text, deck_config_t *cfg, char *err, size_t er
  * Strings that are empty are left out, and so are KEY_NONE keys.
  */
 int deck_config_format(const deck_config_t *cfg, char *out, size_t size);
+
+/*
+ * The theme to draw with: cfg's fixed theme, or with theme_auto: North Woods
+ * when sun_state is exactly "below_horizon", else Riso Paper (also for NULL,
+ * "", "unavailable", "above_horizon"). NULL cfg -> Riso Paper.
+ */
+key_theme_id_t deck_theme_for_sun(const deck_config_t *cfg, const char *sun_state);
 
 /*
  * The config-file word for kind ("sensor", "light", ...), or "none" for

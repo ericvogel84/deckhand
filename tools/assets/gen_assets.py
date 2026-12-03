@@ -52,7 +52,7 @@ ROLE_ENUM = {
     "media": "KEY_ROLE_MEDIA",
     "neutral": "KEY_ROLE_NEUTRAL",
 }
-THEME_ORDER = ["north-woods", "riso-paper"]
+THEME_ORDER = ["riso-paper", "north-woods"]  # matches key_theme_id_t: Riso Paper (the default) is 0
 THEME_ENUM = {
     "north-woods": "KEY_THEME_NORTH_WOODS",
     "riso-paper": "KEY_THEME_RISO_PAPER",

@@ -5,27 +5,6 @@
 /* Themes, in key_theme_id_t order (from docs/design/tokens.json). */
 const key_theme_t key_assets_themes[] = {
     {
-        .id = "north-woods",
-        .name = "North Woods",
-        .ground = {0x0B, 0x11, 0x0F},
-        .tile = {0x22, 0x30, 0x2B},
-        .ink = {0xED, 0xE6, 0xD3},
-        .role = {
-            [KEY_ROLE_ENERGY] = {0x8B, 0xD1, 0x7C},
-            [KEY_ROLE_LIGHT] = {0xF2, 0xC1, 0x4E},
-            [KEY_ROLE_ALERT] = {0xF0, 0x6A, 0x57},
-            [KEY_ROLE_MEDIA] = {0x7C, 0xC6, 0xEE},
-            [KEY_ROLE_NEUTRAL] = {0xAE, 0xBB, 0xB4},
-        },
-        .on_role = {
-            [KEY_ROLE_ENERGY] = {0x0B, 0x11, 0x0F},
-            [KEY_ROLE_LIGHT] = {0x0B, 0x11, 0x0F},
-            [KEY_ROLE_ALERT] = {0x0B, 0x11, 0x0F},
-            [KEY_ROLE_MEDIA] = {0x0B, 0x11, 0x0F},
-            [KEY_ROLE_NEUTRAL] = {0x0B, 0x11, 0x0F},
-        },
-    },
-    {
         .id = "riso-paper",
         .name = "Riso Paper",
         .ground = {0xF2, 0xEC, 0xDF},
@@ -44,6 +23,27 @@ const key_theme_t key_assets_themes[] = {
             [KEY_ROLE_ALERT] = {0xFF, 0xFD, 0xF7},
             [KEY_ROLE_MEDIA] = {0xFF, 0xFD, 0xF7},
             [KEY_ROLE_NEUTRAL] = {0xFF, 0xFD, 0xF7},
+        },
+    },
+    {
+        .id = "north-woods",
+        .name = "North Woods",
+        .ground = {0x0B, 0x11, 0x0F},
+        .tile = {0x22, 0x30, 0x2B},
+        .ink = {0xED, 0xE6, 0xD3},
+        .role = {
+            [KEY_ROLE_ENERGY] = {0x8B, 0xD1, 0x7C},
+            [KEY_ROLE_LIGHT] = {0xF2, 0xC1, 0x4E},
+            [KEY_ROLE_ALERT] = {0xF0, 0x6A, 0x57},
+            [KEY_ROLE_MEDIA] = {0x7C, 0xC6, 0xEE},
+            [KEY_ROLE_NEUTRAL] = {0xAE, 0xBB, 0xB4},
+        },
+        .on_role = {
+            [KEY_ROLE_ENERGY] = {0x0B, 0x11, 0x0F},
+            [KEY_ROLE_LIGHT] = {0x0B, 0x11, 0x0F},
+            [KEY_ROLE_ALERT] = {0x0B, 0x11, 0x0F},
+            [KEY_ROLE_MEDIA] = {0x0B, 0x11, 0x0F},
+            [KEY_ROLE_NEUTRAL] = {0x0B, 0x11, 0x0F},
         },
     },
 };

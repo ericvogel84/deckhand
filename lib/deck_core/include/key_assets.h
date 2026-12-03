@@ -21,8 +21,8 @@ typedef enum {
 } key_role_t;
 
 typedef enum {
+    KEY_THEME_RISO_PAPER,    /* first: a zeroed config gets the default look (T-031) */
     KEY_THEME_NORTH_WOODS,
-    KEY_THEME_RISO_PAPER,
     KEY_THEME_COUNT
 } key_theme_id_t;
 

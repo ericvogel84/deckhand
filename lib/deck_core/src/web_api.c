@@ -157,7 +157,7 @@ static cJSON *config_to_cjson(const deck_config_t *cfg)
               cJSON_AddStringToObject(root, "wifi_ssid", cfg->wifi_ssid) != NULL &&
               cJSON_AddBoolToObject(root, "wifi_password_set", cfg->wifi_password[0] != '\0') !=
                   NULL &&
-              cJSON_AddStringToObject(root, "theme", theme->id) != NULL;
+              cJSON_AddStringToObject(root, "theme", cfg->theme_auto ? "auto" : theme->id) != NULL;
 
     if (ok) {
         keys = cJSON_AddArrayToObject(root, "keys");
@@ -235,6 +235,7 @@ static void copy_config(const deck_config_t *src, deck_config_t *dst)
     copy_text(dst->wifi_ssid, sizeof dst->wifi_ssid, src->wifi_ssid);
     copy_text(dst->wifi_password, sizeof dst->wifi_password, src->wifi_password);
     dst->theme = src->theme;
+    dst->theme_auto = src->theme_auto;
 
     for (size_t i = 0; i < SD_KEY_COUNT; i++) {
         dst->keys[i].kind = src->keys[i].kind;
@@ -343,13 +344,23 @@ static int apply_theme(const cJSON *object, deck_config_t *cfg, char *err, size_
         return 0;
     }
 
-    key_theme_id_t theme;
-    if (cJSON_IsString(item) && item->valuestring != NULL &&
-        theme_id_from_name(trim(item->valuestring), &theme)) {
-        cfg->theme = theme;
-        return 0;
+    if (cJSON_IsString(item) && item->valuestring != NULL) {
+        span_t value = trim(item->valuestring);
+
+        if (span_equals(value, "auto")) {
+            cfg->theme = KEY_THEME_RISO_PAPER;
+            cfg->theme_auto = true;
+            return 0;
+        }
+
+        key_theme_id_t theme;
+        if (theme_id_from_name(value, &theme)) {
+            cfg->theme = theme;
+            cfg->theme_auto = false;
+            return 0;
+        }
     }
-    return fail(err, err_size, "theme must be north-woods or riso-paper");
+    return fail(err, err_size, "theme must be riso-paper, north-woods or auto");
 }
 
 /* An input buffer big enough for the longest kind word ("media_play_pause"). */

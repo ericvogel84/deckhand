@@ -245,7 +245,7 @@
     if (password !== '') {
       payload.wifi_password = password;
     }
-    if (theme === 'north-woods' || theme === 'riso-paper') {
+    if (theme === 'north-woods' || theme === 'riso-paper' || theme === 'auto') {
       payload.theme = theme;
     }
 
@@ -313,8 +313,8 @@
     }
 
     /* A missing theme means the default, so an old config does not look dirty. */
-    var savedTheme = trimText(base.theme) === '' ? 'north-woods' : trimText(base.theme);
-    var draftTheme = trimText(draft.theme) === '' ? 'north-woods' : trimText(draft.theme);
+    var savedTheme = trimText(base.theme) === '' ? 'riso-paper' : trimText(base.theme);
+    var draftTheme = trimText(draft.theme) === '' ? 'riso-paper' : trimText(draft.theme);
 
     if (savedTheme !== draftTheme) {
       return true;

@@ -326,11 +326,13 @@
   <div class="field">
     <label for="theme">Theme</label>
     <select id="theme">
-      <option value="north-woods">North Woods (dark)</option>
       <option value="riso-paper">Riso Paper (light)</option>
+      <option value="north-woods">North Woods (dark)</option>
+      <option value="auto">Automatic (light by day, dark after sunset)</option>
     </select>
   </div>
-  <p class="muted">The deck uses the new look after it restarts.</p>
+  <p class="muted">The deck uses the new look after it restarts.
+    Automatic follows Home Assistant's sun (sun.sun).</p>
 </section>
 
 <noscript><p class="notice">deckhand needs JavaScript to edit the settings.</p></noscript>
@@ -343,6 +345,7 @@
   var S = window.DeckSettings;
   var KEY_COUNT = 15;
   var SEARCH_LIMIT = 50;
+  var THEMES = ['riso-paper', 'north-woods', 'auto'];
   var ENTITY_PLACEHOLDER = 'Search by name or id';
 
   var el = {};
@@ -365,6 +368,11 @@
 
   function trimText(text) {
     return text == null ? '' : String(text).replace(/^\s+|\s+$/g, '');
+  }
+
+  /* The saved theme when it is one of the three choices, else the default. */
+  function themeChoice(value) {
+    return THEMES.indexOf(value) >= 0 ? value : 'riso-paper';
   }
 
   /* Set an input's text without losing the caret when nothing changes. */
@@ -874,7 +882,7 @@
 
     setInputValue(el.haUrl, source.ha_url);
     setInputValue(el.wifiSsid, source.wifi_ssid);
-    el.theme.value = source.theme === 'riso-paper' ? 'riso-paper' : 'north-woods';
+    el.theme.value = themeChoice(source.theme);
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
     el.haToken.placeholder = source.ha_token_set ? 'saved, leave blank to keep' : 'required';
@@ -982,9 +990,7 @@
 
     setInputValue(el.haUrl, savedForm == null ? '' : savedForm.ha_url);
     setInputValue(el.wifiSsid, savedForm == null ? '' : savedForm.wifi_ssid);
-    el.theme.value = savedForm != null && savedForm.theme === 'riso-paper'
-      ? 'riso-paper'
-      : 'north-woods';
+    el.theme.value = themeChoice(savedForm == null ? '' : savedForm.theme);
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
     el.testResult.textContent = '';
