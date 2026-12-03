@@ -22,6 +22,11 @@ STATES = {
                   "attributes": {"friendly_name": "Shed"}},
     "media_player.kitchen": {"entity_id": "media_player.kitchen", "state": "playing",
                              "attributes": {"friendly_name": "Kitchen Speaker"}},
+    # T-039b: a closed garage door (asks before opening) and an open blind.
+    "cover.garage_door": {"entity_id": "cover.garage_door", "state": "closed",
+                          "attributes": {"friendly_name": "Garage Door", "device_class": "garage"}},
+    "cover.blind": {"entity_id": "cover.blind", "state": "open",
+                    "attributes": {"friendly_name": "Blind", "device_class": "blind"}},
 }
 
 
