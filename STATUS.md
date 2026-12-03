@@ -10,9 +10,9 @@ low-effort ones early; tech lead picks the order; keep going unless feedback is 
 - M3 accepted (setup hold test). M4: T-028..T-031b, T-033 (ADR-012 flash layout, 1.36 -> 1.13 MB), T-032 label
   "will be cut off" hint (width table generated from deck_core's fonts: `bash tools/label_widths/run.sh [--check]`).
 - M5: T-035/T-035b switch + run kinds, T-036 drag and drop + Copy/Paste/Clear on the key grid, T-037a device_class,
-  T-037b status keys (doors, motion, people), T-038 HA name fills the label. All flashed; board boots, ws subscribes,
-  page served identical. Firmware 1.17 MB of a 3.4 MB slot.
-- Owner has NOT yet pressed a switch/run key or seen status keys on the real deck (previews sent).
+  T-037b status keys (doors, motion, people), T-038 HA name fills the label, T-039/T-039b cover keys (garage asks
+  before opening). All flashed; board boots, ws subscribes, page served identical. Firmware ~1.2 MB of a 3.4 MB slot.
+- Owner has NOT yet pressed a switch/run/cover key or seen status keys on the real deck (previews sent).
 
 ## Board access (tech lead can flash/read directly, owner granted full access)
 - Wiring: Mac -> USB_DEV (power), Mac -> Micro-USB (UART: flash + log), deck -> USB_HOST.
@@ -22,8 +22,9 @@ low-effort ones early; tech lead picks the order; keep going unless feedback is 
 - esptool: `~/.platformio/packages/tool-esptool/esptool` (native binary).
 
 ## Next up
-1. T-039 "Everything locked?" key (roadmap #3): green when every chosen lock is locked, press locks all.
-2. Medium device kinds: cover (garage door / blinds, confirm press), then alarm panel, vacuum.
+1. Roadmap #4 Sonos album art on the play key (measure RAM first: stream-decode HA's media_player_proxy JPEG).
+2. Roadmap #3 "Everything locked?": ask the owner: an HA lock group on a normal lock key (no firmware) vs a
+   deck-native "all locks" key. Then alarm panel, vacuum kinds.
 3. T-034 Riso Paper colors: owner picks from the swatch firmware (worktree `~/.cache/deckhand-swatch`, build dir
    `~/.cache/pio-build/deckhand-swatch`; owner reports 1-5 orange, A-E cream), then flash the normal build back.
 4. Roadmap #1 install from the browser needs hosting (outward-facing: ask first). #4 Sonos album art, #5 tap/hold
@@ -42,7 +43,7 @@ low-effort ones early; tech lead picks the order; keep going unless feedback is 
 - **Start Claude from `deckhand/`**. Keep commands simple; prefer Edit/Write over shell/python edits of files.
 - Real settings: `~/.config/deckhand/deckhand.conf` (outside repo, mode 600, developer agents denied).
 - Mac bench: quit the Elgato app, `bash tools/bench/build_ha.sh && ~/.cache/deckhand-bench/ha_bench`.
-- Tests: `pio test -e native` (340), `node --test tests/web/` (56), `bash tests/webdev/run.sh` (41),
+- Tests: `pio test -e native` (351), `node --test tests/web/` (59), `bash tests/webdev/run.sh` (44),
   `bash tests/web/page.sh` (17), web glue: `label_fit_glue.sh`, `key_moves_glue.sh`; firmware glue in
   `tests/firmware/` (size_check.sh, sun_glue.sh, theme_glue.sh).
 - Key kinds: one table in deck_config.c (word + allowed domains); add icons in gen_assets.py ICONS (append) and
