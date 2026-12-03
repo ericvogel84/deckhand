@@ -55,9 +55,8 @@ on owner decisions (labels, units, auto theme, gap looks).
 
 ## Risks / lessons
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
-- **Stale embedded page:** after any `web/` change, firmware builds can keep the old page. Before flashing:
-  `rm -rf $PLATFORMIO_BUILD_DIR/esp32s3/.cmake/api/v1/reply && touch src/CMakeLists.txt`, then `cmp` the served
-  page. Fix properly (make the generated .S depend on web/ files) in a small ticket.
+- Stale embedded page: fixed by `tools/pio_web_refresh.py` (pre-build hook reconfigures when web/ or the settings
+  file is newer than the cached CMake reply). Still `cmp` the served page after flashing web/ changes.
 - macOS bash 3.2; builds in ~/.cache; ESP-IDF 6.1.1; new managed components only download on reconfigure (touch CMake).
 - Test shared code the way each caller uses it (T-019e: probe waited 250 ms, bench 0 ms; only the bench broke).
 - Review time math across module boundaries: one clock (width + source) per module pair.
