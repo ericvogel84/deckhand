@@ -538,6 +538,56 @@
     return { px: last.px, fits: false, shown: chars.slice(0, cut).join('') };
   }
 
+  /* ---------- labels from Home Assistant names (T-038) ---------- */
+
+  /* Tidy a name: trim, and collapse runs of whitespace to one space. */
+  function tidyName(text) {
+    return trimText(text).replace(/\s+/g, ' ');
+  }
+
+  /*
+   * A label for a key from the entity's Home Assistant name, shortened to fit
+   * the key. Names that do not exist (HA fell back to the id) suggest nothing.
+   * Mixed case is kept: it is narrower than capitals and fits more letters.
+   */
+  function suggestLabel(name, id) {
+    if (name == null) {
+      return '';
+    }
+
+    var text = tidyName(name);
+
+    if (text === '' || text === trimText(id)) {
+      return '';
+    }
+
+    var words = text.split(' ');
+
+    while (words.length > 1 &&
+           (text.length > LABEL_MAX || !labelFit(text).fits)) {
+      words.pop();
+      text = words.join(' ');
+    }
+
+    if (text.length > LABEL_MAX) {
+      text = text.slice(0, LABEL_MAX);
+    }
+    return text;
+  }
+
+  /*
+   * The label an entity pick should put in the box: only an empty label or the
+   * one suggested last time, so a label the owner typed is never overwritten.
+   */
+  function nextLabel(currentLabel, lastSuggested, name, id) {
+    var current = trimText(currentLabel);
+
+    if (current === '' || (lastSuggested !== '' && current === lastSuggested)) {
+      return suggestLabel(name, id);
+    }
+    return currentLabel;
+  }
+
   /* ---------- moving, copying and clearing keys (T-036) ---------- */
 
   function isEmptyKey(key) {
@@ -624,6 +674,8 @@
     suggestQuery: suggestQuery,
     tileTitle: tileTitle,
     labelFit: labelFit,
+    suggestLabel: suggestLabel,
+    nextLabel: nextLabel,
     validateKey: validateKey,
     buildSavePayload: buildSavePayload,
     canPress: canPress,

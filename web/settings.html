@@ -394,6 +394,7 @@
   var el = {};
   var entities = [];
   var draft = [];
+  var suggestedLabels = [];
   var selected = 0;
   var savedForm = null;
   var saving = false;
@@ -413,6 +414,14 @@
 
   function emptyKey() {
     return { kind: 'none', entity_id: '', label: '' };
+  }
+
+  /* Forget what each key's label was last suggested from (T-038). */
+  function resetSuggestedLabels() {
+    suggestedLabels = [];
+    for (var i = 0; i < KEY_COUNT; i++) {
+      suggestedLabels.push('');
+    }
   }
 
   function trimText(text) {
@@ -754,6 +763,8 @@
   function applyKeys(keys, index) {
     draft = keys;
     selected = index;
+    /* Keys may have moved: a label suggestion no longer belongs to its slot. */
+    resetSuggestedLabels();
     el.testResult.textContent = '';
     renderAll();
   }
@@ -1093,9 +1104,19 @@
       return;
     }
 
-    draft[selected].entity_id = entry.id;
+    var key = draft[selected];
+    var last = suggestedLabels[selected] || '';
+    var next = S.nextLabel(key.label, last, entry.name, entry.id);
+
+    key.entity_id = entry.id;
     setInputValue(el.entity, entry.id);
     el.testResult.textContent = '';
+
+    if (next !== key.label) {
+      key.label = next;
+      setInputValue(el.label, next);
+      suggestedLabels[selected] = next;
+    }
     closeSuggestions();
     updateLabelPlaceholder();
     updateTestable();
@@ -1158,6 +1179,7 @@
       }
     }
 
+    resetSuggestedLabels();
     setInputValue(el.haUrl, source.ha_url);
     setInputValue(el.wifiSsid, source.wifi_ssid);
     el.theme.value = themeChoice(source.theme);
@@ -1266,6 +1288,7 @@
       draft.push(keys[i] == null ? emptyKey() : copyKey(keys[i]));
     }
 
+    resetSuggestedLabels();
     setInputValue(el.haUrl, savedForm == null ? '' : savedForm.ha_url);
     setInputValue(el.wifiSsid, savedForm == null ? '' : savedForm.wifi_ssid);
     el.theme.value = themeChoice(savedForm == null ? '' : savedForm.theme);
@@ -1419,6 +1442,7 @@
     for (var i = 0; i < KEY_COUNT; i++) {
       draft.push(emptyKey());
     }
+    resetSuggestedLabels();
 
     buildGrid();
     buildKindOptions();
