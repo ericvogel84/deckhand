@@ -93,6 +93,17 @@ Notes: `deck_core` stays pure C so the app can reuse it (the Mac bench tools alr
 rules for USB/HID access before choosing the app's stack.
 
 ## Parking lot (ideas, not scheduled)
+Owner ideas 2026-12-03 (feasibility notes from the tech lead; RAM, ~240 KB free at boot and no PSRAM, is the limit):
+- **HA Bluetooth proxy (setting, off by default):** speak the ESPHome native API so HA adopts the deck as a proxy;
+  passive first (forward advertisements), active connections later. ~300-500 KB flash, ~60-80 KB RAM; Wi-Fi and
+  BLE share the radio, so measure press latency (ADR-008) with it on.
+- **More device kinds:** cheap (reuse toggle/action): switch, input_boolean, fan on/off, automation on/off, scene,
+  script, button; display only: binary_sensor (door/motion), person, any number sensor. Medium: cover (garage
+  door/blinds: open/close/stop, "opening" look, confirm press), alarm panel (confirm), vacuum (start/dock). Bigger:
+  climate (value key + a -/+/mode mini page; needs pages of keys), weather (value + icon).
+- **Camera key + live view (stretch):** key shows `/api/camera_proxy/<camera>?width=72&height=72` (HA scales the
+  snapshot); tap = whole-deck view: fetch a 360x216 snapshot, decode one key-row band at a time (~80 KB), re-encode
+  15 tiles, send; loop at an estimated 2-5 fps until any key is pressed. Prototype first: it sets the RAM budget.
 - Updates over Wi-Fi (OTA)
 - Live solar sparkline key; weather key; thermostat / fan / cover keys
 - Alerts take over a key (doorbell, washer done, door left open)
