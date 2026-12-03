@@ -155,8 +155,12 @@ static int run_request(const char *url, const char *post_body,
     if (post_body == NULL) {
         rc = esp_http_client_set_method(s_client, HTTP_METHOD_GET);
         if (rc == ESP_OK) {
-            /* Also clears a Content-Type left over from an earlier POST. */
+            /* Also clears a Content-Type left over from an earlier POST;
+             * ESP_ERR_NOT_FOUND just means there was none to clear. */
             rc = esp_http_client_set_post_field(s_client, NULL, 0);
+            if (rc == ESP_ERR_NOT_FOUND) {
+                rc = ESP_OK;
+            }
         }
     } else {
         rc = esp_http_client_set_method(s_client, HTTP_METHOD_POST);

@@ -232,7 +232,8 @@ static int build_uri(const char *ha_url)
     if (len >= sizeof s_uri) {
         return -1;
     }
-    written = snprintf(s_uri, sizeof s_uri, "%.*s%s", (int)len, ha_url, HA_LINK_WS_PATH);
+    /* Caller checked the "http://" prefix: swap it for "ws://". */
+    written = snprintf(s_uri, sizeof s_uri, "ws://%.*s%s", (int)len - 7, ha_url + 7, HA_LINK_WS_PATH);
     if (written < 0 || (size_t)written >= sizeof s_uri) {
         return -1;
     }
