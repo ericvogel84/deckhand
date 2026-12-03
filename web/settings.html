@@ -222,6 +222,7 @@
   button.secondary { background: transparent; }
 
   .muted { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .label-cut { color: var(--warn); }
   .problem { margin: 8px 0 0; color: var(--warn); font-size: 14px; }
 
   .settings-section { max-width: 1100px; margin: 16px auto 24px; }
@@ -277,6 +278,7 @@
       <label for="label">Label</label>
       <input id="label" type="text" maxlength="15" autocomplete="off"
              autocapitalize="characters">
+      <p id="label-fit" class="muted" aria-live="polite"></p>
     </div>
     <div class="row">
       <button id="test" class="action" type="button">Test</button>
@@ -536,6 +538,36 @@
 
   /* ---------- key editor ---------- */
 
+  /*
+   * Say how the deck will draw this key's name while the owner types. A hint
+   * only: a name that does not fit can still be saved (validateKey decides).
+   */
+  function updateLabelFit() {
+    var key = draft[selected] || emptyKey();
+    var title = S.tileTitle(key);
+    var fit = S.labelFit(S.tileTitle(key));
+
+    if (title === '') {
+      el.labelFit.textContent = '';
+      el.labelFit.className = 'muted';
+      el.labelFit.hidden = true;
+      return;
+    }
+
+    el.labelFit.hidden = false;
+    if (!fit.fits) {
+      el.labelFit.className = 'muted label-cut';
+      el.labelFit.textContent = 'Too long: the key will show "' + fit.shown +
+        '". Try a shorter name.';
+    } else if (fit.px === 14) {
+      el.labelFit.className = 'muted';
+      el.labelFit.textContent = 'Fits on the key.';
+    } else {
+      el.labelFit.className = 'muted';
+      el.labelFit.textContent = 'Drawn smaller (' + fit.px + ' px) to fit.';
+    }
+  }
+
   function renderEditor() {
     var key = draft[selected] || emptyKey();
     var problem = S.validateKey(key);
@@ -551,12 +583,14 @@
     el.problem.textContent = problem === null ? '' : problem;
     el.problem.hidden = problem === null;
     closeSuggestions();
+    updateLabelFit();
   }
 
   function updateLabelPlaceholder() {
     var key = draft[selected];
 
     el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
+    updateLabelFit();
   }
 
   function updateProblem() {
@@ -622,6 +656,7 @@
     renderTiles();
     updateProblem();
     updateSaveState();
+    updateLabelFit();
   }
 
   function onClear() {
@@ -1089,6 +1124,7 @@
     el.suggestions = $('suggestions');
     el.entitiesStatus = $('entities-status');
     el.label = $('label');
+    el.labelFit = $('label-fit');
     el.test = $('test');
     el.tryPress = $('try-press');
     el.clear = $('clear');

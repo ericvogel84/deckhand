@@ -416,6 +416,61 @@
     return { ok: true, body: body };
   }
 
+  /*
+   * How the deck draws one line of a title (key_face.c label_font_for +
+   * fit_prefix): the largest label font whose width fits, else the text cut to
+   * the longest prefix that fits at the smallest font. Characters outside the
+   * font are drawn as '?', so they measure as '?'. Counts code points, not
+   * UTF-16 units, so an emoji stays one character.
+   */
+  function labelCharWidth(font, codepoint) {
+    if (codepoint >= 0x20 && codepoint <= 0x7e) {
+      return font.ascii[codepoint - 0x20];
+    }
+    if (codepoint === 0xb0) {
+      return font.degree;
+    }
+    return font.ascii['?'.charCodeAt(0) - 0x20];
+  }
+
+  function labelTextWidth(font, chars) {
+    var total = 0;
+
+    for (var i = 0; i < chars.length; i++) {
+      total += labelCharWidth(font, chars[i].codePointAt(0));
+    }
+    return total;
+  }
+
+  function labelFit(text) {
+    var chars = Array.from(text == null ? '' : String(text));
+    var last = LABEL_FONTS[LABEL_FONTS.length - 1];
+
+    if (chars.length === 0) {
+      return { px: LABEL_FONTS[0].px, fits: true, shown: '' };
+    }
+
+    for (var i = 0; i < LABEL_FONTS.length; i++) {
+      if (labelTextWidth(LABEL_FONTS[i], chars) <= LABEL_MAX_WIDTH) {
+        return { px: LABEL_FONTS[i].px, fits: true, shown: chars.join('') };
+      }
+    }
+
+    var width = 0;
+    var cut = 0;
+
+    while (cut < chars.length) {
+      var next = labelCharWidth(last, chars[cut].codePointAt(0));
+
+      if (width + next > LABEL_MAX_WIDTH) {
+        break;
+      }
+      width += next;
+      cut++;
+    }
+    return { px: last.px, fits: false, shown: chars.slice(0, cut).join('') };
+  }
+
   var api = {
     KINDS: KINDS,
     domainForKind: domainForKind,
@@ -423,6 +478,7 @@
     searchEntities: searchEntities,
     suggestQuery: suggestQuery,
     tileTitle: tileTitle,
+    labelFit: labelFit,
     validateKey: validateKey,
     buildSavePayload: buildSavePayload,
     canPress: canPress,

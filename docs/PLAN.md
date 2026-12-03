@@ -76,7 +76,7 @@ Owner feedback 2026-12-03 (M3 accepted: setup hold test passed; new look checked
 - [x] T-031b ESP32: follow sun.sun for the Automatic theme and redraw every key when it switches
 - [x] T-033 Firmware size (ADR-012): new flash layout (two 3.4 MB app slots + 1 MB storage, settings kept), size build settings; 1.36 MB -> 1.13 MB (tech lead, board-checked)
 - [ ] T-034 Riso Paper colors tuned for the deck's screen (owner: orange looks brown, cream looks gray); swatch picks from the owner, possibly with the designer
-- [ ] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
+- [x] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
