@@ -45,7 +45,8 @@ static void test_sensor_power_in_kw(void) {
     TEST_ASSERT_EQUAL_INT(KEY_FACE_VALUE, lk.kind);
     TEST_ASSERT_EQUAL_INT(KEY_ROLE_ENERGY, lk.role);
     TEST_ASSERT_EQUAL_STRING("4.2", lk.value);
-    TEST_ASSERT_EQUAL_STRING("kW PV", lk.label);
+    TEST_ASSERT_EQUAL_STRING("kW", lk.unit);                    /* T-028: unit on the number */
+    TEST_ASSERT_EQUAL_STRING("PV", lk.label);
     TEST_ASSERT_FALSE(lk.unavailable);
 }
 
@@ -54,12 +55,14 @@ static void test_sensor_number_rules_match_old_look(void) {
     state("18.62", "kWh");
     at(0);
     TEST_ASSERT_EQUAL_STRING("18.6", lk.value);
-    TEST_ASSERT_EQUAL_STRING("kWh DAY", lk.label);
+    TEST_ASSERT_EQUAL_STRING("kWh", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("DAY", lk.label);
     TEST_ASSERT_EQUAL_INT(KEY_ROLE_ENERGY, lk.role);
     state("640", "W");
     at(0);
     TEST_ASSERT_EQUAL_STRING("640", lk.value);
-    TEST_ASSERT_EQUAL_STRING("W DAY", lk.label);
+    TEST_ASSERT_EQUAL_STRING("W", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("DAY", lk.label);
     state("-3", "W");
     at(0);
     TEST_ASSERT_EQUAL_STRING("-3.0", lk.value);
@@ -71,18 +74,41 @@ static void test_sensor_other_unit_is_neutral(void) {
     at(0);
     TEST_ASSERT_EQUAL_INT(KEY_ROLE_NEUTRAL, lk.role);
     TEST_ASSERT_EQUAL_STRING("21.5", lk.value);
-    TEST_ASSERT_EQUAL_STRING("\xC2\xB0" "C DEN", lk.label);
+    TEST_ASSERT_EQUAL_STRING("\xC2\xB0" "C", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("DEN", lk.label);
     state("55", "");
     at(0);
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);
     TEST_ASSERT_EQUAL_STRING("DEN", lk.label);                 /* no unit: just the title */
 }
 
-static void test_sensor_long_label_drops_unit(void) {
+static void test_sensor_long_label_keeps_unit_on_number(void) {
     mk(KEY_SENSOR, "sensor.pv_power", "SOLAR POWER");
     state("4200", "W");
     at(0);
     TEST_ASSERT_EQUAL_STRING("SOLAR POWER", lk.label);
     TEST_ASSERT_EQUAL_STRING("4.2", lk.value);
+    TEST_ASSERT_EQUAL_STRING("kW", lk.unit);
+}
+
+/* T-028: number + unit too wide even at the smallest size: the unit goes back to the label (old rule). */
+static void test_sensor_wide_number_moves_unit_to_label(void) {
+    mk(KEY_SENSOR, "sensor.pv_total", "DAY");
+    state("1234.4", "kWh");
+    at(0);
+    TEST_ASSERT_EQUAL_STRING("1234", lk.value);
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("kWh DAY", lk.label);
+    mk(KEY_SENSOR, "sensor.pv_total", "SOLAR POWER");          /* label too long for the unit too */
+    at(0);
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("SOLAR POWER", lk.label);
+    mk(KEY_SENSOR, "sensor.pv_total", "DAY");                  /* the same number with a narrow unit fits */
+    state("1234.4", "W");
+    at(0);
+    TEST_ASSERT_EQUAL_STRING("1.2", lk.value);
+    TEST_ASSERT_EQUAL_STRING("kW", lk.unit);
+    TEST_ASSERT_EQUAL_STRING("DAY", lk.label);
 }
 
 static void test_sensor_unavailable_and_waiting(void) {
@@ -94,9 +120,11 @@ static void test_sensor_unavailable_and_waiting(void) {
     at(0);
     TEST_ASSERT_TRUE(lk.unavailable);
     TEST_ASSERT_EQUAL_STRING("", lk.value);
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);
     state("unknown", "W");
     at(0);
     TEST_ASSERT_TRUE(lk.unavailable);
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);
 }
 
 static void test_sensor_text_state(void) {
@@ -124,6 +152,7 @@ static void test_light_on_off(void) {
     state("off", "");
     at(0);
     expect(KEY_FACE_TOGGLE, KEY_ROLE_LIGHT, KEY_ICON_LIGHTBULB, false, false, false, "PORCH");
+    TEST_ASSERT_EQUAL_STRING("", lk.unit);                      /* units are for sensor values only */
 }
 
 static void test_light_unavailable_cases(void) {
@@ -285,11 +314,18 @@ static void test_face_from_look(void) {
     TEST_ASSERT_EQUAL_INT(KEY_FACE_VALUE, f.kind);
     TEST_ASSERT_TRUE(f.unavailable);
     TEST_ASSERT_NULL(f.value);
+    TEST_ASSERT_NULL(f.unit);
     TEST_ASSERT_EQUAL_STRING("PV", f.label);
     state("4200", "W");
     at(0);
     key_face_from_look(&lk, &f);
     TEST_ASSERT_EQUAL_STRING("4.2", f.value);
+    TEST_ASSERT_EQUAL_STRING("kW", f.unit);
+    TEST_ASSERT_TRUE(f.unit == lk.unit);                        /* points into the look */
+    state("55", "");
+    at(0);
+    key_face_from_look(&lk, &f);
+    TEST_ASSERT_NULL(f.unit);
     mk(KEY_MEDIA_NEXT, "media_player.den", "");
     def.label[0] = '\0';
     at(0);
@@ -432,7 +468,8 @@ int main(void) {
     RUN_TEST(test_sensor_power_in_kw);
     RUN_TEST(test_sensor_number_rules_match_old_look);
     RUN_TEST(test_sensor_other_unit_is_neutral);
-    RUN_TEST(test_sensor_long_label_drops_unit);
+    RUN_TEST(test_sensor_long_label_keeps_unit_on_number);
+    RUN_TEST(test_sensor_wide_number_moves_unit_to_label);
     RUN_TEST(test_sensor_unavailable_and_waiting);
     RUN_TEST(test_sensor_text_state);
     RUN_TEST(test_sensor_never_flashes);
