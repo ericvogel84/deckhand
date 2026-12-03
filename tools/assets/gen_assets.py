@@ -42,6 +42,10 @@ ICONS = [
     ("motion_sensor_active", "KEY_ICON_MOTION"),
     ("person", "KEY_ICON_PERSON"),
     ("sensors", "KEY_ICON_SENSOR"),
+    ("garage_door", "KEY_ICON_GARAGE"),         # T-039: cover keys
+    ("garage_home", "KEY_ICON_GARAGE_OPEN"),
+    ("blinds_closed", "KEY_ICON_BLINDS"),
+    ("blinds", "KEY_ICON_BLINDS_OPEN"),
 ]
 ICON_SIZES = [36, 44]
 

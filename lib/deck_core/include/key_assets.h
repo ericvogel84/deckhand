@@ -53,6 +53,10 @@ typedef enum {
     KEY_ICON_MOTION,
     KEY_ICON_PERSON,
     KEY_ICON_SENSOR,
+    KEY_ICON_GARAGE,     /* T-039: cover keys */
+    KEY_ICON_GARAGE_OPEN,
+    KEY_ICON_BLINDS,
+    KEY_ICON_BLINDS_OPEN,
     KEY_ICON_COUNT
 } key_icon_t;
 
