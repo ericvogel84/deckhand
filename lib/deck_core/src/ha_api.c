@@ -80,6 +80,24 @@ static void copy_truncated(char *dst, size_t dst_size, const char *src)
     dst[len] = '\0';
 }
 
+static const cJSON *find_attribute(const cJSON *attributes, const char *name)
+{
+    return cJSON_IsObject(attributes) ? cJSON_GetObjectItemCaseSensitive(attributes, name) : NULL;
+}
+
+/* Copy an attribute string to dst, or clear dst when absent or not a string. */
+static void copy_attribute_or_clear(char *dst, size_t dst_size, const cJSON *attributes,
+                                    const char *name)
+{
+    const cJSON *value = find_attribute(attributes, name);
+
+    if (cJSON_IsString(value) && value->valuestring != NULL) {
+        copy_truncated(dst, dst_size, value->valuestring);
+    } else {
+        dst[0] = '\0';
+    }
+}
+
 /* Write prefix + middle + suffix into out, or -1 if it does not fit. */
 static int build(char *out, size_t size, const char *first, const char *second,
                  const char *third)
@@ -105,6 +123,7 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
     if (out != NULL) {
         out->state[0] = '\0';
         out->unit[0] = '\0';
+        out->device_class[0] = '\0';
     }
     if (json == NULL || out == NULL || len == 0) {
         return -1;
@@ -123,13 +142,10 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
             copy_truncated(out->state, sizeof out->state, state->valuestring);
 
             const cJSON *attributes = cJSON_GetObjectItemCaseSensitive(root, "attributes");
-            if (cJSON_IsObject(attributes)) {
-                const cJSON *unit =
-                    cJSON_GetObjectItemCaseSensitive(attributes, "unit_of_measurement");
-                if (cJSON_IsString(unit) && unit->valuestring != NULL) {
-                    copy_truncated(out->unit, sizeof out->unit, unit->valuestring);
-                }
-            }
+            copy_attribute_or_clear(out->unit, sizeof out->unit, attributes,
+                                    "unit_of_measurement");
+            copy_attribute_or_clear(out->device_class, sizeof out->device_class, attributes,
+                                    "device_class");
             rc = 0;
         }
     }
@@ -139,6 +155,7 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
     if (rc != 0) {
         out->state[0] = '\0';
         out->unit[0] = '\0';
+        out->device_class[0] = '\0';
     }
     return rc;
 }

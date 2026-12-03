@@ -10,6 +10,7 @@ extern "C" {
 
 #define HA_STATE_MAX 32
 #define HA_UNIT_MAX  16
+#define HA_DEVICE_CLASS_MAX 24
 #define HA_PATH_MAX  128
 #define HA_BODY_MAX  128
 /* All sizes include the NUL terminator: a value may be at most MAX-1 characters. */
@@ -18,6 +19,7 @@ extern "C" {
 typedef struct {
     char state[HA_STATE_MAX];
     char unit[HA_UNIT_MAX];
+    char device_class[HA_DEVICE_CLASS_MAX];
 } ha_state_t;
 
 /*
@@ -25,7 +27,8 @@ typedef struct {
  *
  * json is len bytes and need not be NUL-terminated. The top-level "state"
  * string is copied to out->state; attributes.unit_of_measurement is copied to
- * out->unit when it is present and a string, otherwise out->unit is "".
+ * out->unit and attributes.device_class to out->device_class when they are
+ * present and strings, otherwise those fields are "".
  * Values longer than their field are truncated.
  *
  * Returns 0 on success. Returns -1 if json or out is NULL, len is 0, the JSON

@@ -76,12 +76,13 @@ typedef ha_state_t *(*ha_ws_lookup_fn)(void *ctx, const char *entity_id);
 /*
  * Apply a subscribe_entities event to the states returned by lookup.
  *
- * added: state = "s" (empty if missing), unit = attributes.unit_of_measurement
- *        or "".
- * changed: "+"."s" replaces the state if present; "+"."a".unit_of_measurement
- *        replaces the unit if present; "-"."a" listing "unit_of_measurement"
- *        clears the unit; everything else is kept.
- * removed: state = "unavailable", unit = "".
+ * added: state = "s" (empty if missing); unit and device_class from
+ *        attributes.unit_of_measurement and attributes.device_class, or "".
+ * changed: "+"."s" replaces the state if present; "+"."a" string values for
+ *        unit_of_measurement and device_class replace those fields if present;
+ *        "-"."a" listing either name clears that field; everything else is
+ *        kept.
+ * removed: state = "unavailable", unit = "", device_class = "".
  *
  * Values longer than their field are truncated. Returns how many entity
  * updates were applied (lookup returned non-NULL), 0 for a valid message that

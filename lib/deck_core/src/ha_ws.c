@@ -273,17 +273,32 @@ static bool is_event(const cJSON *root)
            strcmp(type->valuestring, "event") == 0;
 }
 
-/* Set unit from attributes.unit_of_measurement, or "" when absent/not a string. */
-static void set_unit(ha_state_t *state, const cJSON *attributes)
+static const cJSON *find_attribute(const cJSON *attributes, const char *name)
 {
-    const cJSON *unit = cJSON_IsObject(attributes)
-                            ? cJSON_GetObjectItemCaseSensitive(attributes, "unit_of_measurement")
-                            : NULL;
+    return cJSON_IsObject(attributes) ? cJSON_GetObjectItemCaseSensitive(attributes, name) : NULL;
+}
 
-    if (cJSON_IsString(unit) && unit->valuestring != NULL) {
-        copy_truncated(state->unit, sizeof state->unit, unit->valuestring);
+/* Copy an attribute string to dst, or clear dst when absent or not a string. */
+static void copy_attribute_or_clear(char *dst, size_t dst_size, const cJSON *attributes,
+                                    const char *name)
+{
+    const cJSON *value = find_attribute(attributes, name);
+
+    if (cJSON_IsString(value) && value->valuestring != NULL) {
+        copy_truncated(dst, dst_size, value->valuestring);
     } else {
-        state->unit[0] = '\0';
+        dst[0] = '\0';
+    }
+}
+
+/* Copy an attribute string to dst when present, otherwise leave dst alone. */
+static void copy_attribute_if_string(char *dst, size_t dst_size, const cJSON *attributes,
+                                     const char *name)
+{
+    const cJSON *value = find_attribute(attributes, name);
+
+    if (cJSON_IsString(value) && value->valuestring != NULL) {
+        copy_truncated(dst, dst_size, value->valuestring);
     }
 }
 
@@ -310,8 +325,12 @@ static int apply_added(const cJSON *added, ha_ws_lookup_fn lookup, void *ctx)
             continue;
         }
 
+        const cJSON *attributes = cJSON_GetObjectItemCaseSensitive(entity, "a");
         set_state(state, cJSON_GetObjectItemCaseSensitive(entity, "s"), "");
-        set_unit(state, cJSON_GetObjectItemCaseSensitive(entity, "a"));
+        copy_attribute_or_clear(state->unit, sizeof state->unit, attributes,
+                                "unit_of_measurement");
+        copy_attribute_or_clear(state->device_class, sizeof state->device_class, attributes,
+                                "device_class");
         applied++;
     }
     return applied;
@@ -339,13 +358,10 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
             }
 
             const cJSON *attributes = cJSON_GetObjectItemCaseSensitive(plus, "a");
-            const cJSON *unit = cJSON_IsObject(attributes)
-                                    ? cJSON_GetObjectItemCaseSensitive(attributes,
-                                                                       "unit_of_measurement")
-                                    : NULL;
-            if (cJSON_IsString(unit) && unit->valuestring != NULL) {
-                copy_truncated(state->unit, sizeof state->unit, unit->valuestring);
-            }
+            copy_attribute_if_string(state->unit, sizeof state->unit, attributes,
+                                     "unit_of_measurement");
+            copy_attribute_if_string(state->device_class, sizeof state->device_class, attributes,
+                                     "device_class");
         }
 
         const cJSON *minus = cJSON_GetObjectItemCaseSensitive(entity, "-");
@@ -354,9 +370,13 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
         if (cJSON_IsArray(removed_attributes)) {
             const cJSON *name = NULL;
             cJSON_ArrayForEach(name, removed_attributes) {
-                if (cJSON_IsString(name) && name->valuestring != NULL &&
-                    strcmp(name->valuestring, "unit_of_measurement") == 0) {
+                if (!cJSON_IsString(name) || name->valuestring == NULL) {
+                    continue;
+                }
+                if (strcmp(name->valuestring, "unit_of_measurement") == 0) {
                     state->unit[0] = '\0';
+                } else if (strcmp(name->valuestring, "device_class") == 0) {
+                    state->device_class[0] = '\0';
                 }
             }
         }
@@ -381,6 +401,7 @@ static int apply_removed(const cJSON *removed, ha_ws_lookup_fn lookup, void *ctx
 
         copy_truncated(state->state, sizeof state->state, "unavailable");
         state->unit[0] = '\0';
+        state->device_class[0] = '\0';
         applied++;
     }
     return applied;
