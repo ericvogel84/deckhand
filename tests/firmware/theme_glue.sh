@@ -15,6 +15,10 @@ check "no warnings in src/"              '! printf "%s\n" "$BUILD" | grep -E "sr
 check "files exist"                      '[ -f $H ] && [ -f $M ]'
 check "theme select on the page"         'grep -q "<select id=\"theme\"" $H && grep -q "value=\"north-woods\"" $H && grep -q "value=\"riso-paper\"" $H'
 check "theme read into the form"         'grep -q "theme:" $H'
+# T-031: Automatic choice, Riso Paper first (the default), no North Woods fallback when the saved theme is missing.
+check "automatic theme on the page"      'grep -q "<option value=\"auto\"" $H'
+check "riso-paper is the first option"   '[ "$(grep -o "<option value=\"[a-z-]*\"" $H | grep -E "north-woods|riso-paper|auto" | head -1)" = "<option value=\"riso-paper\"" ]'
+check "page defaults to riso-paper"      '! grep -q ": .north-woods.;" $H'
 check "firmware uses the saved theme"    'grep -q "key_theme(g_config.theme)" $M'
 check "North Woods fallback kept"        'grep -q "KEY_THEME_NORTH_WOODS" $M'
 check "page size budget (<60 KB)"        '[ $(( $(wc -c < web/settings.html) + $(wc -c < web/settings.js) )) -lt 61440 ]'
