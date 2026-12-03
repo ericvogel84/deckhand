@@ -937,6 +937,26 @@ static int serve_state(int fd, const request_t *req)
     return 200;
 }
 
+/* GET /api/wifi/scan: a fixed list so the setup page can be tried on the Mac (T-022). */
+static int serve_wifi_scan(int fd)
+{
+    static const web_wifi_net_t networks[] = {
+        { .ssid = "HomeNet", .rssi = -48, .secure = true },
+        { .ssid = "HomeNet", .rssi = -71, .secure = true },
+        { .ssid = "Neighbors 5G", .rssi = -80, .secure = true },
+        { .ssid = "CoffeeShop", .rssi = -66, .secure = false },
+        { .ssid = "", .rssi = -50, .secure = true },
+    };
+    int len = web_wifi_scan_to_json(networks, sizeof networks / sizeof networks[0], g_json,
+                                    sizeof g_json);
+
+    if (len < 0) {
+        return send_error(fd, 500, "could not build scan JSON");
+    }
+    send_response(fd, 200, "application/json", g_json, (size_t)len);
+    return 200;
+}
+
 /* POST a service call to Home Assistant. Returns 0, else an HTTP status and the reason in err. */
 static int call_service(const key_action_t *action, const char *entity_id, char *err,
                         size_t err_size)
@@ -1190,6 +1210,12 @@ static int dispatch(int fd, const request_t *req)
             return send_error(fd, 405, "method not allowed");
         }
         return serve_entities(fd);
+    }
+    if (strcmp(req->path, "/api/wifi/scan") == 0) {
+        if (strcmp(req->method, "GET") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_wifi_scan(fd);
     }
     if (strcmp(req->path, "/api/state") == 0) {
         if (strcmp(req->method, "GET") != 0) {

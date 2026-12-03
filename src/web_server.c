@@ -25,6 +25,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_ip_addr.h"
+#include "esp_wifi.h"
 #include "mdns.h"
 
 #include "deck_config.h"
@@ -40,6 +41,7 @@ static const char *TAG = "web";
 #define WEB_QUERY_MAX     256
 #define WEB_MESSAGE_MAX   256
 #define WEB_ERROR_JSON_MAX 320
+#define WEB_SCAN_MAX      32
 
 /* The page and its script, embedded in the firmware. */
 extern const char settings_html_start[] asm("_binary_settings_html_start");
@@ -56,6 +58,10 @@ static char s_body[WEB_BODY_MAX + 1];
 static char s_json[WEB_JSON_MAX];
 static char s_query[WEB_QUERY_MAX];
 static char s_message[WEB_MESSAGE_MAX];
+
+/* GET /api/wifi/scan scratch, kept off the httpd task stack. */
+static wifi_ap_record_t s_scan_records[WEB_SCAN_MAX];
+static web_wifi_net_t s_scan_nets[WEB_SCAN_MAX];
 
 static bool s_running;
 static bool s_url_logged;
@@ -74,6 +80,7 @@ static const char *status_text(int code)
     case 500: return "Internal Server Error";
     case 501: return "Not Implemented";
     case 502: return "Bad Gateway";
+    case 503: return "Service Unavailable";
     default: return "Error";
     }
 }
@@ -510,6 +517,53 @@ static void serve_entities(httpd_req_t *req)
     finish_entities(req);
 }
 
+/* Map one scan record to a deck_core network; the SSID is copied with a bound. */
+static void map_scan_record(const wifi_ap_record_t *record, web_wifi_net_t *net)
+{
+    size_t len = 0;
+
+    memset(net, 0, sizeof *net);
+    while (len + 1 < sizeof net->ssid && record->ssid[len] != 0) {
+        len++;
+    }
+    memcpy(net->ssid, record->ssid, len);
+
+    net->rssi = record->rssi;
+    net->secure = record->authmode != WIFI_AUTH_OPEN;
+}
+
+/* GET /api/wifi/scan: one blocking scan, strongest first (T-022). */
+static void serve_wifi_scan(httpd_req_t *req)
+{
+    uint16_t count = WEB_SCAN_MAX;
+    esp_err_t err = esp_wifi_scan_start(NULL, true);
+
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "starting the Wi-Fi scan failed: %s", esp_err_to_name(err));
+        send_error(req, 503, "scan failed");
+        return;
+    }
+
+    err = esp_wifi_scan_get_ap_records(&count, s_scan_records);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "reading the Wi-Fi scan failed: %s", esp_err_to_name(err));
+        send_error(req, 503, "scan failed");
+        return;
+    }
+
+    for (uint16_t i = 0; i < count; i++) {
+        map_scan_record(&s_scan_records[i], &s_scan_nets[i]);
+    }
+
+    int len = web_wifi_scan_to_json(s_scan_nets, count, s_json, sizeof s_json);
+
+    if (len < 0) {
+        send_error(req, 500, "could not build scan JSON");
+        return;
+    }
+    send_json(req, 200, s_json, (size_t)len);
+}
+
 /* Same routes, methods and error texts as webdev's dispatch(). */
 static esp_err_t handle_request(httpd_req_t *req)
 {
@@ -550,6 +604,12 @@ static esp_err_t handle_request(httpd_req_t *req)
             send_error(req, 405, "method not allowed");
         } else {
             serve_entities(req);
+        }
+    } else if (uri_is(req, "/api/wifi/scan")) {
+        if (req->method != HTTP_GET) {
+            send_error(req, 405, "method not allowed");
+        } else {
+            serve_wifi_scan(req);
         }
     } else {
         send_error(req, 404, "not found");

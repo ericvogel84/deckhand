@@ -61,6 +61,35 @@ const char *web_entity_template_body(void);
 int web_state_to_json(const ha_state_t *state, char *out, size_t size);
 
 /*
+ * Wi-Fi scan results for the setup page (T-022).
+ */
+#define WEB_WIFI_MAX_LISTED 20
+
+/*
+ * One network as the scan reported it. ssid is NUL-terminated; "" marks a
+ * hidden network, which the JSON leaves out.
+ */
+typedef struct {
+    char ssid[CFG_SSID_MAX];
+    int rssi;      /* dBm, e.g. -42 */
+    bool secure;   /* needs a password */
+} web_wifi_net_t;
+
+/*
+ * {"networks":[{"ssid":"..","rssi":-42,"secure":true},...]}
+ *
+ * Hidden networks (ssid "") are left out, and there is one entry per ssid: the
+ * strongest (highest rssi) wins, with its own secure flag. Entries are sorted
+ * strongest first; equal rssi keep their input order. At most
+ * WEB_WIFI_MAX_LISTED entries are listed. The caller's array is not modified.
+ *
+ * Returns the JSON length (excluding the NUL), -1 if out is NULL or (nets is
+ * NULL and count > 0), or -2 if out is too small. On failure out[0] is '\0'
+ * when out != NULL and size > 0. count 0 writes {"networks":[]}.
+ */
+int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, size_t size);
+
+/*
  * "Try press" from the settings page: what a key press would do, without the
  * deck. The rules are those of key_view_press, but the browser asks first
  * instead of relying on a second press within KEY_CONFIRM_MS.

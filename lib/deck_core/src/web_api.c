@@ -571,6 +571,136 @@ int web_state_to_json(const ha_state_t *state, char *out, size_t size)
     return rc;
 }
 
+/* ---------- Wi-Fi scan -> JSON ---------- */
+
+/* Bounded compare: the fields are fixed size and should be NUL-terminated. */
+static bool ssid_same(const char *a, const char *b)
+{
+    return strncmp(a, b, CFG_SSID_MAX) == 0;
+}
+
+/*
+ * True when nets[index] is the entry that stands for its ssid: the highest
+ * rssi, and the earliest one on a tie.
+ */
+static bool is_strongest_for_ssid(const web_wifi_net_t *nets, size_t count, size_t index)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (i == index || !ssid_same(nets[i].ssid, nets[index].ssid)) {
+            continue;
+        }
+        if (nets[i].rssi > nets[index].rssi) {
+            return false;
+        }
+        if (nets[i].rssi == nets[index].rssi && i < index) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Insert keeping strongest first; an equal rssi goes after the others. */
+static void insert_listed(web_wifi_net_t *listed, size_t *count, const web_wifi_net_t *net)
+{
+    size_t position = 0;
+
+    while (position < *count && listed[position].rssi >= net->rssi) {
+        position++;
+    }
+    if (position >= WEB_WIFI_MAX_LISTED) {
+        return;
+    }
+
+    size_t last = *count < WEB_WIFI_MAX_LISTED ? *count : WEB_WIFI_MAX_LISTED - 1;
+
+    for (size_t i = last; i > position; i--) {
+        listed[i] = listed[i - 1];
+    }
+    listed[position] = *net;
+    if (*count < WEB_WIFI_MAX_LISTED) {
+        (*count)++;
+    }
+}
+
+/* The listed networks: visible, one per ssid, strongest first, bounded. */
+static size_t list_visible_networks(const web_wifi_net_t *nets, size_t count,
+                                    web_wifi_net_t *listed)
+{
+    size_t listed_count = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        if (nets[i].ssid[0] == '\0' || !is_strongest_for_ssid(nets, count, i)) {
+            continue;
+        }
+        insert_listed(listed, &listed_count, &nets[i]);
+    }
+    return listed_count;
+}
+
+static cJSON *wifi_net_to_json(const web_wifi_net_t *net)
+{
+    cJSON *object = cJSON_CreateObject();
+    if (object == NULL) {
+        return NULL;
+    }
+
+    if (cJSON_AddStringToObject(object, "ssid", net->ssid) == NULL ||
+        cJSON_AddNumberToObject(object, "rssi", net->rssi) == NULL ||
+        cJSON_AddBoolToObject(object, "secure", net->secure) == NULL) {
+        cJSON_Delete(object);
+        return NULL;
+    }
+    return object;
+}
+
+int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, size_t size)
+{
+    clear_output(out, size);
+    if (out == NULL || (nets == NULL && count > 0)) {
+        return -1;
+    }
+    if (size == 0) {
+        return -2;
+    }
+
+    web_wifi_net_t listed[WEB_WIFI_MAX_LISTED];
+    size_t listed_count = 0;
+
+    if (count > 0) {
+        listed_count = list_visible_networks(nets, count, listed);
+    }
+
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return -1;
+    }
+
+    cJSON *array = cJSON_AddArrayToObject(root, "networks");
+    bool ok = array != NULL;
+
+    for (size_t i = 0; ok && i < listed_count; i++) {
+        cJSON *item = wifi_net_to_json(&listed[i]);
+
+        ok = item != NULL && cJSON_AddItemToArray(array, item);
+        if (item != NULL && !ok) {
+            cJSON_Delete(item);
+        }
+    }
+
+    if (!ok) {
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    int rc = write_json(root, out, size);
+    cJSON_Delete(root);
+
+    if (rc < 0) {
+        out[0] = '\0';
+    }
+    return rc;
+}
+
 /* ---------- press from the settings page ---------- */
 
 static int read_press_kind(const cJSON *root, key_def_t *key, char *err, size_t err_size)
