@@ -759,7 +759,6 @@
       item.appendChild(name);
       item.appendChild(id);
       item.addEventListener('mousedown', suggestionHandler(i));
-      item.addEventListener('touchstart', suggestionHandler(i), { passive: false });
       list.appendChild(item);
     }
 
