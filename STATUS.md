@@ -8,16 +8,9 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Done this session (2026-12-03), all on the board unless noted
 - M3 accepted; M4 T-028..T-033 (ADR-012 flash layout); T-032 label "will be cut off" hint.
 - M5: T-035/b switch + run keys, T-036 drag and drop + Copy/Paste/Clear, T-037a/b status keys (doors, motion,
-  people), T-038 HA name fills the label, T-039/b cover keys (garage asks before opening), T-040 art downscaler +
-  art look (deck_core only). Heap log once a minute: ~100 KB free, 56 KB largest block (idle, owner config).
+  people), T-038 HA name fills the label, T-039/b cover keys (garage asks before opening), T-040/T-041 album art
+  downscaler, art look and streaming PNG/JPEG decode (deck_core only; real Sonos art decodes fine on the Mac). Heap log once a minute: ~100 KB free, 56 KB largest block (idle, owner config).
 - Owner has not yet pressed switch/run/cover keys or seen status keys on the real deck (previews sent).
-
-## In progress
-- **T-041** (album art decode, attempt 1) was still running in the developer when the session ended; its output
-  lands uncommitted in the working tree (`lib/deck_core/src/art_decode.c`, build wrappers, CMakeLists.txt).
-  Next: `git status`; if files changed, review (`git diff 872fd13`), run `pio test -e native` +
-  `pio run -e esp32s3`; accept or `delegate.sh --feedback`. If nothing changed, rerun
-  `~/.claude/skills/delegate/delegate.sh tasks/T-041.md`. Do not commit it unreviewed.
 
 ## Next up
 1. T-042 entity_picture in ha_state_t: ticket + test drafted in `~/.cache/deckhand-drafts/T-042/` (copy into tasks/
@@ -34,7 +27,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (366 + T-041's), `node --test tests/web/` (59), webdev (44), page.sh (17), web/firmware glue scripts.
+- Tests: native (375), `node --test tests/web/` (59), webdev (44), page.sh (17), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.

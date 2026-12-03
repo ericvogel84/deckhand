@@ -30,6 +30,10 @@
 #include "miniz.h"
 #include "pngle.h"
 
+/* deckhand: route every pngle allocation through art_decode's allocator hook (T-041). */
+void *art_decode_mem_calloc(size_t count, size_t size);
+void art_decode_mem_free(void *ptr);
+
 #ifndef MIN
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
@@ -41,7 +45,8 @@
 #endif
 
 #define PNGLE_ERROR(s) (pngle->error = (s), pngle->state = PNGLE_STATE_ERROR, -1)
-#define PNGLE_CALLOC(a, b, name) (debug_printf("[pngle] Allocating %zu bytes for %s\n", (size_t)(a) * (size_t)(b), (name)), calloc((size_t)(a), (size_t)(b)))
+/* deckhand: allocations go through the hook; calloc semantics kept (zeroed memory). */
+#define PNGLE_CALLOC(a, b, name) (debug_printf("[pngle] Allocating %zu bytes for %s\n", (size_t)(a) * (size_t)(b), (name)), art_decode_mem_calloc((size_t)(a), (size_t)(b)))
 
 #define PNGLE_UNUSED(x) (void)(x)
 
@@ -169,11 +174,12 @@ void pngle_reset(pngle_t *pngle)
 	pngle->state = PNGLE_STATE_INITIAL;
 	pngle->error = "No error";
 
-	if (pngle->scanline_ringbuf) free(pngle->scanline_ringbuf);
-	if (pngle->palette) free(pngle->palette);
-	if (pngle->trans_palette) free(pngle->trans_palette);
+	/* deckhand: free through the same allocator hook. */
+	if (pngle->scanline_ringbuf) art_decode_mem_free(pngle->scanline_ringbuf);
+	if (pngle->palette) art_decode_mem_free(pngle->palette);
+	if (pngle->trans_palette) art_decode_mem_free(pngle->trans_palette);
 #ifndef PNGLE_NO_GAMMA_CORRECTION
-	if (pngle->gamma_table) free(pngle->gamma_table);
+	if (pngle->gamma_table) art_decode_mem_free(pngle->gamma_table);
 #endif
 
 	pngle->scanline_ringbuf = NULL;
@@ -208,7 +214,7 @@ void pngle_destroy(pngle_t *pngle)
 {
 	if (pngle) {
 		pngle_reset(pngle);
-		free(pngle);
+		art_decode_mem_free(pngle); /* deckhand: free through the hook. */
 	}
 }
 
@@ -398,7 +404,7 @@ static int set_interlace_pass(pngle_t *pngle, uint_fast8_t pass)
 
 	pngle->scanline_ringbuf_size = scanline_stride + bytes_per_pixel * 2; // 2 rooms for c/x and a
 
-	if (pngle->scanline_ringbuf) free(pngle->scanline_ringbuf);
+	if (pngle->scanline_ringbuf) art_decode_mem_free(pngle->scanline_ringbuf); /* deckhand: use the hook. */
 	if ((pngle->scanline_ringbuf = (uint8_t *)PNGLE_CALLOC(pngle->scanline_ringbuf_size, 1, "scanline ringbuf")) == NULL) return PNGLE_ERROR("Insufficient memory");
 
 	pngle->drawing_x = interlace_off_x[pngle->interlace_pass];
@@ -414,7 +420,7 @@ static int set_interlace_pass(pngle_t *pngle, uint_fast8_t pass)
 static int setup_gamma_table(pngle_t *pngle, uint32_t png_gamma)
 {
 #ifndef PNGLE_NO_GAMMA_CORRECTION
-	if (pngle->gamma_table) free(pngle->gamma_table);
+	if (pngle->gamma_table) art_decode_mem_free(pngle->gamma_table); /* deckhand: use the hook. */
 
 	if (pngle->display_gamma <= 0) return 0; // disable gamma correction
 	if (png_gamma == 0) return 0;
