@@ -35,6 +35,8 @@ ICONS = [
     ("volume_down", "KEY_ICON_VOLUME_DOWN"),
     ("volume_up", "KEY_ICON_VOLUME_UP"),
     ("solar_power", "KEY_ICON_SOLAR_POWER"),
+    ("power_settings_new", "KEY_ICON_POWER"),   # T-035: switch keys
+    ("auto_awesome", "KEY_ICON_SCENE"),         # T-035: run keys (scene, script, button)
 ]
 ICON_SIZES = [36, 44]
 

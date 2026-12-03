@@ -46,6 +46,8 @@ typedef enum {
     KEY_ICON_VOLUME_DOWN,
     KEY_ICON_VOLUME_UP,
     KEY_ICON_SOLAR_POWER,
+    KEY_ICON_POWER,      /* T-035: switch keys */
+    KEY_ICON_SCENE,      /* T-035: run keys */
     KEY_ICON_COUNT
 } key_icon_t;
 
