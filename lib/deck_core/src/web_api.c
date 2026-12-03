@@ -583,7 +583,7 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  */
 static const char ENTITY_TEMPLATE_BODY[] =
     "{\"template\":\"{% for s in states if s.domain in "
-    "['sensor','light','lock','media_player','switch','input_boolean','fan',"
+    "['sensor','light','lock','cover','media_player','switch','input_boolean','fan',"
     "'automation','scene','script','button','input_button',"
     "'binary_sensor','person','device_tracker'] %}"
     "{{ s.entity_id }}\\t"
@@ -851,7 +851,7 @@ int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *conf
 
 bool web_press_needs_state(const key_def_t *def)
 {
-    return def != NULL && def->kind == KEY_LOCK;
+    return def != NULL && (def->kind == KEY_LOCK || def->kind == KEY_COVER);
 }
 
 int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
@@ -862,11 +862,27 @@ int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm
     }
     memset(out, 0, sizeof *out);
 
-    if (def->kind == KEY_LOCK && state == NULL) {
+    if ((def->kind == KEY_LOCK || def->kind == KEY_COVER) && state == NULL) {
         return -1;
     }
 
     /* The deck and the settings page share one rule function; the KEY_ACTION_*
        and WEB_PRESS_* values are the same numbers. */
     return key_view_action(def, state, confirm, out);
+}
+
+const char *web_press_confirm_word(const key_def_t *def)
+{
+    if (def == NULL) {
+        return "";
+    }
+
+    switch (def->kind) {
+    case KEY_LOCK:
+        return "unlock";
+    case KEY_COVER:
+        return "open";
+    default:
+        return "";
+    }
 }

@@ -62,7 +62,8 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     case KEY_LOCK:
     case KEY_SWITCH:
     case KEY_RUN:
-    case KEY_STATUS: {
+    case KEY_STATUS:
+    case KEY_COVER: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -143,6 +144,19 @@ static bool state_is_on_or_off(const ha_state_t *state)
 static bool class_is_door(const ha_state_t *state)
 {
     static const char *const classes[] = {"door", "garage_door", "window", "opening"};
+
+    for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
+        if (strcmp(state->device_class, classes[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The cover device classes where opening the house asks for a second press. */
+static bool cover_asks_first(const ha_state_t *state)
+{
+    static const char *const classes[] = {"garage", "gate", "door"};
 
     for (size_t i = 0; i < sizeof classes / sizeof classes[0]; i++) {
         if (strcmp(state->device_class, classes[i]) == 0) {
@@ -335,6 +349,29 @@ static void look_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t no
     }
 }
 
+static void look_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                       const char *title, key_look_t *out)
+{
+    char state[HA_STATE_MAX];
+
+    if (rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms)) {
+        set_look(out, COLOR_CONFIRM, title, "OPEN?");
+    } else if (pending_visible(def, rt, now_ms)) {
+        look_pending(rt, title, out);
+    } else if (state_is(&rt->state, "open")) {
+        set_look(out, COLOR_UNLOCKED, title, "OPEN");
+    } else if (state_is(&rt->state, "closed")) {
+        set_look(out, COLOR_LOCKED, title, "CLOSED");
+    } else if (state_is(&rt->state, "opening")) {
+        set_look(out, COLOR_BUSY, title, "OPENING");
+    } else if (state_is(&rt->state, "closing")) {
+        set_look(out, COLOR_BUSY, title, "CLOSING");
+    } else {
+        copy_uppercased(state, sizeof state, rt->state.state);
+        set_look(out, COLOR_BUSY, title, state);
+    }
+}
+
 static void look_media_play_pause(const key_runtime_t *rt, const char *title, key_look_t *out)
 {
     char state[HA_STATE_MAX];
@@ -360,6 +397,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_SWITCH:
     case KEY_STATUS:
+    case KEY_COVER:
         return true;
     default:
         return false;
@@ -413,6 +451,7 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_LOCK:
     case KEY_SWITCH:
     case KEY_STATUS:
+    case KEY_COVER:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
@@ -423,6 +462,8 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
             look_status(def, rt, title, out);
         } else if (def->kind == KEY_LIGHT || def->kind == KEY_SWITCH) {
             look_light(def, rt, now_ms, title, out);
+        } else if (def->kind == KEY_COVER) {
+            look_cover(def, rt, now_ms, title, out);
         } else {
             look_lock(def, rt, now_ms, title, out);
         }
@@ -636,6 +677,52 @@ static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t no
     copy_truncated(out->label, sizeof out->label, state);
 }
 
+static void face_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                       const char *title, key_face_look_t *out)
+{
+    const bool asks_first = cover_asks_first(&rt->state);
+    const bool open = state_is(&rt->state, "open");
+    const bool moving = state_is(&rt->state, "opening") || state_is(&rt->state, "closing");
+
+    out->kind = KEY_FACE_TOGGLE;
+    out->role = asks_first ? KEY_ROLE_ALERT : KEY_ROLE_LIGHT;
+    out->icon_only = false;
+    if (asks_first) {
+        out->icon = (open || moving) ? KEY_ICON_GARAGE_OPEN : KEY_ICON_GARAGE;
+    } else {
+        out->icon = (open || moving) ? KEY_ICON_BLINDS_OPEN : KEY_ICON_BLINDS;
+    }
+    copy_truncated(out->label, sizeof out->label, title);
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->unavailable = true;
+        return;
+    }
+    if (rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms)) {
+        out->active = true;
+        copy_truncated(out->label, sizeof out->label, "OPEN?");
+        return;
+    }
+    if (pending_visible(def, rt, now_ms)) {
+        out->accent = true;
+        pending_label(rt, out->label, sizeof out->label);
+        return;
+    }
+    if (moving) {
+        out->accent = true;
+        copy_truncated(out->label, sizeof out->label,
+                       state_is(&rt->state, "opening") ? "OPENING" : "CLOSING");
+        return;
+    }
+    if (open) {
+        out->active = true;
+        return;
+    }
+    if (!state_is(&rt->state, "closed")) {
+        out->unavailable = true;
+    }
+}
+
 static void face_media(key_kind_t kind, const key_runtime_t *rt, const char *title,
                        key_face_look_t *out)
 {
@@ -693,6 +780,10 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
 
     case KEY_LOCK:
         face_lock(def, rt, now_ms, title, out);
+        return;
+
+    case KEY_COVER:
+        face_cover(def, rt, now_ms, title, out);
         return;
 
     case KEY_SWITCH:
@@ -786,12 +877,12 @@ static int set_entity_action(key_action_t *out, const char *entity_id, const cha
     return KEY_ACTION_CALL;
 }
 
-static bool unlock_confirmed(const key_runtime_t *rt, uint32_t now_ms)
+static bool confirm_in_time(const key_runtime_t *rt, uint32_t now_ms)
 {
     return rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms);
 }
 
-int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_is_confirmed,
+int key_view_action(const key_def_t *def, const ha_state_t *state, bool confirmed,
                     key_action_t *out)
 {
     if (def == NULL || out == NULL) {
@@ -814,7 +905,24 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_i
             return set_action(out, "lock", "lock");
         }
         if (state_is(state, "locked")) {
-            return unlock_is_confirmed ? set_action(out, "lock", "unlock") : KEY_ACTION_CONFIRM;
+            return confirmed ? set_action(out, "lock", "unlock") : KEY_ACTION_CONFIRM;
+        }
+        return KEY_ACTION_NONE;
+    case KEY_COVER:
+        if (state == NULL) {
+            return KEY_ACTION_NONE;
+        }
+        if (state_is(state, "closed")) {
+            if (cover_asks_first(state) && !confirmed) {
+                return KEY_ACTION_CONFIRM;
+            }
+            return set_action(out, "cover", "open_cover");
+        }
+        if (state_is(state, "open")) {
+            return set_action(out, "cover", "close_cover");
+        }
+        if (state_is(state, "opening") || state_is(state, "closing")) {
+            return set_action(out, "cover", "stop_cover");
         }
         return KEY_ACTION_NONE;
     case KEY_MEDIA_PREV:
@@ -887,6 +995,14 @@ static void start_pending(const key_def_t *def, key_runtime_t *rt, uint32_t now_
             word = "UNLOCKING...";
             timeout_ms = KEY_PENDING_LOCK_MS;
         }
+    } else if (def->kind == KEY_COVER) {
+        if (strcmp(action->service, "open_cover") == 0) {
+            word = "OPENING...";
+            timeout_ms = KEY_PENDING_LOCK_MS;
+        } else if (strcmp(action->service, "close_cover") == 0) {
+            word = "CLOSING...";
+            timeout_ms = KEY_PENDING_LOCK_MS;
+        }
     }
 
     if (word == NULL) {
@@ -910,7 +1026,7 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
     start_flash(def, rt, now_ms);
 
     const ha_state_t *state = rt->have_state ? &rt->state : NULL;
-    int action = key_view_action(def, state, unlock_confirmed(rt, now_ms), out);
+    int action = key_view_action(def, state, confirm_in_time(rt, now_ms), out);
 
     if (action == KEY_ACTION_CONFIRM) {
         rt->confirm_active = true;
@@ -921,7 +1037,7 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
         return 0;
     }
 
-    /* The service call settles any unlock confirmation either way. */
+    /* The service call settles any press confirmation either way. */
     rt->confirm_active = false;
     start_pending(def, rt, now_ms, out);
     return 1;

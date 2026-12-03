@@ -100,9 +100,9 @@ int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, s
  * instead of relying on a second press within KEY_CONFIRM_MS.
  */
 
-#define WEB_PRESS_NOTHING 0   /* nothing to do (sensor/none, or a lock that is neither locked nor unlocked) */
+#define WEB_PRESS_NOTHING 0   /* nothing to do (sensor/none, or a lock/cover in another state) */
 #define WEB_PRESS_CALL    1   /* *out holds the service to call */
-#define WEB_PRESS_CONFIRM 2   /* lock is locked and confirm was false: ask the user first */
+#define WEB_PRESS_CONFIRM 2   /* a lock or cover needs confirming and confirm was false: ask the user first */
 
 /*
  * Read {"kind":..., "entity_id":..., "confirm": bool (optional, default false)};
@@ -118,19 +118,23 @@ int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, s
 int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *confirm, char *err,
                         size_t err_size);
 
-/* True only for KEY_LOCK; false for NULL and every other kind. */
+/* True only for KEY_LOCK and KEY_COVER; false for NULL and every other kind. */
 bool web_press_needs_state(const key_def_t *def);
 
 /*
  * Decide what a press from the page does. *out is zeroed first. state may be
- * NULL unless web_press_needs_state(def). A locked lock returns
- * WEB_PRESS_CONFIRM until confirm is true.
+ * NULL unless web_press_needs_state(def). A locked lock, or a closed garage,
+ * gate or door cover, returns WEB_PRESS_CONFIRM until confirm is true.
  *
- * Returns one of the WEB_PRESS_* values, or -1 for a NULL def/out or a lock
- * without a state.
+ * Returns one of the WEB_PRESS_* values, or -1 for a NULL def/out or a lock or
+ * cover without a state.
  */
 int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
                      key_action_t *out);
+
+/* The word the settings page asks about when web_press_action returns WEB_PRESS_CONFIRM:
+ * "unlock" for a lock, "open" for a cover, "" for NULL and other kinds. */
+const char *web_press_confirm_word(const key_def_t *def);
 
 #ifdef __cplusplus
 }
