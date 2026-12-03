@@ -26,6 +26,8 @@
 #include "deck_usb.h"
 #include "ha_client.h"
 #include "ha_link.h"
+#include "key_assets.h"
+#include "key_face.h"
 #include "key_view.h"
 #include "net_wifi.h"
 #include "press_timing.h"
@@ -60,6 +62,9 @@ extern const char deckhand_conf_text[];
 
 /* ~41 KB of scratch; keep it off the stack. */
 static sd_draw_buf_t g_draw_buf;
+
+/* The look every key is drawn in (T-026b); one theme until it becomes a setting. */
+static const key_theme_t *g_theme;
 
 static deck_config_t g_config;
 
@@ -104,9 +109,9 @@ static uint32_t now_ms(void)
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
-static int draw_key(uint8_t key, rgb_t bg, const char *label)
+static int draw_face(uint8_t key, const key_face_t *face)
 {
-    int rc = sd_draw_key(&g_draw_buf, key, bg, label, deck_usb_write, NULL);
+    int rc = sd_draw_face(&g_draw_buf, key, g_theme, face, deck_usb_write, NULL);
 
     if (rc != 0) {
         ESP_LOGE(TAG, "drawing key %u failed (%d)", (unsigned)key + 1, rc);
@@ -143,19 +148,25 @@ static int configure_deck(void)
 /* Setup mode shows the network name, the password and the address on the keys. */
 static int draw_setup_screen(void)
 {
-    rgb_t blue = {0, 40, 90};
-    rgb_t amber = {150, 90, 0};
-    rgb_t black = {0, 0, 0};
-
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
-        const char *label = g_setup_keys[key][0] != '\0' ? g_setup_keys[key] : NULL;
-        rgb_t bg = black;
+        key_face_t face;
 
-        if (label != NULL) {
+        memset(&face, 0, sizeof face);
+        face.icon = KEY_FACE_NO_ICON;
+
+        if (g_setup_keys[key][0] == '\0') {
+            face.kind = KEY_FACE_EMPTY;
+        } else {
             /* Keys 7 and 8 show the password half each. */
-            bg = (key == 6 || key == 7) ? amber : blue;
+            bool password_key = key == 6 || key == 7;
+
+            face.kind = KEY_FACE_TOGGLE;
+            face.role = password_key ? KEY_ROLE_LIGHT : KEY_ROLE_NEUTRAL;
+            face.active = password_key;
+            face.label = g_setup_keys[key];
         }
-        if (draw_key(key, bg, label) != 0) {
+
+        if (draw_face(key, &face) != 0) {
             return -1;
         }
     }
@@ -166,10 +177,10 @@ static int draw_setup_screen(void)
  * Copy the current looks under the mutex, then draw the ones that changed.
  * Drawing stays in the main task. force redraws every key (after a reconnect).
  */
-static int draw_current_looks(key_look_t last[SD_KEY_COUNT], bool also_expire,
-                             bool force)
+static int draw_current_looks(key_face_look_t last[SD_KEY_COUNT], bool also_expire,
+                              bool force)
 {
-    key_look_t looks[SD_KEY_COUNT];
+    key_face_look_t looks[SD_KEY_COUNT];
     uint32_t now = now_ms();
 
     xSemaphoreTake(g_state_lock, portMAX_DELAY);
@@ -177,17 +188,19 @@ static int draw_current_looks(key_look_t last[SD_KEY_COUNT], bool also_expire,
         if (also_expire) {
             (void)key_view_expire(&g_runtime[key], now);
         }
-        key_view_look(&g_config.keys[key], &g_runtime[key], now, &looks[key]);
+        key_view_face(&g_config.keys[key], &g_runtime[key], now, &looks[key]);
     }
     xSemaphoreGive(g_state_lock);
 
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+        key_face_t face;
         bool changed = memcmp(&looks[key], &last[key], sizeof looks[key]) != 0;
 
         if (!force && !changed) {
             continue;
         }
-        if (draw_key(key, looks[key].bg, looks[key].label) != 0) {
+        key_face_from_look(&looks[key], &face);
+        if (draw_face(key, &face) != 0) {
             return -1;
         }
         last[key] = looks[key];
@@ -292,7 +305,7 @@ static int run_deck(bool settings_ok, bool setup_mode)
 {
     bool prev[SD_KEY_COUNT] = {false};
     bool cur[SD_KEY_COUNT] = {false};
-    key_look_t last[SD_KEY_COUNT];
+    key_face_look_t last[SD_KEY_COUNT];
     setup_hold_t hold;
     bool overcurrent = false;
 
@@ -774,6 +787,12 @@ void app_main(void)
         return;
     }
     ESP_LOGI(TAG, "%s", banner);
+
+    g_theme = key_theme(KEY_THEME_NORTH_WOODS);
+    if (g_theme == NULL) {
+        ESP_LOGE(TAG, "the North Woods theme is missing");
+        return;
+    }
 
     g_state_lock = xSemaphoreCreateMutex();
     g_press_queue = xQueueCreate(HA_QUEUE_LENGTH, sizeof(press_item_t));

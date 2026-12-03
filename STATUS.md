@@ -3,7 +3,8 @@
 _Last updated: 2026-12-02 by tech lead (board day)_
 
 **Current milestone:** M3 code complete (T-020..T-023b); closes after the owner's setup-mode hold test (pinned by the
-owner, away from the keyboard). Working on M4 key look meanwhile: T-024 (asset generator) with the developer.
+owner, away from the keyboard). M4 key look: T-024, T-025, T-026a, T-026b done; the new look is flashed (owner to
+confirm on the deck). Next: T-027 theme setting.
 
 ## Done this session
 - Board test: deck runs from the ESP32 with no computer; live values, presses control HA, HA changes update keys.
@@ -34,6 +35,10 @@ owner, away from the keyboard). Working on M4 key look meanwhile: T-024 (asset g
 - **Setup-mode hold test (T-023b manual check)**: hold 1+15 5 s -> setup keys; phone joins deckhand-XXXX, opens
   192.168.4.1 (no Save); hold again -> normal. Record the log while they do it.
 - Hold 1+15 also fires key 15's own action (Sonos). Ask if that should be suppressed.
+- New look decisions (picture sent: scratchpad your-deck.png): rename DEN DOOR / ENTRANCE (cut off at 11 px);
+  units on SOLAR/TODAY are dropped because "kW SOLAR" doesn't fit (rename shorter / unit on the number / none);
+  theme default + auto by sun.sun; pending/confirm/offline looks (defaults in T-026a).
+- Firmware 1.35 MB of 1.5 MB app partition after T-026b: watch the budget.
 - Push to GitHub? (closes the design PR; ~90 local commits never pushed). Ask before pushing.
 - Real-iPhone check of T-022a (keyboard appears?). Design spec gaps: pending / unlock-confirm / offline / setup looks.
 
