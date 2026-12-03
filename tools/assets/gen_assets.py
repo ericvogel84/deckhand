@@ -37,6 +37,11 @@ ICONS = [
     ("solar_power", "KEY_ICON_SOLAR_POWER"),
     ("power_settings_new", "KEY_ICON_POWER"),   # T-035: switch keys
     ("auto_awesome", "KEY_ICON_SCENE"),         # T-035: run keys (scene, script, button)
+    ("door_front", "KEY_ICON_DOOR"),            # T-037b: status keys
+    ("door_open", "KEY_ICON_DOOR_OPEN"),
+    ("motion_sensor_active", "KEY_ICON_MOTION"),
+    ("person", "KEY_ICON_PERSON"),
+    ("sensors", "KEY_ICON_SENSOR"),
 ]
 ICON_SIZES = [36, 44]
 
