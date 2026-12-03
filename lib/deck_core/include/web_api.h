@@ -51,7 +51,8 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  * The request body for POST /api/template that lists the entities shown in
  * the key type dropdown: a JSON object {"template": "..."} whose template
  * prints "<entity_id>\t<friendly name>\n" for every entity in the sensor,
- * light, lock and media_player domains. The string is static.
+ * light, lock, media_player, switch, input_boolean, fan, automation, scene,
+ * script, button and input_button domains. The string is static.
  */
 const char *web_entity_template_body(void);
 
@@ -109,8 +110,9 @@ int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, s
  * Returns 0 and fills *def (from a zeroed struct, label empty) and *confirm.
  * Returns -1 and writes the problem to err (when non-NULL): "bad JSON",
  * "kind must be text", "unknown type '<kind>'", "nothing to press",
- * "missing entity", "'<entity>' is not a <domain> entity", or
- * "confirm must be true or false".
+ * "missing entity", "'<entity>' is not a <choices> entity" (the kind's domains,
+ * e.g. "scene, script, button or input_button"), or "confirm must be true or
+ * false".
  */
 int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *confirm, char *err,
                         size_t err_size);

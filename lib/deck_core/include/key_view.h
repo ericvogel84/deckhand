@@ -101,6 +101,8 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
  * Light: light/toggle for any state. Lock: "unlocked" -> lock/lock;
  * "locked" -> KEY_ACTION_CONFIRM, or lock/unlock when unlock_confirmed; NULL or
  * any other state -> KEY_ACTION_NONE. Media keys: the same services as a press.
+ * Switch: <entity domain>/toggle when the entity is allowed for the kind.
+ * Run: scene and script turn_on, button and input_button press, else nothing.
  * KEY_NONE and sensors -> KEY_ACTION_NONE.
  *
  * Returns one of the KEY_ACTION_* values, or -1 when def or out is NULL.

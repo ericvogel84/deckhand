@@ -59,7 +59,9 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     switch (def->kind) {
     case KEY_SENSOR:
     case KEY_LIGHT:
-    case KEY_LOCK: {
+    case KEY_LOCK:
+    case KEY_SWITCH:
+    case KEY_RUN: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -263,6 +265,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_LIGHT:
     case KEY_LOCK:
     case KEY_MEDIA_PLAY_PAUSE:
+    case KEY_SWITCH:
         return true;
     default:
         return false;
@@ -297,6 +300,7 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_MEDIA_NEXT:
     case KEY_MEDIA_VOL_DOWN:
     case KEY_MEDIA_VOL_UP:
+    case KEY_RUN:
         set_look(out, COLOR_MEDIA, title, "");
         return;
 
@@ -313,13 +317,14 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_SENSOR:
     case KEY_LIGHT:
     case KEY_LOCK:
+    case KEY_SWITCH:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
             set_look(out, COLOR_NA, title, "N/A");
         } else if (def->kind == KEY_SENSOR) {
             look_sensor(rt, title, out);
-        } else if (def->kind == KEY_LIGHT) {
+        } else if (def->kind == KEY_LIGHT || def->kind == KEY_SWITCH) {
             look_light(def, rt, now_ms, title, out);
         } else {
             look_lock(def, rt, now_ms, title, out);
@@ -450,6 +455,23 @@ static void face_light(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     }
 }
 
+/* A switch looks like a light (same states, pending label, role) with a power icon. */
+static void face_switch(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                        const char *title, key_face_look_t *out)
+{
+    face_light(def, rt, now_ms, title, out);
+    out->icon = KEY_ICON_POWER;
+}
+
+static void face_run(const char *title, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_ACTION;
+    out->role = KEY_ROLE_LIGHT;
+    out->icon = KEY_ICON_SCENE;
+    out->icon_only = false;
+    copy_truncated(out->label, sizeof out->label, title);
+}
+
 static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
                       const char *title, key_face_look_t *out)
 {
@@ -548,6 +570,14 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         face_lock(def, rt, now_ms, title, out);
         return;
 
+    case KEY_SWITCH:
+        face_switch(def, rt, now_ms, title, out);
+        return;
+
+    case KEY_RUN:
+        face_run(title, out);
+        return;
+
     case KEY_MEDIA_PREV:
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_MEDIA_NEXT:
@@ -616,6 +646,24 @@ static int set_action(key_action_t *out, const char *domain, const char *service
     return KEY_ACTION_CALL;
 }
 
+/* set_action with the domain taken from entity_id (the text before the first '.'). */
+static int set_entity_action(key_action_t *out, const char *entity_id, const char *service)
+{
+    const char *dot = strchr(entity_id, '.');
+    size_t domain_len = dot != NULL ? (size_t)(dot - entity_id) : strlen(entity_id);
+
+    copy_prefix(out->domain, sizeof out->domain, entity_id, domain_len);
+    copy_truncated(out->service, sizeof out->service, service);
+    return KEY_ACTION_CALL;
+}
+
+static bool entity_domain_is(const char *entity_id, const char *domain)
+{
+    size_t len = strlen(domain);
+
+    return strncmp(entity_id, domain, len) == 0 && entity_id[len] == '.';
+}
+
 static bool unlock_confirmed(const key_runtime_t *rt, uint32_t now_ms)
 {
     return rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms);
@@ -656,6 +704,24 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool unlock_i
         return set_action(out, "media_player", "volume_down");
     case KEY_MEDIA_VOL_UP:
         return set_action(out, "media_player", "volume_up");
+    case KEY_SWITCH:
+        if (!key_kind_allows_entity(def->kind, def->entity_id)) {
+            return KEY_ACTION_NONE;
+        }
+        return set_entity_action(out, def->entity_id, "toggle");
+    case KEY_RUN:
+        if (!key_kind_allows_entity(def->kind, def->entity_id)) {
+            return KEY_ACTION_NONE;
+        }
+        if (entity_domain_is(def->entity_id, "scene") ||
+            entity_domain_is(def->entity_id, "script")) {
+            return set_entity_action(out, def->entity_id, "turn_on");
+        }
+        if (entity_domain_is(def->entity_id, "button") ||
+            entity_domain_is(def->entity_id, "input_button")) {
+            return set_entity_action(out, def->entity_id, "press");
+        }
+        return KEY_ACTION_NONE;
     default:
         return KEY_ACTION_NONE;
     }
@@ -682,7 +748,7 @@ static void start_pending(const key_def_t *def, key_runtime_t *rt, uint32_t now_
         return;
     }
 
-    if (def->kind == KEY_LIGHT) {
+    if (def->kind == KEY_LIGHT || def->kind == KEY_SWITCH) {
         if (state_is(&rt->state, "off")) {
             word = "ON...";
             timeout_ms = KEY_PENDING_LIGHT_MS;

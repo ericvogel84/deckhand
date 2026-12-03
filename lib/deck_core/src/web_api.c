@@ -388,14 +388,12 @@ static int store_entity(span_t entity, key_kind_t kind, key_def_t *key, const ch
     memcpy(entity_id, entity.text, entity.len);
     entity_id[entity.len] = '\0';
 
-    const char *domain = key_kind_domain(kind);
-    size_t domain_len = strlen(domain);
-    bool in_domain = entity.len > domain_len && memcmp(entity.text, domain, domain_len) == 0 &&
-                     entity.text[domain_len] == '.';
+    if (!ha_valid_entity_id(entity_id) || !key_kind_allows_entity(kind, entity_id)) {
+        char choices[64];
 
-    if (!ha_valid_entity_id(entity_id) || !in_domain) {
+        key_kind_domain_choices(kind, choices, sizeof choices);
         return failf(err, err_size, "%s'%.*s' is not a %s entity", prefix, (int)entity.len,
-                     entity.text, domain);
+                     entity.text, choices);
     }
 
     write_field(key->entity_id, sizeof key->entity_id, entity);
@@ -585,7 +583,8 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  */
 static const char ENTITY_TEMPLATE_BODY[] =
     "{\"template\":\"{% for s in states if s.domain in "
-    "['sensor','light','lock','media_player'] %}"
+    "['sensor','light','lock','media_player','switch','input_boolean','fan',"
+    "'automation','scene','script','button','input_button'] %}"
     "{{ s.entity_id }}\\t"
     "{{ s.name | replace('\\\\t',' ') | replace('\\\\n',' ') }}\\n"
     "{% endfor %}\"}";

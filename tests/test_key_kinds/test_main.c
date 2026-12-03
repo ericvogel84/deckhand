@@ -199,7 +199,7 @@ static void test_switch_press_shows_pending_then_state(void) {
     TEST_ASSERT_EQUAL_STRING("fan", act.domain);
     key_view_face(&def, &rt, 1100, &lk);
     TEST_ASSERT_TRUE(lk.accent);
-    TEST_ASSERT_EQUAL_STRING("ON...", lk.label);
+    TEST_ASSERT_EQUAL_STRING("ON", lk.label);                     /* like lights: dots trimmed */
 }
 
 static void test_run_press_flashes_without_state(void) {
@@ -250,7 +250,7 @@ static void test_run_face(void) {
 
     mk(KEY_RUN, "script.good_night", "");
     key_view_face(&def, &rt, 0, &lk);
-    TEST_ASSERT_EQUAL_STRING("GOOD_NIGHT", lk.label);
+    TEST_ASSERT_EQUAL_STRING("GOOD_NIGH", lk.label);              /* default titles stop at 9 letters */
 }
 
 /* The older look (Mac bench) shows something sensible too. */

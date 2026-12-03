@@ -26,6 +26,7 @@ extern "C" {
 typedef enum {
     KEY_NONE = 0, KEY_SENSOR, KEY_LIGHT, KEY_LOCK,
     KEY_MEDIA_PREV, KEY_MEDIA_PLAY_PAUSE, KEY_MEDIA_NEXT, KEY_MEDIA_VOL_DOWN, KEY_MEDIA_VOL_UP,
+    KEY_SWITCH, KEY_RUN,
 } key_kind_t;
 
 typedef struct {
@@ -94,10 +95,23 @@ const char *key_kind_name(key_kind_t kind);
 key_kind_t key_kind_from_name(const char *name);
 
 /*
- * The Home Assistant domain an entity id of this kind lives in ("sensor",
- * "light", "lock", "media_player"), or "" for KEY_NONE and unknown kinds.
+ * The first Home Assistant domain an entity id of this kind lives in
+ * ("sensor", "light", "lock", "media_player", "switch", "scene", ...), or ""
+ * for KEY_NONE and unknown kinds. Used for messages and defaults; use
+ * key_kind_allows_entity to accept an entity id.
  */
 const char *key_kind_domain(key_kind_t kind);
+
+/* True if entity_id is "<domain>.<name>" with a non-empty name and a domain this kind accepts.
+ * False for NULL, KEY_NONE and unknown kinds. */
+bool key_kind_allows_entity(key_kind_t kind, const char *entity_id);
+
+/*
+ * Write the choices for a kind's domains: "a", "a or b", "a, b or c" or
+ * "a, b, c or d". Always NUL-terminated when out != NULL and size > 0,
+ * truncated to fit; "" for KEY_NONE and unknown kinds.
+ */
+void key_kind_domain_choices(key_kind_t kind, char *out, size_t size);
 
 #ifdef __cplusplus
 }

@@ -11,21 +11,26 @@ typedef struct {
     size_t len;
 } span_t;
 
+/* Longest list is four domains, plus a NULL sentinel. */
+#define KIND_DOMAIN_MAX 5
+
 typedef struct {
-    const char *name;    /* config-file word */
-    const char *domain;  /* required entity id domain */
+    const char *name;                      /* config-file word */
+    const char *domains[KIND_DOMAIN_MAX];  /* allowed entity id domains, NULL-terminated */
     key_kind_t kind;
 } kind_info_t;
 
 static const kind_info_t KINDS[] = {
-    {"sensor", "sensor", KEY_SENSOR},
-    {"light", "light", KEY_LIGHT},
-    {"lock", "lock", KEY_LOCK},
-    {"media_prev", "media_player", KEY_MEDIA_PREV},
-    {"media_play_pause", "media_player", KEY_MEDIA_PLAY_PAUSE},
-    {"media_next", "media_player", KEY_MEDIA_NEXT},
-    {"media_vol_down", "media_player", KEY_MEDIA_VOL_DOWN},
-    {"media_vol_up", "media_player", KEY_MEDIA_VOL_UP},
+    {"sensor", {"sensor"}, KEY_SENSOR},
+    {"light", {"light"}, KEY_LIGHT},
+    {"lock", {"lock"}, KEY_LOCK},
+    {"media_prev", {"media_player"}, KEY_MEDIA_PREV},
+    {"media_play_pause", {"media_player"}, KEY_MEDIA_PLAY_PAUSE},
+    {"media_next", {"media_player"}, KEY_MEDIA_NEXT},
+    {"media_vol_down", {"media_player"}, KEY_MEDIA_VOL_DOWN},
+    {"media_vol_up", {"media_player"}, KEY_MEDIA_VOL_UP},
+    {"switch", {"switch", "input_boolean", "fan", "automation"}, KEY_SWITCH},
+    {"run", {"scene", "script", "button", "input_button"}, KEY_RUN},
 };
 
 #define KIND_COUNT (sizeof KINDS / sizeof KINDS[0])
@@ -156,6 +161,79 @@ static const kind_info_t *find_kind(span_t name)
     return NULL;
 }
 
+static const kind_info_t *kind_info_for(key_kind_t kind)
+{
+    for (size_t i = 0; i < KIND_COUNT; i++) {
+        if (KINDS[i].kind == kind) {
+            return &KINDS[i];
+        }
+    }
+    return NULL;
+}
+
+bool key_kind_allows_entity(key_kind_t kind, const char *entity_id)
+{
+    if (entity_id == NULL) {
+        return false;
+    }
+
+    const kind_info_t *info = kind_info_for(kind);
+    if (info == NULL) {
+        return false;
+    }
+
+    const char *dot = strchr(entity_id, '.');
+    if (dot == NULL || dot == entity_id || dot[1] == '\0') {
+        return false;
+    }
+
+    size_t domain_len = (size_t)(dot - entity_id);
+
+    for (size_t i = 0; info->domains[i] != NULL; i++) {
+        const char *domain = info->domains[i];
+
+        if (strlen(domain) == domain_len && memcmp(entity_id, domain, domain_len) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Append text, truncating at size - 1; always leaves out NUL-terminated. */
+static size_t append_bounded(char *out, size_t size, size_t used, const char *text)
+{
+    size_t len = strlen(text);
+
+    if (used + len >= size) {
+        len = size - 1 - used;
+    }
+    memcpy(out + used, text, len);
+    used += len;
+    out[used] = '\0';
+    return used;
+}
+
+void key_kind_domain_choices(key_kind_t kind, char *out, size_t size)
+{
+    if (out == NULL || size == 0) {
+        return;
+    }
+    out[0] = '\0';
+
+    const kind_info_t *info = kind_info_for(kind);
+    if (info == NULL) {
+        return;
+    }
+
+    size_t used = 0;
+    for (size_t i = 0; info->domains[i] != NULL; i++) {
+        if (i > 0) {
+            used = append_bounded(out, size, used, info->domains[i + 1] == NULL ? " or " : ", ");
+        }
+        used = append_bounded(out, size, used, info->domains[i]);
+    }
+}
+
 /*
  * Returns the 1-based key number for a "keyN" name with N in 1..15, or 0 if
  * name is not a key setting.
@@ -217,13 +295,16 @@ static int set_key(span_t value, key_def_t *key, char *err, size_t err_size, uns
         return line_error(err, err_size, line_no, "value too long");
     }
 
-    size_t domain_len = strlen(info->domain);
-    bool domain_ok = entity.len >= domain_len + 2 && memcmp(entity.text, info->domain, domain_len) == 0 &&
-                     entity.text[domain_len] == '.';
+    char entity_id[CFG_ENTITY_MAX];
+    memcpy(entity_id, entity.text, entity.len);
+    entity_id[entity.len] = '\0';
 
-    if (!domain_ok) {
+    if (!key_kind_allows_entity(info->kind, entity_id)) {
+        char choices[64];
+
+        key_kind_domain_choices(info->kind, choices, sizeof choices);
         return line_error(err, err_size, line_no, "'%.*s' is not a %s entity", (int)entity.len,
-                          entity.text, info->domain);
+                          entity.text, choices);
     }
 
     key->kind = info->kind;
@@ -370,12 +451,9 @@ key_kind_t key_kind_from_name(const char *name)
 
 const char *key_kind_domain(key_kind_t kind)
 {
-    for (size_t i = 0; i < KIND_COUNT; i++) {
-        if (KINDS[i].kind == kind) {
-            return KINDS[i].domain;
-        }
-    }
-    return "";
+    const kind_info_t *info = kind_info_for(kind);
+
+    return info != NULL ? info->domains[0] : "";
 }
 
 /*
