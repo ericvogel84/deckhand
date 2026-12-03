@@ -114,6 +114,31 @@ static int set_ha_url(span_t value, deck_config_t *cfg, char *err, size_t err_si
     return copy_value(value, cfg->ha_url, sizeof cfg->ha_url, err, err_size, line_no);
 }
 
+static bool find_theme(span_t value, key_theme_id_t *theme)
+{
+    for (int id = 0; id < KEY_THEME_COUNT; id++) {
+        const key_theme_t *known = key_theme((key_theme_id_t)id);
+
+        if (known != NULL && span_equals(value, known->id)) {
+            *theme = (key_theme_id_t)id;
+            return true;
+        }
+    }
+    return false;
+}
+
+static int set_theme(span_t value, deck_config_t *cfg, char *err, size_t err_size,
+                     unsigned line_no)
+{
+    key_theme_id_t theme;
+
+    if (!find_theme(value, &theme)) {
+        return line_error(err, err_size, line_no, "theme must be north-woods or riso-paper");
+    }
+    cfg->theme = theme;
+    return 0;
+}
+
 static const kind_info_t *find_kind(span_t name)
 {
     for (size_t i = 0; i < KIND_COUNT; i++) {
@@ -234,6 +259,9 @@ static int parse_line(const char *text, size_t len, unsigned line_no, deck_confi
     if (span_equals(name, "wifi_password")) {
         return copy_value(value, cfg->wifi_password, sizeof cfg->wifi_password, err, err_size,
                           line_no);
+    }
+    if (span_equals(name, "theme")) {
+        return set_theme(value, cfg, err, err_size, line_no);
     }
 
     int key_number = parse_key_number(name);
@@ -391,6 +419,9 @@ static bool config_writable(const deck_config_t *cfg)
         !value_writable(cfg->wifi_password, sizeof cfg->wifi_password)) {
         return false;
     }
+    if (key_theme(cfg->theme) == NULL) {
+        return false;
+    }
 
     for (size_t i = 0; i < SD_KEY_COUNT; i++) {
         const key_def_t *key = &cfg->keys[i];
@@ -490,6 +521,9 @@ int deck_config_format(const deck_config_t *cfg, char *out, size_t size)
     }
     if (cfg->wifi_password[0] != '\0') {
         put_setting(&writer, "wifi_password", cfg->wifi_password);
+    }
+    if (cfg->theme != KEY_THEME_NORTH_WOODS) {
+        put_setting(&writer, "theme", key_theme(cfg->theme)->id);
     }
 
     for (int number = 1; number <= SD_KEY_COUNT; number++) {

@@ -16,9 +16,10 @@ extern "C" {
  * Settings as JSON for the settings page (ADR-006).
  *
  * Writes an object with "ha_url", "ha_token_set" and "wifi_password_set"
- * (booleans, the secret text is never included), "wifi_ssid" and "keys": an
- * array of exactly SD_KEY_COUNT objects {"kind","entity_id","label"}. KEY_NONE
- * keys always show "" for entity_id and label.
+ * (booleans, the secret text is never included), "wifi_ssid", "theme" (the
+ * key theme id: "north-woods" or "riso-paper") and "keys": an array of exactly
+ * SD_KEY_COUNT objects {"kind","entity_id","label"}. KEY_NONE keys always show
+ * "" for entity_id and label.
  *
  * Returns the JSON length (excluding the NUL), -1 if cfg or out is NULL, or -2
  * if out is too small. On failure out[0] is '\0' when out != NULL and
@@ -33,6 +34,7 @@ int web_config_to_json(const deck_config_t *cfg, char *out, size_t size);
  * *current and applies the fields that are present; unknown fields are
  * ignored. String values are trimmed of spaces and tabs. "ha_token" and
  * "wifi_password" are write-only: missing or "" keeps the current value.
+ * "theme" must be a known theme id; missing keeps the current one.
  * "keys" must be an array of exactly SD_KEY_COUNT items and replaces all keys.
  * ha_url and ha_token must be non-empty afterwards.
  *

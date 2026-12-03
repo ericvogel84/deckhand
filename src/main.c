@@ -63,7 +63,7 @@ extern const char deckhand_conf_text[];
 /* ~41 KB of scratch; keep it off the stack. */
 static sd_draw_buf_t g_draw_buf;
 
-/* The look every key is drawn in (T-026b); one theme until it becomes a setting. */
+/* The look every key is drawn in, from the theme setting (T-027). */
 static const key_theme_t *g_theme;
 
 static deck_config_t g_config;
@@ -788,12 +788,6 @@ void app_main(void)
     }
     ESP_LOGI(TAG, "%s", banner);
 
-    g_theme = key_theme(KEY_THEME_NORTH_WOODS);
-    if (g_theme == NULL) {
-        ESP_LOGE(TAG, "the North Woods theme is missing");
-        return;
-    }
-
     g_state_lock = xSemaphoreCreateMutex();
     g_press_queue = xQueueCreate(HA_QUEUE_LENGTH, sizeof(press_item_t));
     if (g_state_lock == NULL || g_press_queue == NULL) {
@@ -802,6 +796,16 @@ void app_main(void)
     }
 
     bool settings_ok = load_settings();
+
+    g_theme = key_theme(g_config.theme);
+    if (g_theme == NULL) {
+        g_theme = key_theme(KEY_THEME_NORTH_WOODS);
+    }
+    if (g_theme == NULL) {
+        ESP_LOGE(TAG, "the North Woods theme is missing");
+        return;
+    }
+
     g_setup_mode = setup_needed(settings_ok, g_config.wifi_ssid,
                                 settings_store_setup_requested());
 

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include "key_assets.h"
 #include "streamdeck.h"
 
 #ifdef __cplusplus
@@ -37,6 +38,7 @@ typedef struct {
     char ha_token[CFG_TOKEN_MAX];
     char wifi_ssid[CFG_SSID_MAX];
     char wifi_password[CFG_PASSWORD_MAX];
+    key_theme_id_t theme;           /* 0 (a zeroed config) is KEY_THEME_NORTH_WOODS */
     key_def_t keys[SD_KEY_COUNT];   /* keys[0] is "key1" (top-left) */
 } deck_config_t;
 
@@ -46,10 +48,11 @@ typedef struct {
  * Format: one "name = value" per line; blank lines and lines whose first
  * non-blank character is '#' are ignored. Spaces and tabs around the line,
  * the name and the value are trimmed, and lines may end in '\n' or '\r\n'.
- * Settings: ha_url, ha_token, wifi_ssid, wifi_password, key1 .. key15.
+ * Settings: ha_url, ha_token, wifi_ssid, wifi_password, theme, key1 .. key15.
  * A key value is "<kind> <entity_id> [label]", where label is the rest of
  * the value. ha_url must start with http:// or https://; trailing '/' are
- * stripped. Keys not mentioned stay KEY_NONE with empty strings.
+ * stripped. theme is "north-woods" (the default when missing) or
+ * "riso-paper". Keys not mentioned stay KEY_NONE with empty strings.
  *
  * cfg is zeroed at the start, so a failed parse leaves a partial config.
  * Returns 0 on success. Returns -1 on the first problem; if err is non-NULL

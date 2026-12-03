@@ -237,12 +237,16 @@
     };
     var token = trimText(source.ha_token);
     var password = trimText(source.wifi_password);
+    var theme = trimText(source.theme);
 
     if (token !== '') {
       payload.ha_token = token;
     }
     if (password !== '') {
       payload.wifi_password = password;
+    }
+    if (theme === 'north-woods' || theme === 'riso-paper') {
+      payload.theme = theme;
     }
 
     payload.keys = [];
@@ -305,6 +309,14 @@
       return true;
     }
     if (trimText(base.wifi_ssid) !== trimText(draft.wifi_ssid)) {
+      return true;
+    }
+
+    /* A missing theme means the default, so an old config does not look dirty. */
+    var savedTheme = trimText(base.theme) === '' ? 'north-woods' : trimText(base.theme);
+    var draftTheme = trimText(draft.theme) === '' ? 'north-woods' : trimText(draft.theme);
+
+    if (savedTheme !== draftTheme) {
       return true;
     }
     /* Secrets are write-only: any text typed here is a change. */

@@ -4,7 +4,8 @@ _Last updated: 2026-12-02 by tech lead (board day)_
 
 **Current milestone:** M3 code complete (T-020..T-023b); closes after the owner's setup-mode hold test (pinned by the
 owner, away from the keyboard). M4 key look: T-024, T-025, T-026a, T-026b done; the new look is flashed (owner to
-confirm on the deck). Next: T-027 theme setting.
+confirm on the deck). T-027 theme setting done (page "Key look" card; default North Woods). Remaining M4 work waits
+on owner decisions (labels, units, auto theme, gap looks).
 
 ## Done this session
 - Board test: deck runs from the ESP32 with no computer; live values, presses control HA, HA changes update keys.
@@ -54,6 +55,9 @@ confirm on the deck). Next: T-027 theme setting.
 
 ## Risks / lessons
 - Power: deck startup surge vs the 500 mA host port. Fallback: DevKitC-1 N16R8 + powered OTG adapter.
+- **Stale embedded page:** after any `web/` change, firmware builds can keep the old page. Before flashing:
+  `rm -rf $PLATFORMIO_BUILD_DIR/esp32s3/.cmake/api/v1/reply && touch src/CMakeLists.txt`, then `cmp` the served
+  page. Fix properly (make the generated .S depend on web/ files) in a small ticket.
 - macOS bash 3.2; builds in ~/.cache; ESP-IDF 6.1.1; new managed components only download on reconfigure (touch CMake).
 - Test shared code the way each caller uses it (T-019e: probe waited 250 ms, bench 0 ms; only the bench broke).
 - Review time math across module boundaries: one clock (width + source) per module pair.

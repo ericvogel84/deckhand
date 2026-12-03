@@ -67,7 +67,7 @@ Key look first (owner's design spec, replaces the T-003 look):
 - [x] T-025 Key renderer v2 in `deck_core`: ground, rounded tile, tinted masks, three key kinds (value/toggle/action), roles, unavailable (unit-tested, Mac bench preview PNGs)
 - [x] T-026a Key looks in the new design (deck_core): key_view_face (kind/role/icon per key, pending/confirm/offline defaults), sd_draw_face, EMPTY + accent
 - [x] T-026b Firmware uses the new look (owner visual check pending) (+ setup-mode keys); theme North Woods until T-027
-- [ ] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
+- [x] T-027 Theme setting (North Woods / Riso Paper; optional auto by sun.sun) in settings + page
 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)

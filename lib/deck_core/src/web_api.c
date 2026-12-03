@@ -59,6 +59,19 @@ static bool span_equals(span_t span, const char *word)
     return span.len == len && memcmp(span.text, word, len) == 0;
 }
 
+static bool theme_id_from_name(span_t span, key_theme_id_t *theme)
+{
+    for (int id = 0; id < KEY_THEME_COUNT; id++) {
+        const key_theme_t *known = key_theme((key_theme_id_t)id);
+
+        if (known != NULL && span_equals(span, known->id)) {
+            *theme = (key_theme_id_t)id;
+            return true;
+        }
+    }
+    return false;
+}
+
 static void clear_output(char *out, size_t size)
 {
     if (out != NULL && size > 0) {
@@ -132,11 +145,19 @@ static cJSON *config_to_cjson(const deck_config_t *cfg)
     }
 
     cJSON *keys = NULL;
+    const key_theme_t *theme = key_theme(cfg->theme);
+
+    if (theme == NULL) {
+        cJSON_Delete(root);
+        return NULL;
+    }
+
     bool ok = cJSON_AddStringToObject(root, "ha_url", cfg->ha_url) != NULL &&
               cJSON_AddBoolToObject(root, "ha_token_set", cfg->ha_token[0] != '\0') != NULL &&
               cJSON_AddStringToObject(root, "wifi_ssid", cfg->wifi_ssid) != NULL &&
               cJSON_AddBoolToObject(root, "wifi_password_set", cfg->wifi_password[0] != '\0') !=
-                  NULL;
+                  NULL &&
+              cJSON_AddStringToObject(root, "theme", theme->id) != NULL;
 
     if (ok) {
         keys = cJSON_AddArrayToObject(root, "keys");
@@ -213,6 +234,7 @@ static void copy_config(const deck_config_t *src, deck_config_t *dst)
     copy_text(dst->ha_token, sizeof dst->ha_token, src->ha_token);
     copy_text(dst->wifi_ssid, sizeof dst->wifi_ssid, src->wifi_ssid);
     copy_text(dst->wifi_password, sizeof dst->wifi_password, src->wifi_password);
+    dst->theme = src->theme;
 
     for (size_t i = 0; i < SD_KEY_COUNT; i++) {
         dst->keys[i].kind = src->keys[i].kind;
@@ -311,6 +333,23 @@ static int apply_ha_url(const cJSON *object, deck_config_t *cfg, char *err, size
         return fail(err, err_size, "ha_url must start with http:// or https://");
     }
     return 0;
+}
+
+static int apply_theme(const cJSON *object, deck_config_t *cfg, char *err, size_t err_size)
+{
+    const cJSON *item = cJSON_GetObjectItemCaseSensitive(object, "theme");
+
+    if (item == NULL) {
+        return 0;
+    }
+
+    key_theme_id_t theme;
+    if (cJSON_IsString(item) && item->valuestring != NULL &&
+        theme_id_from_name(trim(item->valuestring), &theme)) {
+        cfg->theme = theme;
+        return 0;
+    }
+    return fail(err, err_size, "theme must be north-woods or riso-paper");
 }
 
 /* An input buffer big enough for the longest kind word ("media_play_pause"). */
@@ -503,6 +542,9 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
     if (rc == 0) {
         rc = apply_secret_field(root, "wifi_password", result.wifi_password,
                                 sizeof result.wifi_password, err, err_size);
+    }
+    if (rc == 0) {
+        rc = apply_theme(root, &result, err, err_size);
     }
     if (rc == 0) {
         rc = apply_keys(root, &result, err, err_size);

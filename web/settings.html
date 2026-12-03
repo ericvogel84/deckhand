@@ -321,6 +321,18 @@
   </div>
 </section>
 
+<section class="settings-section panel">
+  <h2>Key look</h2>
+  <div class="field">
+    <label for="theme">Theme</label>
+    <select id="theme">
+      <option value="north-woods">North Woods (dark)</option>
+      <option value="riso-paper">Riso Paper (light)</option>
+    </select>
+  </div>
+  <p class="muted">The deck uses the new look after it restarts.</p>
+</section>
+
 <noscript><p class="notice">deckhand needs JavaScript to edit the settings.</p></noscript>
 
 <script src="settings.js"></script>
@@ -382,6 +394,7 @@
       wifi_ssid: el.wifiSsid.value,
       ha_token: el.haToken.value,
       wifi_password: el.wifiPassword.value,
+      theme: el.theme.value,
       keys: draft
     };
   }
@@ -399,6 +412,7 @@
       wifi_ssid: el.wifiSsid.value,
       ha_token: '',
       wifi_password: '',
+      theme: el.theme.value,
       keys: draft.map(copyKey)
     };
   }
@@ -860,6 +874,7 @@
 
     setInputValue(el.haUrl, source.ha_url);
     setInputValue(el.wifiSsid, source.wifi_ssid);
+    el.theme.value = source.theme === 'riso-paper' ? 'riso-paper' : 'north-woods';
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
     el.haToken.placeholder = source.ha_token_set ? 'saved, leave blank to keep' : 'required';
@@ -967,6 +982,9 @@
 
     setInputValue(el.haUrl, savedForm == null ? '' : savedForm.ha_url);
     setInputValue(el.wifiSsid, savedForm == null ? '' : savedForm.wifi_ssid);
+    el.theme.value = savedForm != null && savedForm.theme === 'riso-paper'
+      ? 'riso-paper'
+      : 'north-woods';
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
     el.testResult.textContent = '';
@@ -1048,6 +1066,7 @@
     [el.haUrl, el.wifiSsid, el.haToken, el.wifiPassword].forEach(function (input) {
       input.addEventListener('input', updateSaveState);
     });
+    el.theme.addEventListener('change', updateSaveState);
     window.addEventListener('beforeunload', onBeforeUnload);
   }
 
@@ -1073,6 +1092,7 @@
     el.haToken = $('ha-token');
     el.wifiSsid = $('wifi-ssid');
     el.wifiPassword = $('wifi-password');
+    el.theme = $('theme');
 
     for (var i = 0; i < KEY_COUNT; i++) {
       draft.push(emptyKey());
