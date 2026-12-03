@@ -2,12 +2,15 @@
 
 _Last updated: 2026-12-02 by tech lead (board day)_
 
-**Current milestone:** M1+M2 and T-019f PASS on the real board (owner-confirmed 2026-12-02). M3: settings/setup
-tickets T-020..T-023 remain.
+**Current milestone:** M3 (settings web page). Done + board-checked: T-020 (NVS), T-021 (web server), T-021b (entity
+list, deckhand.local), T-022a (phone fixes). Remaining: T-022 (setup page + Wi-Fi scan), T-023 (setup mode).
 
 ## Done this session
 - Board test: deck runs from the ESP32 with no computer; live values, presses control HA, HA changes update keys.
   Fixes (tech lead, direct): ADR-009 USB full-speed workarounds + 16 KB main stack; ws:// URL; GET header-clear error.
+- T-020, T-021, T-021b, T-022a. Tech-lead fixes: served page had EMBED_TXTFILES' trailing NUL (blank grid);
+  first POST after boot failed (set Content-Type before set_post_field). Owner fixed 5 renamed HA entities (conf).
+- Design spec merged locally (design/key-theme, ADR-011); M4 key-look tickets T-024..T-027 planned.
 
 ## Board access (tech lead can flash/read directly, owner granted full access)
 - Wiring: Mac -> USB_DEV (powers board, used for first flash), Mac -> Micro-USB (UART: flash + log), deck -> USB_HOST.
@@ -16,7 +19,7 @@ tickets T-020..T-023 remain.
 - Log: pyserial via `/opt/homebrew/Cellar/platformio/6.2.0_1/libexec/bin/python`; opening the port resets the board.
 
 ## Next up
-1. T-020..T-023 (NVS, web server + Wi-Fi scan, setup page, setup mode).
+1. T-022 (setup page + device Wi-Fi scan), T-023 (setup mode). Then M4 key look (T-024..T-027).
 2. Owner idea: "something fun" on the board's 1.3" LCD once everything works (plan a ticket; ask what they want).
 3. Untested on board: HA restart -> HTTP fallback -> ws recovery (T-019f manual check, last step).
 4. Owner to approve adding `Bash(bash tests/firmware/ws_glue.sh)` to `.claude/settings.json` (my edit was blocked).
@@ -25,9 +28,12 @@ tickets T-020..T-023 remain.
 - License before going public (MIT suggested). (Emulator trial no longer needed: real board works.)
 
 ## Waiting on the owner
-- Nothing.
+- Push to GitHub? (closes the design PR; ~80 local commits never pushed). Ask before pushing.
+- Real-iPhone check of T-022a (keyboard appears?). Design spec gaps: pending / unlock-confirm / offline / setup looks.
 
 ## Notes
+- Board tests: WebKit iPhone emulation script in the scratchpad (Playwright, not a repo dependency). `git merge`
+  fails on this network volume ("stash failed"): merge with merge-tree + commit-tree + read-tree.
 - **Start Claude from `deckhand/`**. Keep commands simple (one command, matching the allow list); prefer Edit/Write over
   shell/python edits of files (owner stopped a python-heredoc edit this session).
 - Real settings: `~/.config/deckhand/deckhand.conf` (outside repo, mode 600, developer agents denied). HA: http://homeassistant.local.
