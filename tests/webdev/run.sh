@@ -126,6 +126,22 @@ req GET /api/press
 check "press GET 405"          '[ "$CODE" = 405 ]'
 check "press never saves"      'grep -qx "ha_token = test-token" "$CONF"'
 
+# T-050: key previews, drawn like the deck, as JPEG
+jpeg_ok() { [ "$(head -c 2 "$TMP/body" | xxd -p)" = "ffd8" ]; }
+req GET '/api/preview.jpg?kind=light&entity_id=light.porch&label=Porch%20Light&theme=north-woods'
+check "preview is a JPEG"      '[ "$CODE" = 200 ] && [[ "$CTYPE" == image/jpeg* ]] && jpeg_ok && grep -qi "^cache-control: no-store" "$TMP/headers"'
+cp "$TMP/body" "$TMP/porch_nw.jpg"
+req GET '/api/preview.jpg?kind=light&entity_id=light.porch&label=Porch%20Light&theme=riso-paper'
+check "preview follows theme"  '[ "$CODE" = 200 ] && jpeg_ok && ! cmp -s "$TMP/body" "$TMP/porch_nw.jpg"'
+req GET '/api/preview.jpg?kind=none'
+check "empty key preview"      '[ "$CODE" = 200 ] && jpeg_ok'
+req GET '/api/preview.jpg?kind=light&entity_id=light.missing&theme=auto'
+check "unknown entity still draws" '[ "$CODE" = 200 ] && jpeg_ok'
+req GET '/api/preview.jpg?kind=toaster&entity_id=light.porch'
+check "bad preview 400"        '[ "$CODE" = 400 ]'
+req POST '/api/preview.jpg' '{}'
+check "preview POST 405"       '[ "$CODE" = 405 ]'
+
 check "no secret in responses" '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/all_bodies"'
 check "no secret in log"       '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/server.log"'
 check "listens on loopback only" '! lsof -nP -iTCP:$PORT -sTCP:LISTEN | grep -q "\*:$PORT"'
