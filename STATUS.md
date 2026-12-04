@@ -15,14 +15,13 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   fan cycles, eco toggles, Back / 60 s idle. Both on the deck + settings page; static RAM +3.2 KB.
 - T-050/T-051 settings grid shows each key as the deck draws it (device JPEG previews, live every 10 s, draft +
   theme). Checked on the real deck: 15/15 tiles, ~0.25 s per preview. Preview peak heap ~40 KB (watch).
-- Owner has not yet pressed switch/run/cover/weather/thermostat keys on the real deck (previews sent). All 15 of
-  the owner's keys are in use: they must free two keys to try weather + thermostat (do not swap their keys).
+- Owner tested weather + thermostat on the deck 2026-12-04: "work great". Switch/run/cover keys not yet pressed.
 
 - Album art PARKED by the owner (RAM too tight): decoder removed, kept in commit 53a170b; T-040 art look stays.
   Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
 
 ## Next up
-1. Owner tries weather + thermostat on the deck (manual checks in T-046 / T-049). Then vacuum key (start / dock).
+1. Vacuum key (start / dock).
    No alarm panel in their HA: alarm kind dropped.
 2. Designer hand-off: PR #2 (branch deck-build, owner OK 2026-12-04) carries the build + docs/design/DECK-FEEDBACK.md.
    Later commits on main are not on GitHub until pushed again (ask first).

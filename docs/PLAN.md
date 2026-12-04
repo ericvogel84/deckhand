@@ -101,7 +101,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-050 Settings page shows each key as the deck draws it (owner, 2026-12-03): device serves key previews as JPEG
 - [x] T-051 Settings page grid uses the previews (live state, theme, unsaved edits)
 - [x] T-047 / T-048 / T-049 / T-049b Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03); on the deck,
-  owner check pending. Key: inside temp + mode. Tap: the
+  owner tested on the deck 2026-12-04: works. Key: inside temp + mode. Tap: the
   whole deck becomes the thermostat. Row 1: Back, inside temp, humidity, heating/cooling/idle, fan (tap cycles fan
   modes). Row 2: minus, target temperature one giant digit per key ("6" "8" "° HEAT TO"), plus; in auto (heat_cool)
   the middle shows HEAT 66° and COOL 74°, tapping one picks which minus/plus changes. Row 3: Heat, Cool, Auto,
