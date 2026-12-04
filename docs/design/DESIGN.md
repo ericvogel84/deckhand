@@ -60,3 +60,30 @@ The board has no PSRAM and can't render TTF/SVG well at runtime, so:
 - **Not covered yet (owner to decide the look):** pending state after a press ("ON...", "LOCKING..." today, T-018),
   the unlock confirm (second press needed), Wi-Fi/HA down, and setup mode (T-023 shows a password across the keys).
 - **Icons vs ADR-007:** this set becomes the default icon per key kind; per-key icons picked in the page come later.
+
+## States (designer, 2026-12-04, answers DECK-FEEDBACK.md item 3)
+One rule for the whole deck: **filled = it is so, ring = on its way, blinking = needs you, faded = can't tell.**
+Picture: `previews/states-now-vs-proposed.png` (rendered with the real `key_face.c`; the "proposed" rows use a
+local prototype of the two changes below, not committed code).
+
+| State | Look |
+|---|---|
+| Off / locked / closed | tile, icon + label in `ink` (unchanged) |
+| On / unlocked / open | tile filled with the role color (unchanged) |
+| **Pending** (after a press, and HA `locking` / `unlocking` / `opening` / `closing`) | tile + a **3 px ring in the role color** just inside the tile edge (role-color tile, then the tile color inset 3 px, radius 9); icon in the role color; label = the action word in `ink` |
+| **Confirm** ("UNLOCK?", "OPEN?") | **alternate every 400 ms** between the filled look and the ring look, for the whole confirm window (`KEY_CONFIRM_MS`); label "UNLOCK?" / "OPEN?" in both frames |
+| **Jammed** / any other lock state HA reports as a problem | filled with `alert`, label = the state word ("JAMMED"). Static, not blinking |
+| **Unavailable** | icon in a **faded ink**: `blend(tile, ink, 80/255)`, ~30 % ink. Label stays `ink` so you can still read which key it is. Values keep "--" in `neutral` |
+
+Why:
+- Today the confirm look is pixel-for-pixel the "unlocked" look with a different word. From 2 ft, a key asking
+  "unlock?" looks like a door that is already unlocked. Movement is the one cue no steady state uses.
+- Today pending, moving covers and "jammed" all share the accent look. Jammed is a problem and should be loud.
+- Today the unavailable icon (`neutral`) is close to the normal `ink` icon in both themes (dark grey vs near-black in
+  Riso Paper; grey-green vs cream in North Woods), so a dead key looks like an off key. Faded reads as "disabled".
+- Inside a ring the label has ~58 px; 9-character words ("UNLOCKING") fit at 9 px but touch it. Keep pending words
+  to 8 characters where you can.
+
+Offline (HA link down for the whole deck): the per-key unavailable look is fine. Optional later: key 1 shows a
+`cloud_off` icon in `alert`, label "NO HA", so the deck says why. Setup mode: not reviewed on a render yet; the
+filled light-role password keys (ink on orange, 5.4:1) are fine on paper.

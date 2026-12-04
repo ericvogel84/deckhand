@@ -68,3 +68,50 @@ will show them brighter and warmer than the deck does. Please keep that in mind 
 ## Where to look
 - Tokens: `docs/design/tokens.json` (the firmware is generated from it: `bash tools/assets/run.sh`).
 - Renders on the Mac: `bash tools/preview/run.sh` writes PNGs of the example layout in both themes.
+
+---
+
+## Designer's response (2026-12-04)
+
+### 1. Riso Paper on the deck: approved as picked
+The owner's on-deck picks are the right call and replace the monitor-picked values; don't nudge them back.
+The contrast numbers are fine for where each pair is used: the green is only used for big value numbers
+(Anton, 20 px and up, which counts as large text, 3:1), and the red icon on the tile only appears in pending/accent
+looks (3:1 for graphics).
+
+What the picks tell us about this LCD (Oklch, monitor value → deck pick):
+- Near-neutral tints wash out: cream ground and tile needed **2.3–2.8× the chroma** to read as cream, not grey.
+- Dark, saturated colors go muddy: the orange needed **+0.22 lightness** (it read as brown); green +0.06, red +0.03,
+  each with ~10 % more chroma.
+- Blue reproduces fine (unchanged).
+
+### 2. North Woods: please put these on the deck
+Same rule applied to North Woods. Expect two problems there: the green tint in the ground and tile goes grey, and the
+tile may merge into the ground because the LCD crushes dark tones. Same swatch method as before, please.
+
+| | Ground | Tile |
+|---|---|---|
+| A (current) | `#0B110F` | `#22302B` |
+| B | `#07120E` | `#20372F` |
+| C | `#05140F` | `#1E3E33` |
+| D | `#031610` | `#1B4538` |
+| E | `#001811` | `#174C3C` |
+
+Ink (labels and off icons), on the chosen tile: A `#EDE6D3` (current), B `#F1E5C9`, C `#F6E5BD`.
+
+Roles, filled tiles (text stays `#0B110F`), three steps each, current first:
+
+| Role | 1 (current) | 2 | 3 |
+|---|---|---|---|
+| energy | `#8BD17C` | `#87D776` | `#82DC6E` |
+| light | `#F2C14E` | `#FBC237` | `#FFC536` |
+| alert | `#F06A57` | `#FC6451` | `#FF6955` |
+| media | `#7CC6EE` | `#75CAF7` | `#70CEFF` |
+
+My guess before seeing it: tile C, ink B, roles step 2, media unchanged (blue held up in Riso Paper). The owner's eye
+on the deck wins.
+
+### 3. The looks the spec didn't cover
+Specified in `DESIGN.md` → "States", with a now-vs-proposed picture in `previews/states-now-vs-proposed.png`.
+Two changes need code (the ring, the confirm blink); jammed and faded-unavailable are color/flag changes only.
+The confirm blink is the one I'd prioritise: today "UNLOCK?" looks the same as an unlocked door.
