@@ -148,6 +148,18 @@ check "preview POST 405"       '[ "$CODE" = 405 ]'
 req GET '/api/state?entity=light.missing'
 check "missing entity 404"     '[ "$CODE" = 404 ] && [[ "$BODY" == *"not found"* ]]'
 
+# T-057a: deck status for the page (chips, offline banner, saving modal)
+req GET /api/status
+check "status json"            '[ "$CODE" = 200 ] && [[ "$CTYPE" == application/json* ]] && [[ "$BODY" == *"\"ha\":\"connected\""* ]] && [[ "$BODY" == *"\"ssid\":\"NewNet\""* ]] && [[ "$BODY" == *"\"boot\":"* ]]'
+BOOT1=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['boot'])" "$TMP/body" 2>/dev/null)
+req POST /api/status '{}'
+check "status POST 405"        '[ "$CODE" = 405 ]'
+req POST /api/config "{\"wifi_ssid\":\"NewNet\",\"keys\":$(keys_json 3 '{"kind":"lock","entity_id":"lock.front_door","label":"FRONT"}')}"
+check "status: save ok"        '[ "$CODE" = 200 ]'
+req GET /api/status
+BOOT2=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['boot'])" "$TMP/body" 2>/dev/null)
+check "save = new boot id"     '[ -n "$BOOT1" ] && [ -n "$BOOT2" ] && [ "$BOOT1" != "$BOOT2" ]'
+
 check "no secret in responses" '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/all_bodies"'
 check "no secret in log"       '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/server.log"'
 check "listens on loopback only" '! lsof -nP -iTCP:$PORT -sTCP:LISTEN | grep -q "\*:$PORT"'

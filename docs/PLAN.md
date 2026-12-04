@@ -100,7 +100,8 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
 - [x] T-055 Settings page redesign 1 (designer #5): themed page, deck bezel, look switch, connection rows, save bar
 - [x] T-056 Settings page redesign 2: key editor (preview header, automatic entity check, fit badge, Press it now)
-- [ ] T-057 Settings page redesign 3: status chips + offline banner (device status endpoint), saving modal, drag looks
+- [ ] T-057a Device status endpoint (HA live, Wi-Fi signal, boot id)
+- [ ] T-057b Settings page redesign 3: status chips, offline banner, signal, saving modal, drag looks
 - [ ] T-058 Setup page redesign (three steps)
 - [x] T-054 Designer state looks (PR #3): ring = on its way, blinking confirm, filled jammed, faded unavailable
 - [x] T-052 / T-052b Vacuum key (owner HA: one robot vacuum): press starts it, or sends it home while cleaning; settings page kind
