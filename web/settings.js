@@ -33,6 +33,7 @@
     { kind: 'cover', label: 'Cover: garage door, gate, blind (opening a garage door asks first)' },
     { kind: 'weather', label: 'Weather: temperature and conditions (tap for the next 12 hours)' },
     { kind: 'thermostat', label: 'Thermostat: inside temperature (tap for the thermostat page)' },
+    { kind: 'vacuum', label: 'Vacuum: start cleaning, or send it back to the dock' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -78,6 +79,8 @@
       return ['weather'];
     case 'thermostat':
       return ['climate'];
+    case 'vacuum':
+      return ['vacuum'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
@@ -245,7 +248,8 @@
     case 'status':
     case 'cover':
     case 'weather':
-    case 'thermostat': {
+    case 'thermostat':
+    case 'vacuum': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
