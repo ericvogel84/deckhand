@@ -302,6 +302,42 @@ static void copy_attribute_if_string(char *dst, size_t dst_size, const cJSON *at
     }
 }
 
+/* Whole degrees as text, rounded half away from zero: 21.5 -> "22", -3.6 -> "-4". */
+static void format_temperature(char *dst, size_t dst_size, double temperature)
+{
+    /* NaN fails both compares; huge values cannot be a reading. */
+    if (!(temperature > -1e9 && temperature < 1e9)) {
+        dst[0] = '\0';
+        return;
+    }
+
+    const long long rounded = temperature >= 0.0 ? (long long)(temperature + 0.5)
+                                                 : (long long)(temperature - 0.5);
+    snprintf(dst, dst_size, "%lld", rounded);
+}
+
+/* Copy attributes.temperature as whole degrees, or clear dst when absent or not a number. */
+static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes)
+{
+    const cJSON *value = find_attribute(attributes, "temperature");
+
+    if (cJSON_IsNumber(value)) {
+        format_temperature(dst, dst_size, value->valuedouble);
+    } else {
+        dst[0] = '\0';
+    }
+}
+
+/* Copy attributes.temperature when it is a number, otherwise leave dst alone. */
+static void copy_temperature_if_number(char *dst, size_t dst_size, const cJSON *attributes)
+{
+    const cJSON *value = find_attribute(attributes, "temperature");
+
+    if (cJSON_IsNumber(value)) {
+        format_temperature(dst, dst_size, value->valuedouble);
+    }
+}
+
 static void set_state(ha_state_t *state, const cJSON *value, const char *fallback)
 {
     if (cJSON_IsString(value) && value->valuestring != NULL) {
@@ -331,6 +367,7 @@ static int apply_added(const cJSON *added, ha_ws_lookup_fn lookup, void *ctx)
                                 "unit_of_measurement");
         copy_attribute_or_clear(state->device_class, sizeof state->device_class, attributes,
                                 "device_class");
+        copy_temperature_or_clear(state->temperature, sizeof state->temperature, attributes);
         applied++;
     }
     return applied;
@@ -362,6 +399,7 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
                                      "unit_of_measurement");
             copy_attribute_if_string(state->device_class, sizeof state->device_class, attributes,
                                      "device_class");
+            copy_temperature_if_number(state->temperature, sizeof state->temperature, attributes);
         }
 
         const cJSON *minus = cJSON_GetObjectItemCaseSensitive(entity, "-");
@@ -377,6 +415,8 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
                     state->unit[0] = '\0';
                 } else if (strcmp(name->valuestring, "device_class") == 0) {
                     state->device_class[0] = '\0';
+                } else if (strcmp(name->valuestring, "temperature") == 0) {
+                    state->temperature[0] = '\0';
                 }
             }
         }
@@ -402,6 +442,7 @@ static int apply_removed(const cJSON *removed, ha_ws_lookup_fn lookup, void *ctx
         copy_truncated(state->state, sizeof state->state, "unavailable");
         state->unit[0] = '\0';
         state->device_class[0] = '\0';
+        state->temperature[0] = '\0';
         applied++;
     }
     return applied;

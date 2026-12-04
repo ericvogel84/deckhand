@@ -81,8 +81,9 @@ typedef ha_state_t *(*ha_ws_lookup_fn)(void *ctx, const char *entity_id);
  * changed: "+"."s" replaces the state if present; "+"."a" string values for
  *        unit_of_measurement and device_class replace those fields if present;
  *        "-"."a" listing either name clears that field; everything else is
- *        kept.
- * removed: state = "unavailable", unit = "", device_class = "".
+ *        kept. attributes.temperature (a number, rounded to whole degrees) follows
+ *        the same rules for the temperature field (T-044).
+ * removed: state = "unavailable", unit = "", device_class = "", temperature = "".
  *
  * Values longer than their field are truncated. Returns how many entity
  * updates were applied (lookup returned non-NULL), 0 for a valid message that

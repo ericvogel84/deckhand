@@ -1,6 +1,7 @@
 #include "ha_api.h"
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "../third_party/cJSON.h"
@@ -98,6 +99,32 @@ static void copy_attribute_or_clear(char *dst, size_t dst_size, const cJSON *att
     }
 }
 
+/* Whole degrees as text, rounded half away from zero: 21.5 -> "22", -3.6 -> "-4". */
+static void format_temperature(char *dst, size_t dst_size, double temperature)
+{
+    /* NaN fails both compares; huge values cannot be a reading. */
+    if (!(temperature > -1e9 && temperature < 1e9)) {
+        dst[0] = '\0';
+        return;
+    }
+
+    const long long rounded = temperature >= 0.0 ? (long long)(temperature + 0.5)
+                                                 : (long long)(temperature - 0.5);
+    snprintf(dst, dst_size, "%lld", rounded);
+}
+
+/* Copy attributes.temperature as whole degrees, or clear dst when absent or not a number. */
+static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes)
+{
+    const cJSON *value = find_attribute(attributes, "temperature");
+
+    if (cJSON_IsNumber(value)) {
+        format_temperature(dst, dst_size, value->valuedouble);
+    } else {
+        dst[0] = '\0';
+    }
+}
+
 /* Write prefix + middle + suffix into out, or -1 if it does not fit. */
 static int build(char *out, size_t size, const char *first, const char *second,
                  const char *third)
@@ -124,6 +151,7 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
         out->state[0] = '\0';
         out->unit[0] = '\0';
         out->device_class[0] = '\0';
+        out->temperature[0] = '\0';
     }
     if (json == NULL || out == NULL || len == 0) {
         return -1;
@@ -146,6 +174,7 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
                                     "unit_of_measurement");
             copy_attribute_or_clear(out->device_class, sizeof out->device_class, attributes,
                                     "device_class");
+            copy_temperature_or_clear(out->temperature, sizeof out->temperature, attributes);
             rc = 0;
         }
     }
@@ -156,6 +185,7 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
         out->state[0] = '\0';
         out->unit[0] = '\0';
         out->device_class[0] = '\0';
+        out->temperature[0] = '\0';
     }
     return rc;
 }

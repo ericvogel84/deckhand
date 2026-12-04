@@ -100,7 +100,7 @@ int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, s
  * instead of relying on a second press within KEY_CONFIRM_MS.
  */
 
-#define WEB_PRESS_NOTHING 0   /* nothing to do (sensor/none, or a lock/cover in another state) */
+#define WEB_PRESS_NOTHING 0   /* nothing to do (sensor/status/weather/none, or a lock/cover in another state) */
 #define WEB_PRESS_CALL    1   /* *out holds the service to call */
 #define WEB_PRESS_CONFIRM 2   /* a lock or cover needs confirming and confirm was false: ask the user first */
 

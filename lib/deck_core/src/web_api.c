@@ -583,7 +583,7 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  */
 static const char ENTITY_TEMPLATE_BODY[] =
     "{\"template\":\"{% for s in states if s.domain in "
-    "['sensor','light','lock','cover','media_player','switch','input_boolean','fan',"
+    "['sensor','light','lock','cover','weather','media_player','switch','input_boolean','fan',"
     "'automation','scene','script','button','input_button',"
     "'binary_sensor','person','device_tracker'] %}"
     "{{ s.entity_id }}\\t"
@@ -769,7 +769,7 @@ static int read_press_kind(const cJSON *root, key_def_t *key, char *err, size_t 
     if (rc != 0) {
         return rc;
     }
-    if (kind == KEY_NONE || kind == KEY_SENSOR || kind == KEY_STATUS) {
+    if (kind == KEY_NONE || kind == KEY_SENSOR || kind == KEY_STATUS || kind == KEY_WEATHER) {
         return fail(err, err_size, "nothing to press");
     }
 

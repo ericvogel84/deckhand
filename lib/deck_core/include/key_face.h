@@ -15,7 +15,8 @@ typedef enum {
     KEY_FACE_VALUE,    /* read-only status number (solar, sensor) */
     KEY_FACE_TOGGLE,   /* on/off entity (light, lock, play/pause) */
     KEY_FACE_ACTION,   /* momentary action (scene, next track, volume) */
-    KEY_FACE_EMPTY     /* nothing drawn: the ground only, no tile */
+    KEY_FACE_EMPTY,    /* nothing drawn: the ground only, no tile */
+    KEY_FACE_WEATHER   /* weather: condition icon, temperature, condition label */
 } key_face_kind_t;
 
 /* No icon on this key (the label-only layouts). */
@@ -24,12 +25,12 @@ typedef enum {
 typedef struct {
     key_face_kind_t kind;
     key_role_t role;
-    bool active;        /* toggle: on; action: the ~150 ms press flash. Ignored for VALUE. */
+    bool active;        /* toggle: on; action: the ~150 ms press flash. Ignored for VALUE and WEATHER. */
     bool unavailable;   /* HA entity unavailable/unknown */
     int icon;           /* key_icon_t, or KEY_FACE_NO_ICON */
     bool icon_only;     /* big 44 px icon, no label (media transport, volume) */
     const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
-    const char *value;  /* VALUE only: e.g. "4.2"; NULL = "--" */
+    const char *value;  /* VALUE/WEATHER only: e.g. "4.2" or "44°"; NULL or "" = "--" */
     bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
     const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
     const uint8_t *art; /* ART_SIZE x ART_SIZE RGB for the tile, or NULL */

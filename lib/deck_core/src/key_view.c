@@ -63,7 +63,8 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     case KEY_SWITCH:
     case KEY_RUN:
     case KEY_STATUS:
-    case KEY_COVER: {
+    case KEY_COVER:
+    case KEY_WEATHER: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -164,6 +165,65 @@ static bool cover_asks_first(const ha_state_t *state)
         }
     }
     return false;
+}
+
+/* The weather conditions Home Assistant reports, as the key shows them. */
+typedef struct {
+    const char *condition;
+    key_icon_t icon;
+    key_role_t role;
+    const char *label;
+} weather_condition_t;
+
+static const weather_condition_t WEATHER_CONDITIONS[] = {
+    {"sunny", KEY_ICON_WX_SUNNY, KEY_ROLE_LIGHT, "SUNNY"},
+    {"clear-night", KEY_ICON_WX_CLEAR_NIGHT, KEY_ROLE_MEDIA, "CLEAR"},
+    {"partlycloudy", KEY_ICON_WX_PARTLY_CLOUDY, KEY_ROLE_LIGHT, "SOME SUN"},
+    {"cloudy", KEY_ICON_WX_CLOUDY, KEY_ROLE_NEUTRAL, "CLOUDY"},
+    {"fog", KEY_ICON_WX_FOG, KEY_ROLE_NEUTRAL, "FOG"},
+    {"hail", KEY_ICON_WX_HAIL, KEY_ROLE_ALERT, "HAIL"},
+    {"lightning", KEY_ICON_WX_LIGHTNING, KEY_ROLE_ALERT, "STORM"},
+    {"lightning-rainy", KEY_ICON_WX_LIGHTNING, KEY_ROLE_ALERT, "STORM"},
+    {"pouring", KEY_ICON_WX_POURING, KEY_ROLE_MEDIA, "POURING"},
+    {"rainy", KEY_ICON_WX_RAINY, KEY_ROLE_MEDIA, "RAIN"},
+    {"snowy", KEY_ICON_WX_SNOWY, KEY_ROLE_MEDIA, "SNOW"},
+    {"snowy-rainy", KEY_ICON_WX_SNOWY_RAINY, KEY_ROLE_MEDIA, "SLEET"},
+    {"windy", KEY_ICON_WX_WINDY, KEY_ROLE_NEUTRAL, "WINDY"},
+    {"windy-variant", KEY_ICON_WX_WINDY, KEY_ROLE_NEUTRAL, "WINDY"},
+    {"exceptional", KEY_ICON_WX_EXCEPTIONAL, KEY_ROLE_ALERT, "ALERT"},
+};
+
+/* The table row for a weather state, or NULL for a condition we do not know. */
+static const weather_condition_t *weather_condition(const char *condition)
+{
+    for (size_t i = 0; i < sizeof WEATHER_CONDITIONS / sizeof WEATHER_CONDITIONS[0]; i++) {
+        if (strcmp(WEATHER_CONDITIONS[i].condition, condition) == 0) {
+            return &WEATHER_CONDITIONS[i];
+        }
+    }
+    return NULL;
+}
+
+/* The condition word: the table's label, or the state uppercased. */
+static void weather_condition_text(const ha_state_t *state, char *out, size_t size)
+{
+    const weather_condition_t *known = weather_condition(state->state);
+
+    if (known != NULL) {
+        copy_truncated(out, size, known->label);
+    } else {
+        copy_uppercased(out, size, state->state);
+    }
+}
+
+/* The old look's temperature: whole degrees with the degree sign, or "--" when unknown. */
+static void weather_value(const ha_state_t *state, char *out, size_t size)
+{
+    if (state->temperature[0] == '\0') {
+        copy_truncated(out, size, "--");
+        return;
+    }
+    snprintf(out, size, "%s\xC2\xB0", state->temperature);
 }
 
 /* The binary sensor device classes that read as detected/clear. */
@@ -384,6 +444,17 @@ static void look_media_play_pause(const key_runtime_t *rt, const char *title, ke
     }
 }
 
+/* The weather key has no title of its own: the value and the condition share the label. */
+static void look_weather(const key_runtime_t *rt, key_look_t *out)
+{
+    char value[KEY_LABEL_MAX];
+    char condition[HA_STATE_MAX];
+
+    weather_value(&rt->state, value, sizeof value);
+    weather_condition_text(&rt->state, condition, sizeof condition);
+    set_look(out, COLOR_SENSOR, value, condition);
+}
+
 bool key_view_needs_state(const key_def_t *def)
 {
     if (def == NULL) {
@@ -398,6 +469,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_SWITCH:
     case KEY_STATUS:
     case KEY_COVER:
+    case KEY_WEATHER:
         return true;
     default:
         return false;
@@ -460,6 +532,7 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_SWITCH:
     case KEY_STATUS:
     case KEY_COVER:
+    case KEY_WEATHER:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
@@ -472,6 +545,8 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
             look_light(def, rt, now_ms, title, out);
         } else if (def->kind == KEY_COVER) {
             look_cover(def, rt, now_ms, title, out);
+        } else if (def->kind == KEY_WEATHER) {
+            look_weather(rt, out);
         } else {
             look_lock(def, rt, now_ms, title, out);
         }
@@ -731,6 +806,32 @@ static void face_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     }
 }
 
+/*
+ * The weather key: the condition icon and role, the temperature as the value
+ * and the condition as the label. No state, unavailable or unknown shows the
+ * cloudy icon greyed with no text.
+ */
+static void face_weather(const key_runtime_t *rt, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_WEATHER;
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->role = KEY_ROLE_NEUTRAL;
+        out->icon = KEY_ICON_WX_CLOUDY;
+        out->unavailable = true;
+        return;
+    }
+
+    const weather_condition_t *known = weather_condition(rt->state.state);
+
+    out->role = known != NULL ? known->role : KEY_ROLE_NEUTRAL;
+    out->icon = known != NULL ? known->icon : KEY_ICON_WX_CLOUDY;
+    weather_condition_text(&rt->state, out->label, sizeof out->label);
+    if (rt->state.temperature[0] != '\0') {
+        snprintf(out->value, sizeof out->value, "%s\xC2\xB0", rt->state.temperature);
+    }
+}
+
 static void face_media(key_kind_t kind, const key_runtime_t *rt, const char *title,
                        key_face_look_t *out)
 {
@@ -806,6 +907,10 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         face_status(def, rt, title, out);
         return;
 
+    case KEY_WEATHER:
+        face_weather(rt, out);
+        return;
+
     case KEY_MEDIA_PREV:
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_MEDIA_NEXT:
@@ -820,11 +925,12 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
     }
 }
 
-/* The press flash lights any key except NONE, SENSOR and STATUS. */
+/* The press flash lights any key except NONE, SENSOR, STATUS and WEATHER. */
 static void apply_face_flash(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
                              key_face_look_t *out)
 {
-    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS) {
+    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS ||
+        def->kind == KEY_WEATHER) {
         return;
     }
     if (rt->flash_active && !deadline_reached(now_ms, rt->flash_until_ms)) {
@@ -902,6 +1008,7 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool confirme
     case KEY_NONE:
     case KEY_SENSOR:
     case KEY_STATUS:
+    case KEY_WEATHER:
         return KEY_ACTION_NONE;
     case KEY_LIGHT:
         return set_action(out, "light", "toggle");
@@ -968,7 +1075,8 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool confirme
 
 static void start_flash(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms)
 {
-    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS) {
+    if (def->kind == KEY_NONE || def->kind == KEY_SENSOR || def->kind == KEY_STATUS ||
+        def->kind == KEY_WEATHER) {
         return;
     }
     rt->flash_active = true;

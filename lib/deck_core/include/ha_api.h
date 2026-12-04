@@ -11,6 +11,7 @@ extern "C" {
 #define HA_STATE_MAX 32
 #define HA_UNIT_MAX  16
 #define HA_DEVICE_CLASS_MAX 24
+#define HA_TEMPERATURE_MAX 8
 #define HA_PATH_MAX  128
 #define HA_BODY_MAX  128
 /* All sizes include the NUL terminator: a value may be at most MAX-1 characters. */
@@ -20,6 +21,7 @@ typedef struct {
     char state[HA_STATE_MAX];
     char unit[HA_UNIT_MAX];
     char device_class[HA_DEVICE_CLASS_MAX];
+    char temperature[HA_TEMPERATURE_MAX];   /* weather: whole degrees, e.g. "-4"; "" when unknown */
 } ha_state_t;
 
 /*
@@ -28,7 +30,9 @@ typedef struct {
  * json is len bytes and need not be NUL-terminated. The top-level "state"
  * string is copied to out->state; attributes.unit_of_measurement is copied to
  * out->unit and attributes.device_class to out->device_class when they are
- * present and strings, otherwise those fields are "".
+ * present and strings, otherwise those fields are "". attributes.temperature
+ * is rounded to a whole number, half away from zero, into out->temperature
+ * when it is a JSON number, otherwise it is "".
  * Values longer than their field are truncated.
  *
  * Returns 0 on success. Returns -1 if json or out is NULL, len is 0, the JSON

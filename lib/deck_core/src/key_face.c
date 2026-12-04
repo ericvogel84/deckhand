@@ -35,6 +35,13 @@ static const key_font_id_t value_fonts[] = {
 };
 #define VALUE_FONT_COUNT ((int)(sizeof value_fonts / sizeof value_fonts[0]))
 
+/* The weather value never grows past 24 px, so the icon keeps its room. */
+static const key_font_id_t weather_value_fonts[] = {
+    KEY_FONT_VALUE_24,
+    KEY_FONT_VALUE_20,
+};
+#define WEATHER_VALUE_FONT_COUNT ((int)(sizeof weather_value_fonts / sizeof weather_value_fonts[0]))
+
 /* One line of a label, as a slice of the caller's string. */
 typedef struct {
     const char *text;
@@ -494,6 +501,34 @@ static bool draw_value(key_image_t *img, const char *value, rgb_t color)
     return truncated;
 }
 
+/* Largest font no larger than 24 px at which the text fits KEY_VALUE_MAX_WIDTH, else the smallest. */
+static const key_font_t *weather_value_font_for(const char *text, size_t len)
+{
+    for (int i = 0; i < WEATHER_VALUE_FONT_COUNT; i++) {
+        const key_font_t *font = key_font(weather_value_fonts[i]);
+        if (font != NULL && text_width(font, text, len) <= KEY_VALUE_MAX_WIDTH) {
+            return font;
+        }
+    }
+    return key_font(weather_value_fonts[WEATHER_VALUE_FONT_COUNT - 1]);
+}
+
+/* Draw the weather value centered on center_y, as draw_value centers on KEY_VALUE_CENTER_Y. */
+static bool draw_weather_value(key_image_t *img, const char *value, int center_y, rgb_t color)
+{
+    const size_t len = strlen(value);
+    const key_font_t *font = weather_value_font_for(value, len);
+    if (font == NULL) {
+        return false;
+    }
+
+    bool truncated = false;
+    const size_t fit = fit_prefix(font, value, len, KEY_VALUE_MAX_WIDTH, &truncated);
+    const int baseline = center_y + zero_height(font) / 2;
+    draw_text(img, font, value, fit, baseline, color);
+    return truncated;
+}
+
 bool key_face_label_fits(const char *label)
 {
     if (label == NULL || label[0] == '\0') {
@@ -614,6 +649,19 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
 
     key_image_fill(img, theme->ground);
     draw_tile(img, fill);
+
+    if (face->kind == KEY_FACE_WEATHER) {
+        const rgb_t icon_color =
+            face->unavailable ? theme->role[KEY_ROLE_NEUTRAL] : theme->role[role];
+        const char *value = (face->value != NULL && face->value[0] != '\0') ? face->value
+                                                                           : VALUE_PLACEHOLDER;
+
+        draw_icon(img, face->icon, KEY_ICON_SMALL_SIZE, KEY_WEATHER_ICON_X, KEY_WEATHER_ICON_Y,
+                  icon_color);
+        truncated |= draw_weather_value(img, value, KEY_WEATHER_VALUE_CENTER_Y, theme->ink);
+        truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, theme->ink);
+        return truncated ? 1 : 0;
+    }
 
     if (face->kind == KEY_FACE_VALUE) {
         const bool has_value = !face->unavailable && face->value != NULL;
