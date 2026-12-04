@@ -358,6 +358,70 @@
   }
 
   /*
+   * A FIFO gate for work that ties up a network connection (T-053): at most
+   * `limit` jobs run at once. A job is a function taking `done`; its slot is
+   * freed by the first `done` call, or by the job throwing.
+   */
+  function createLoadQueue(limit) {
+    if (typeof limit !== 'number' || !(limit >= 1)) {
+      throw new Error('queue limit must be at least 1');
+    }
+
+    var running = 0;
+    var pending = [];
+
+    function start(job) {
+      var finished = false;
+
+      function finish() {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        running--;
+        pump();
+      }
+
+      try {
+        job(finish);
+      } catch (error) {
+        /* A broken job must not keep its slot, and must not break its caller. */
+        finish();
+      }
+    }
+
+    function pump() {
+      while (running < limit && pending.length > 0) {
+        running++;
+        start(pending.shift());
+      }
+    }
+
+    return {
+      add: function (job) {
+        if (typeof job !== 'function') {
+          throw new TypeError('job must be a function');
+        }
+        if (running < limit) {
+          running++;
+          start(job);
+        } else {
+          pending.push(job);
+        }
+      },
+      active: function () {
+        return running;
+      },
+      waiting: function () {
+        return pending.length;
+      },
+      clear: function () {
+        pending = [];
+      }
+    };
+  }
+
+  /*
    * The POST /api/config body: everything trimmed, secrets only when typed
    * (they are write-only), empty keys reduced to just their kind.
    */
@@ -748,6 +812,7 @@
     nextLabel: nextLabel,
     validateKey: validateKey,
     previewUrl: previewUrl,
+    createLoadQueue: createLoadQueue,
     buildSavePayload: buildSavePayload,
     canPress: canPress,
     pressPayload: pressPayload,
