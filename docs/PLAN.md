@@ -75,7 +75,7 @@ Owner feedback 2026-12-03 (M3 accepted: setup hold test passed; new look checked
 - [x] T-031 Riso Paper is the default theme; new "Automatic" theme (light while sun.sun is above the horizon, dark after sunset): config, JSON, page (deck_core + web)
 - [x] T-031b ESP32: follow sun.sun for the Automatic theme and redraw every key when it switches
 - [x] T-033 Firmware size (ADR-012): new flash layout (two 3.4 MB app slots + 1 MB storage, settings kept), size build settings; 1.36 MB -> 1.13 MB (tech lead, board-checked)
-- [ ] T-034 Riso Paper colors tuned for the deck's screen (owner: orange looks brown, cream looks gray); swatch picks from the owner, possibly with the designer
+- [x] T-034 Riso Paper colors tuned for the deck's screen (owner: orange looks brown, cream looks gray); swatch picks from the owner, possibly with the designer
 - [x] T-032 Settings page: warn while typing when a label will be cut off on the key (shows what will be drawn)
 
 ## Milestone 5: More key types + easier key editing (rough)

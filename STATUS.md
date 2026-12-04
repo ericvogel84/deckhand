@@ -3,7 +3,7 @@
 _Last updated: 2026-12-03 (session wrap) by tech lead_
 
 **Current milestone:** M5 (more key types + easier key editing + album art). Owner: "slide in the low-effort ones
-early; tech lead picks the order; keep going unless feedback is needed". M4 done except T-034 (needs owner at deck).
+early; tech lead picks the order; keep going unless feedback is needed". M4 done (T-034 colors picked on the deck 2026-12-04).
 
 ## Done this session (2026-12-03), all on the board unless noted
 - M3 accepted; M4 T-028..T-033 (ADR-012 flash layout); T-032 label "will be cut off" hint.
@@ -24,7 +24,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Next up
 1. Owner tries weather + thermostat on the deck (manual checks in T-046 / T-049). Then vacuum key (start / dock).
    No alarm panel in their HA: alarm kind dropped.
-2. T-034 Riso colors (owner at deck, swatch firmware in `~/.cache/deckhand-swatch`).
+2. Designer hand-off: picks recorded in `~/.cache/deckhand-drafts/DECK-FEEDBACK.md` (push/PR needs owner OK).
 3. Roadmap #5 tap / double-tap / hold (hold-to-repeat on thermostat +/-), more pages. "Everything locked?" dropped by the owner.
 
 ## Open questions for the owner

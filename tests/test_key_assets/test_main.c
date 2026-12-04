@@ -30,8 +30,12 @@ static void test_themes_match_tokens(void) {
     assert_rgb(0x7C, 0xC6, 0xEE, nw->role[KEY_ROLE_MEDIA]);
     assert_rgb(0xAE, 0xBB, 0xB4, nw->role[KEY_ROLE_NEUTRAL]);
     assert_rgb(0x0B, 0x11, 0x0F, nw->on_role[KEY_ROLE_MEDIA]);
-    assert_rgb(0xF2, 0xEC, 0xDF, rp->ground);
-    assert_rgb(0xBF, 0x26, 0x1E, rp->role[KEY_ROLE_ALERT]);
+    assert_rgb(0xF7, 0xE5, 0xC0, rp->ground);                    /* owner picks on the deck, 2026-12-04 */
+    assert_rgb(0xEA, 0xCF, 0xA0, rp->tile);
+    assert_rgb(0xF0, 0x7C, 0x1A, rp->role[KEY_ROLE_LIGHT]);
+    assert_rgb(0x2B, 0x27, 0x24, rp->on_role[KEY_ROLE_LIGHT]);
+    assert_rgb(0x00, 0x80, 0x5A, rp->role[KEY_ROLE_ENERGY]);
+    assert_rgb(0xD0, 0x2A, 0x20, rp->role[KEY_ROLE_ALERT]);
     assert_rgb(0x57, 0x51, 0x4A, rp->role[KEY_ROLE_NEUTRAL]);
     assert_rgb(0xFF, 0xFD, 0xF7, rp->on_role[KEY_ROLE_ENERGY]);
     TEST_ASSERT_NULL(key_theme(KEY_THEME_COUNT));
