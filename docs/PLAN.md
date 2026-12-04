@@ -100,7 +100,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 ## Later (owner-approved roadmap, 2026-12-01; in this order)
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
 2. ~~Scene and script keys~~ (done early as T-035 "run" keys)
-3. "Everything locked?" key (green/red; press locks all)
+3. ~~"Everything locked?" key~~ dropped by the owner (2026-12-03)
 4. ~~Sonos album art on the play key~~ parked: on-deck decoding is too tight on RAM (see "Idea: HA companion")
 5. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
 

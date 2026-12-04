@@ -16,12 +16,13 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
 
 ## Next up
-1. "Everything locked?" (roadmap #3), once the owner picks HA lock group vs deck-native key.
+1. Low-effort key kinds matching the owner's HA (checked 2026-12-03): weather (display: icon + temperature, 1 entity)
+   and vacuum (start / return to dock, 1 entity). No alarm panel in their HA: alarm kind dropped.
 2. T-034 Riso colors (owner at deck, swatch firmware in `~/.cache/deckhand-swatch`).
-3. Roadmap #5 tap / double-tap / hold + pages; alarm panel and vacuum kinds.
+3. Roadmap #5 tap / double-tap / hold + pages. "Everything locked?" dropped by the owner.
 
 ## Open questions for the owner
-- "Everything locked?": HA lock group on a normal lock key (no firmware) vs a deck-native all-locks key?
+- Climate key (1 thermostat): what should a press do? (show temp only / cycle mode / +1 degree on hold?)
 - Swatch picks; designer PR (push + PR with `~/.cache/deckhand-drafts/DECK-FEEDBACK.md`)? Not pushed; ask first.
 - License (MIT suggested); scrub the HA LAN address before going public; "something fun" on the 1.3" LCD.
 
