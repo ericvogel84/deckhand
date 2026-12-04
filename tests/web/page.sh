@@ -105,5 +105,14 @@ check "Press it now"             'inside try-press "Press it now" && grep -q "id
 check "label fit badge"          'inside label-badge "Fits"'
 check "entity count in the list" 'inside suggestions "id=\"entities-status\""'
 
+# T-057b: status chips, offline banner, connection lines (dev server: HA live, Wi-Fi rssi -55), saving modal, drag pill
+check "deck chip"                'inside chip-deck "Deck online"'
+check "home assistant chip"      'inside chip-ha "Home Assistant connected"'
+check "offline banner hidden"    'grep -q "id=\"ha-banner\"[^>]*hidden\|hidden[^>]*id=\"ha-banner\"" "$TMP/dom.html"'
+check "wifi line with signal"    'inside wifi-summary "TestNet · good signal"'
+check "ha line connected"        'inside ha-summary "Connected · 127.0.0.1:$HA_PORT"'
+check "saving modal at rest"     'grep -q "id=\"save-modal\"[^>]*hidden\|hidden[^>]*id=\"save-modal\"" "$TMP/dom.html" && inside save-modal "Saving your deck"'
+check "drag pill at rest"        'grep -q "id=\"drag-pill\"[^>]*hidden\|hidden[^>]*id=\"drag-pill\"" "$TMP/dom.html"'
+
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]
