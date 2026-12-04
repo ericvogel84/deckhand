@@ -111,7 +111,7 @@ typedef enum {
     KEY_FONT_VALUE_20,
     KEY_FONT_LABEL_10,   /* T-029: last-resort label sizes, appended so the ids above keep their values */
     KEY_FONT_LABEL_9,
-    KEY_FONT_BIG_56,     /* T-048: giant digits (0-9 . - space degree sign) */
+    KEY_FONT_BIG_56,     /* T-048: giant digits (0-9 . - space O F degree sign) */
     KEY_FONT_COUNT
 } key_font_id_t;
 

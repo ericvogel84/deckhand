@@ -78,7 +78,7 @@ LABEL_CHARSET = [cp for cp in range(0x20, 0x7F)] + [0xB0]
 
 VALUE_SIZES = [36, 30, 24, 20]
 VALUE_CHARSET = [ord(c) for c in "0123456789.,-:%kWh "] + [0xB0]
-BIG_CHARSET = [ord(c) for c in "0123456789.- "] + [0xB0]
+BIG_CHARSET = [ord(c) for c in "0123456789.- OF"] + [0xB0]   # O, F: "OFF" across three keys
 
 ROLE_ORDER = ["energy", "light", "alert", "media", "neutral"]
 ROLE_ENUM = {
