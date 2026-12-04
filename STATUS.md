@@ -29,7 +29,8 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 
 ## Open questions for the owner
 - Swatch picks; designer PR (push + PR with `~/.cache/deckhand-drafts/DECK-FEEDBACK.md`)? Not pushed; ask first.
-- License (MIT suggested); scrub the HA LAN address before going public; "something fun" on the 1.3" LCD.
+- License (MIT suggested); before going public: old commits still hold the HA LAN address (rewrite history or
+  publish a fresh copy); "something fun" on the 1.3" LCD.
 
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf

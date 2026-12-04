@@ -93,7 +93,7 @@ Short records of decisions that shouldn't be re-argued. Newest at the bottom.
 ## ADR-008: Latency is a priority (2026-12-01)
 - **Goal (owner):** the key reacts visibly in **< 50 ms** of a press; the press reaches HA within ~50 ms of our own time;
   key images show confirmed HA state as soon as HA knows it. Device/radio time (Z-Wave locks etc.) is outside our control.
-- **Measured:** HA REST round trip ~6 ms from the Mac (LAN, HA at homeassistant.local). ESP32 Wi-Fi expected ~10-40 ms.
+- **Measured:** HA REST round trip ~6 ms from the Mac (LAN). ESP32 Wi-Fi expected ~10-40 ms.
 - **Fixes, in order:** presses never wait behind a status poll; timing logs; press feedback with *pending* looks
   (never claim "LOCKED" before HA reports it; revert after a timeout); HA WebSocket `subscribe_entities` limited to the
   configured entities (NOT `subscribe_events`: 300+ sensors would flood the board), service calls over the same
