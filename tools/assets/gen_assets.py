@@ -59,6 +59,17 @@ ICONS = [
     ("weather_mix", "KEY_ICON_WX_SNOWY_RAINY"),
     ("air", "KEY_ICON_WX_WINDY"),
     ("warning", "KEY_ICON_WX_EXCEPTIONAL"),
+    ("local_fire_department", "KEY_ICON_HEAT"),  # T-047/T-048: thermostat key and page
+    ("ac_unit", "KEY_ICON_COOL"),
+    ("thermostat_auto", "KEY_ICON_AUTO"),
+    ("thermostat", "KEY_ICON_THERMOSTAT"),
+    ("arrow_back", "KEY_ICON_BACK"),
+    ("water_drop", "KEY_ICON_HUMIDITY"),
+    ("mode_fan", "KEY_ICON_FAN"),
+    ("eco", "KEY_ICON_ECO"),
+    ("remove", "KEY_ICON_MINUS"),
+    ("add", "KEY_ICON_PLUS"),
+    ("sync_alt", "KEY_ICON_SWAP"),
 ]
 ICON_SIZES = [24, 36, 44]                       # 24: T-044 weather face (small icon above the temperature)
 
@@ -67,6 +78,7 @@ LABEL_CHARSET = [cp for cp in range(0x20, 0x7F)] + [0xB0]
 
 VALUE_SIZES = [36, 30, 24, 20]
 VALUE_CHARSET = [ord(c) for c in "0123456789.,-:%kWh "] + [0xB0]
+BIG_CHARSET = [ord(c) for c in "0123456789.- "] + [0xB0]
 
 ROLE_ORDER = ["energy", "light", "alert", "media", "neutral"]
 ROLE_ENUM = {
@@ -93,6 +105,7 @@ FONTS = [
     ("value", 20, "KEY_FONT_VALUE_20"),
     ("label", 10, "KEY_FONT_LABEL_10"),
     ("label", 9, "KEY_FONT_LABEL_9"),
+    ("big", 56, "KEY_FONT_BIG_56"),             # T-048: thermostat page, one giant digit per key
 ]
 
 BYTES_PER_LINE = 16
@@ -357,6 +370,10 @@ def emit_fonts(src_dir):
             font_path, charset = inter, LABEL_CHARSET
             axes = [max(14, min(32, px)), 700]
             comment = "Label font: Inter Bold %d px, opsz clamped to 14..32." % px
+        elif kind == "big":
+            font_path, charset = anton, BIG_CHARSET
+            axes = None
+            comment = "Big digit font: Anton %d px (digits, '.', '-', degree sign only)." % px
         else:
             font_path, charset = anton, VALUE_CHARSET
             axes = None  # Anton is a static font.

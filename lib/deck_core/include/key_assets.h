@@ -70,6 +70,17 @@ typedef enum {
     KEY_ICON_WX_SNOWY_RAINY,
     KEY_ICON_WX_WINDY,
     KEY_ICON_WX_EXCEPTIONAL,
+    KEY_ICON_HEAT,       /* T-047/T-048: thermostat key and page */
+    KEY_ICON_COOL,
+    KEY_ICON_AUTO,
+    KEY_ICON_THERMOSTAT,
+    KEY_ICON_BACK,
+    KEY_ICON_HUMIDITY,
+    KEY_ICON_FAN,
+    KEY_ICON_ECO,
+    KEY_ICON_MINUS,
+    KEY_ICON_PLUS,
+    KEY_ICON_SWAP,
     KEY_ICON_COUNT
 } key_icon_t;
 
@@ -100,6 +111,7 @@ typedef enum {
     KEY_FONT_VALUE_20,
     KEY_FONT_LABEL_10,   /* T-029: last-resort label sizes, appended so the ids above keep their values */
     KEY_FONT_LABEL_9,
+    KEY_FONT_BIG_56,     /* T-048: giant digits (0-9 . - space degree sign) */
     KEY_FONT_COUNT
 } key_font_id_t;
 
