@@ -314,14 +314,59 @@ int ha_client_get_state(const char *entity_id, ha_state_t *out,
     return result;
 }
 
-int ha_client_call(const char *domain, const char *service, const char *entity_id)
+int ha_client_get_climate(const char *entity_id, ha_climate_t *out,
+                          char *err, size_t err_size)
 {
     char path[HA_PATH_MAX];
-    char body[HA_BODY_MAX];
     char url[HA_URL_MAX];
     int status;
+    int result;
 
-    if (domain == NULL || service == NULL || entity_id == NULL) {
+    set_err(err, err_size, "");
+
+    if (entity_id == NULL || out == NULL) {
+        set_err(err, err_size, "bad arguments");
+        return -1;
+    }
+    if (!lock_client()) {
+        set_err(err, err_size, "client not ready");
+        return -1;
+    }
+
+    if (ha_state_path(entity_id, path, sizeof path) < 0) {
+        set_err(err, err_size, "bad entity id");
+        result = -1;
+    } else if (build_url(path, url, sizeof url) != 0) {
+        set_err(err, err_size, "URL too long");
+        result = -1;
+    } else {
+        status = run_request(url, NULL, err, err_size);
+        if (status < 0) {
+            result = -1;
+        } else if (status != 200) {
+            if (err != NULL && err_size > 0) {
+                snprintf(err, err_size, "HTTP %d", status);
+            }
+            result = status;
+        } else if (ha_parse_climate(s_body, s_body_len, out) != 0) {
+            set_err(err, err_size, "bad JSON");
+            result = -1;
+        } else {
+            result = 200;
+        }
+    }
+
+    unlock_client();
+    return result;
+}
+
+int ha_client_post(const char *path, const char *body)
+{
+    char url[HA_URL_MAX];
+    char err[96];
+    int status;
+
+    if (path == NULL || body == NULL) {
         return -1;
     }
     if (!lock_client()) {
@@ -329,24 +374,34 @@ int ha_client_call(const char *domain, const char *service, const char *entity_i
         return -1;
     }
 
-    if (ha_service_request(domain, service, entity_id,
-                           path, sizeof path, body, sizeof body) < 0) {
-        ESP_LOGE(TAG, "cannot build the service request for %s", entity_id);
-        status = -1;
-    } else if (build_url(path, url, sizeof url) != 0) {
-        ESP_LOGE(TAG, "the service request URL is too long");
+    if (build_url(path, url, sizeof url) != 0) {
+        ESP_LOGE(TAG, "the request URL is too long");
         status = -1;
     } else {
-        char err[96];
-
         status = run_request(url, body, err, sizeof err);
         if (status < 0) {
-            ESP_LOGW(TAG, "%s.%s %s failed: %s", domain, service, entity_id, err);
+            ESP_LOGW(TAG, "POST %s failed: %s", path, err);
         }
     }
 
     unlock_client();
     return status;
+}
+
+int ha_client_call(const char *domain, const char *service, const char *entity_id)
+{
+    char path[HA_PATH_MAX];
+    char body[HA_BODY_MAX];
+
+    if (domain == NULL || service == NULL || entity_id == NULL) {
+        return -1;
+    }
+    if (ha_service_request(domain, service, entity_id,
+                           path, sizeof path, body, sizeof body) < 0) {
+        ESP_LOGE(TAG, "cannot build the service request for %s", entity_id);
+        return -1;
+    }
+    return ha_client_post(path, body);
 }
 
 /* Read the rest of a 200 response and hand each chunk to cb. 0, or -1 on an error or abort. */

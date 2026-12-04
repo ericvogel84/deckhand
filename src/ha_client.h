@@ -31,11 +31,27 @@ int ha_client_init(const char *base_url, const char *token);
 int ha_client_get_state(const char *entity_id, ha_state_t *out, char *err, size_t err_size);
 
 /*
+ * GET /api/states/<entity> parsed as a climate entity (T-049).
+ *
+ * Same path, buffering, locking and return values as ha_client_get_state, but
+ * the body is parsed with ha_parse_climate into *out.
+ */
+int ha_client_get_climate(const char *entity_id, ha_climate_t *out, char *err, size_t err_size);
+
+/*
  * POST /api/services/<domain>/<service> with {"entity_id": ...}.
  *
  * Returns the HTTP status, or -1 on a transport or request-building error.
  */
 int ha_client_call(const char *domain, const char *service, const char *entity_id);
+
+/*
+ * POST a JSON body to {ha_url}<path>.
+ *
+ * Returns the HTTP status, or -1 on a transport, request-building or
+ * response-size error. A transport failure is logged, like ha_client_call.
+ */
+int ha_client_post(const char *path, const char *body);
 
 /* Called with each chunk of the response body as it arrives. Return 0 to continue, -1 to abort. */
 typedef int (*ha_stream_cb)(void *ctx, const char *data, size_t len);

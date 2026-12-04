@@ -21,6 +21,7 @@
 #include "esp_timer.h"
 
 #include "board_otg.h"
+#include "climate_page.h"
 #include "deck_config.h"
 #include "deck_core.h"
 #include "deck_draw.h"
@@ -47,6 +48,10 @@
 #define APP_POLL_MS            2000
 #define APP_REPOLL_MS          400
 #define APP_WIFI_RETRY_MS      1000
+/* The thermostat page re-reads its climate state this often (T-049). */
+#define APP_CLIMATE_POLL_MS    5000
+/* After a page command, re-read the state about this long later. */
+#define APP_CLIMATE_REPOST_MS  1500
 /* ha_link_service() must run at least this often; it caps the HA task's wait. */
 #define APP_SERVICE_MS         250
 
@@ -90,11 +95,25 @@ static deck_config_t g_saved_config;
 static key_runtime_t g_runtime[SD_KEY_COUNT];
 static SemaphoreHandle_t g_state_lock;
 
+/* The thermostat page (T-049): one page at a time, guarded by g_state_lock. */
+static climate_page_t g_page;
+static bool g_page_open;
+static uint8_t g_page_key;
+
+typedef enum {
+    PRESS_ITEM_PRESS,
+    PRESS_ITEM_FORECAST,
+    PRESS_ITEM_CLIMATE_FETCH,
+    PRESS_ITEM_CLIMATE_COMMAND,
+} press_item_type_t;
+
 typedef struct {
+    press_item_type_t type;
     uint8_t key;
     key_action_t action;
-    int press_action;   /* the KEY_ACTION_* key_view_press returned */
     uint32_t pressed_ms;
+    char service[24];   /* PRESS_ITEM_CLIMATE_COMMAND only */
+    char body[192];     /* PRESS_ITEM_CLIMATE_COMMAND only */
 } press_item_t;
 
 static QueueHandle_t g_press_queue;
@@ -102,6 +121,9 @@ static QueueHandle_t g_press_queue;
 /* Main task only: when each key was last pressed, so a redraw can be timed. */
 static uint32_t g_press_redraw_ms[SD_KEY_COUNT];
 static bool g_press_redraw_pending[SD_KEY_COUNT];
+
+/* Main task only: whether the screen currently drawn is the thermostat page. */
+static bool g_draw_page_open;
 
 /* HA task only: per-key last logged failure, so a persistent problem is logged once. */
 typedef struct {
@@ -112,11 +134,43 @@ typedef struct {
 static fetch_status_t g_fetch_status[SD_KEY_COUNT];
 static uint32_t g_next_poll_ms;
 static bool g_token_rejected_logged;
+
+/* HA task only: the thermostat page's next state read and failure logging. */
+static uint32_t g_next_climate_ms;
+static bool g_climate_failed_logged;
+static bool g_climate_page_seen;
 static bool g_forecast_heap_logged;   /* the first forecast fetch logged the heap before and after */
 
 static uint32_t now_ms(void)
 {
     return (uint32_t)(esp_timer_get_time() / 1000);
+}
+
+static void queue_climate_fetch(uint8_t key, uint32_t pressed_ms)
+{
+    press_item_t item;
+
+    memset(&item, 0, sizeof item);
+    item.type = PRESS_ITEM_CLIMATE_FETCH;
+    item.key = key;
+    item.pressed_ms = pressed_ms;
+    if (xQueueSend(g_press_queue, &item, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "page: busy, climate fetch dropped");
+    }
+}
+
+static void queue_climate_command(const climate_cmd_t *cmd, uint32_t pressed_ms)
+{
+    press_item_t item;
+
+    memset(&item, 0, sizeof item);
+    item.type = PRESS_ITEM_CLIMATE_COMMAND;
+    item.pressed_ms = pressed_ms;
+    snprintf(item.service, sizeof item.service, "%s", cmd->service);
+    snprintf(item.body, sizeof item.body, "%s", cmd->body);
+    if (xQueueSend(g_press_queue, &item, 0) != pdTRUE) {
+        ESP_LOGW(TAG, "page: busy, climate command dropped");
+    }
 }
 
 static int draw_face(uint8_t key, const key_face_t *face)
@@ -191,16 +245,74 @@ static int draw_current_looks(key_face_look_t last[SD_KEY_COUNT], bool also_expi
                               bool force)
 {
     key_face_look_t looks[SD_KEY_COUNT];
+    key_face_look_t page_faces[CLIMATE_PAGE_KEYS];
+    climate_cmd_t page_cmd;
+    bool have_page_cmd = false;
+    bool page_open;
+    bool page_closed = false;
+    uint8_t page_key = 0;
     uint32_t now = now_ms();
 
     xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    page_open = g_page_open;
+    page_key = g_page_key;
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         if (also_expire) {
             (void)key_view_expire(&g_runtime[key], now);
         }
         key_view_face(&g_config.keys[key], &g_runtime[key], now, &looks[key]);
     }
+
+    memset(&page_cmd, 0, sizeof page_cmd);
+    if (page_open) {
+        int result = climate_page_tick(&g_page, now, &page_cmd);
+
+        if ((result & CP_SEND) != 0) {
+            have_page_cmd = true;
+        }
+        if ((result & CP_CLOSE) != 0) {
+            g_page_open = false;
+            page_open = false;
+            page_closed = true;
+        } else {
+            climate_page_faces(&g_page, now, page_faces);
+        }
+    }
     xSemaphoreGive(g_state_lock);
+
+    if (have_page_cmd) {
+        queue_climate_command(&page_cmd, now);
+    }
+    if (page_closed) {
+        ESP_LOGI(TAG, "page: closed after idle (key %u)", (unsigned)page_key + 1);
+    }
+
+    /* A page opening or closing replaces every key: redraw them all, and do not
+     * let the press that caused it log a misleading redraw time. */
+    if (page_open != g_draw_page_open) {
+        g_draw_page_open = page_open;
+        force = true;
+        for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
+            g_press_redraw_pending[key] = false;
+        }
+    }
+
+    if (page_open) {
+        for (uint8_t key = 0; key < CLIMATE_PAGE_KEYS; key++) {
+            key_face_t face;
+            bool changed = memcmp(&page_faces[key], &last[key], sizeof last[key]) != 0;
+
+            if (!force && !changed) {
+                continue;
+            }
+            key_face_from_look(&page_faces[key], &face);
+            if (draw_face(key, &face) != 0) {
+                return -1;
+            }
+            last[key] = page_faces[key];
+        }
+        return 0;
+    }
 
     for (uint8_t key = 0; key < SD_KEY_COUNT; key++) {
         key_face_t face;
@@ -247,7 +359,10 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
     for (int i = 0; i < count; i++) {
         uint8_t key = events[i].key;
         key_action_t action;
-        int rc;
+        climate_cmd_t cmd;
+        bool page_open;
+        int page_result = CP_NONE;
+        int rc = 0;
 
         if (!events[i].pressed) {
             continue;
@@ -262,9 +377,32 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
             continue;
         }
 
+        memset(&action, 0, sizeof action);
+        memset(&cmd, 0, sizeof cmd);
+
         xSemaphoreTake(g_state_lock, portMAX_DELAY);
-        rc = key_view_press(&g_config.keys[key], &g_runtime[key], pressed_ms, &action);
+        page_open = g_page_open;
+        if (page_open) {
+            page_result = climate_page_press(&g_page, key, pressed_ms, &cmd);
+            if ((page_result & CP_CLOSE) != 0) {
+                g_page_open = false;
+            }
+        } else {
+            rc = key_view_press(&g_config.keys[key], &g_runtime[key], pressed_ms, &action);
+        }
         xSemaphoreGive(g_state_lock);
+
+        /* The page owns every key while it is up (T-049). */
+        if (page_open) {
+            ESP_LOGI(TAG, "page: key %u", (unsigned)key + 1);
+            if ((page_result & CP_SEND) != 0) {
+                queue_climate_command(&cmd, pressed_ms);
+            }
+            if ((page_result & CP_CLOSE) != 0) {
+                ESP_LOGI(TAG, "page: closed");
+            }
+            continue;
+        }
 
         if (rc < 0) {
             ESP_LOGE(TAG, "key %u: cannot handle the press", (unsigned)key + 1);
@@ -279,8 +417,27 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
             continue;
         }
 
-        press_item_t item = {.key = key, .action = action, .press_action = rc,
-                             .pressed_ms = pressed_ms};
+        /* A page key opens the page instead of calling Home Assistant. */
+        if (rc == KEY_ACTION_PAGE) {
+            xSemaphoreTake(g_state_lock, portMAX_DELAY);
+            if (g_config.keys[key].kind == KEY_THERMOSTAT) {
+                climate_page_open(&g_page, g_config.keys[key].entity_id, pressed_ms);
+                g_page_open = true;
+                g_page_key = key;
+            }
+            xSemaphoreGive(g_state_lock);
+            ESP_LOGI(TAG, "page: opening for %s", g_config.keys[key].entity_id);
+            queue_climate_fetch(key, pressed_ms);
+            continue;
+        }
+
+        press_item_t item;
+
+        memset(&item, 0, sizeof item);
+        item.type = rc == KEY_ACTION_FORECAST ? PRESS_ITEM_FORECAST : PRESS_ITEM_PRESS;
+        item.key = key;
+        item.action = action;
+        item.pressed_ms = pressed_ms;
         if (xQueueSend(g_press_queue, &item, 0) != pdTRUE) {
             ESP_LOGW(TAG, "key %u: busy, press dropped", (unsigned)key + 1);
         }
@@ -623,6 +780,129 @@ static void handle_forecast_item(const press_item_t *item)
     g_next_poll_ms = now_ms() + APP_REPOLL_MS;
 }
 
+/* True while the thermostat page is up; the page state itself stays locked. */
+static bool climate_page_is_open(void)
+{
+    bool open;
+
+    xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    open = g_page_open;
+    xSemaphoreGive(g_state_lock);
+    return open;
+}
+
+/* Log a climate failure only once per page open. */
+static void note_climate_page_state(void)
+{
+    bool open = climate_page_is_open();
+
+    if (open && !g_climate_page_seen) {
+        g_climate_failed_logged = false;
+    }
+    g_climate_page_seen = open;
+}
+
+/* Read the thermostat state over HTTP and show it if the same page is still up. */
+static void handle_climate_fetch(void)
+{
+    char entity[CLIMATE_ENTITY_MAX] = "";
+    ha_climate_t climate;
+    char err[64];
+    bool open;
+    int status;
+
+    xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    open = g_page_open;
+    if (open) {
+        snprintf(entity, sizeof entity, "%s", g_page.entity_id);
+    }
+    xSemaphoreGive(g_state_lock);
+
+    if (!open) {
+        return;
+    }
+    if (!net_wifi_is_connected()) {
+        if (!g_climate_failed_logged) {
+            ESP_LOGW(TAG, "page: not on Wi-Fi, climate fetch skipped");
+            g_climate_failed_logged = true;
+        }
+        g_next_climate_ms = now_ms() + APP_WIFI_RETRY_MS;
+        return;
+    }
+
+    status = ha_client_get_climate(entity, &climate, err, sizeof err);
+    if (status == 200) {
+        uint32_t now = now_ms();
+
+        xSemaphoreTake(g_state_lock, portMAX_DELAY);
+        if (g_page_open && strcmp(g_page.entity_id, entity) == 0) {
+            climate_page_update(&g_page, &climate, now);
+        }
+        xSemaphoreGive(g_state_lock);
+
+        g_next_climate_ms = now + APP_CLIMATE_POLL_MS;
+        return;
+    }
+
+    if (status == 401) {
+        log_token_rejected_once();
+    }
+    if (!g_climate_failed_logged) {
+        ESP_LOGW(TAG, "page: climate fetch failed: %s",
+                 err[0] != '\0' ? err : "request failed");
+        g_climate_failed_logged = true;
+    }
+    g_next_climate_ms = now_ms() + APP_CLIMATE_POLL_MS;
+}
+
+/* Service names come from the page model; refuse anything a path must not hold. */
+static bool climate_service_valid(const char *service)
+{
+    if (service == NULL || service[0] == '\0') {
+        return false;
+    }
+    for (const char *ch = service; *ch != '\0'; ch++) {
+        if (!((*ch >= 'a' && *ch <= 'z') || *ch == '_')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Send one page command to Home Assistant, then re-read the climate state soon. */
+static void handle_climate_command(const press_item_t *item)
+{
+    char path[HA_PATH_MAX];
+    uint32_t sent_ms;
+    int written;
+    int status;
+
+    if (!climate_service_valid(item->service)) {
+        ESP_LOGW(TAG, "page: refusing climate service '%s'", item->service);
+        return;
+    }
+    written = snprintf(path, sizeof path, "/api/services/climate/%s", item->service);
+    if (written < 0 || (size_t)written >= sizeof path) {
+        ESP_LOGE(TAG, "page: the climate service path is too long");
+        return;
+    }
+    if (!net_wifi_is_connected()) {
+        ESP_LOGW(TAG, "page: not on Wi-Fi, climate command dropped");
+        return;
+    }
+
+    sent_ms = now_ms();
+    status = ha_client_post(path, item->body);
+    if (status == 401) {
+        log_token_rejected_once();
+    }
+    ESP_LOGI(TAG, "page: climate.%s -> HTTP %d in %u ms", item->service, status,
+             (unsigned)press_timing_elapsed(sent_ms, now_ms()));
+
+    /* Commands and fetches never use the WebSocket path (T-049). */
+    g_next_climate_ms = now_ms() + APP_CLIMATE_REPOST_MS;
+}
+
 /* A state pushed over the WebSocket updates every key that shows this entity. */
 static void on_ws_state(const char *entity_id, const ha_state_t *state)
 {
@@ -770,6 +1050,8 @@ static void ha_task(void *arg)
         }
         was_live = live;
 
+        note_climate_page_state();
+
         TickType_t wait_ticks = 0;
         press_item_t item;
 
@@ -793,7 +1075,18 @@ static void ha_task(void *arg)
         }
 
         if (xQueueReceive(g_press_queue, &item, wait_ticks) == pdTRUE) {
-            if (item.press_action == KEY_ACTION_FORECAST) {
+            /* The page may have opened while this task was waiting. */
+            note_climate_page_state();
+
+            if (item.type == PRESS_ITEM_CLIMATE_FETCH) {
+                handle_climate_fetch();
+                continue;
+            }
+            if (item.type == PRESS_ITEM_CLIMATE_COMMAND) {
+                handle_climate_command(&item);
+                continue;
+            }
+            if (item.type == PRESS_ITEM_FORECAST) {
                 handle_forecast_item(&item);
                 continue;
             }
@@ -802,6 +1095,20 @@ static void ha_task(void *arg)
             }
             handle_press_item(&item);
             continue;
+        }
+
+        /* The page reads its state over HTTP every few seconds, live link or not. */
+        note_climate_page_state();
+        if (g_climate_page_seen) {
+            uint32_t now = now_ms();
+
+            if ((int32_t)(now - g_next_climate_ms) >= 0) {
+                if (!net_wifi_is_connected()) {
+                    g_next_climate_ms = now + APP_WIFI_RETRY_MS;
+                } else {
+                    handle_climate_fetch();
+                }
+            }
         }
 
         if (live) {
