@@ -59,6 +59,55 @@
   .top h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
   .top .sub { color: var(--muted); font-size: 15px; }
 
+  /* Header chips (section 5): the page's health reads at a glance. */
+  .top .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+    align-self: center;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .chip-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .chip.ok .chip-dot { background: var(--ok); }
+  .chip.alert { border-color: var(--alert); color: var(--alertText); }
+  .chip.alert .chip-dot { background: var(--alert); }
+  .chip.muted .chip-dot { background: var(--muted); }
+
+  /* The offline banner under the header (section 5). */
+  #ha-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1240px;
+    margin: 0 auto 14px;
+    padding: 11px 14px;
+    border: 1px solid var(--alert);
+    border-radius: 12px;
+    background: var(--alertBg);
+    color: var(--alertText);
+  }
+  #ha-banner .action { flex: 0 0 auto; border-color: var(--alert); color: var(--alertText); }
+
   .notice {
     max-width: 1240px;
     margin: 0 auto 14px;
@@ -212,6 +261,24 @@
   .key.empty { background: transparent; border: 2px dashed var(--empty-slot); }
   .key.selected { box-shadow: 0 0 0 3px var(--bezel), 0 0 0 6px var(--ring); z-index: 2; }
   .key.drop-target { box-shadow: 0 0 0 3px var(--bezel), 0 0 0 6px var(--edit-dot); z-index: 2; }
+
+  /* The dragged key's slot turns into the empty slot (section 3). */
+  .key.drag-source { background: transparent; border: 2px dashed var(--empty-slot); }
+  .key.drag-source .key-img,
+  .key.drag-source .key-title,
+  .key.drag-source .key-name { visibility: hidden; }
+
+  .drag-pill {
+    width: fit-content;
+    max-width: 100%;
+    margin: 12px auto 0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 14px;
+    text-align: center;
+  }
 
   .key-num {
     display: block;
@@ -519,6 +586,8 @@
     border-radius: 50%;
     background: var(--ok);
   }
+  .conn-dot.alert { background: var(--alert); }
+  .conn-dot.muted { background: var(--muted); }
   .conn-body { flex: 1 1 160px; min-width: 0; }
   .conn-name { display: block; font-weight: 700; }
   .conn-summary { display: block; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
@@ -578,6 +647,62 @@
   #key-question p { margin: 0 0 16px; }
   .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 
+  /* The saving modal over a dimmed page (section 5). */
+  #save-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.55);
+  }
+  #save-modal .modal-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4);
+  }
+  #save-modal h2 { margin: 0 0 14px; font-size: 20px; }
+  .save-steps { margin: 0 0 14px; padding: 0; list-style: none; }
+  .save-step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .save-step.current { color: var(--ink); font-weight: 600; }
+  .save-step .step-dot {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .save-step.done .step-dot { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+  .save-step.current .step-dot {
+    border-color: var(--line);
+    border-top-color: var(--edit-dot);
+    animation: save-spin 0.9s linear infinite;
+  }
+  @keyframes save-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .save-step.current .step-dot { animation: none; }
+  }
+
   /* Phones: one column in the order keys -> editor -> connections (section 2). */
   @media (max-width: 760px) {
     body { padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); }
@@ -609,7 +734,21 @@
 <header class="top">
   <h1>deckhand</h1>
   <span class="sub">Stream Deck settings</span>
+  <div class="chips" aria-live="polite">
+    <span id="chip-deck" class="chip ok">
+      <span class="chip-dot" aria-hidden="true"></span><span id="chip-deck-text">Deck online</span>
+    </span>
+    <span id="chip-ha" class="chip muted">
+      <span class="chip-dot" aria-hidden="true"></span><span id="chip-ha-text">Home Assistant unknown</span>
+    </span>
+  </div>
 </header>
+
+<div id="ha-banner" hidden role="status">
+  <span>Can't reach Home Assistant. The deck keeps showing the last state it knew.
+    Keys can still be edited and saved.</span>
+  <button id="ha-banner-check" class="action" type="button">Check</button>
+</div>
 
 <p id="notice" class="notice" hidden></p>
 
@@ -638,6 +777,7 @@
     <div id="deck" class="deck">
       <div id="grid" class="grid"></div>
     </div>
+    <p id="drag-pill" class="drag-pill" hidden></p>
   </section>
 
   <section class="card card-editor" aria-label="Key editor">
@@ -712,7 +852,7 @@
     </div>
 
     <div class="connection">
-      <span class="conn-dot" aria-hidden="true"></span>
+      <span id="ha-dot" class="conn-dot muted" aria-hidden="true"></span>
       <div class="conn-body">
         <span class="conn-name">Home Assistant</span>
         <span id="ha-summary" class="conn-summary"></span>
@@ -736,7 +876,7 @@
     </div>
 
     <div class="connection">
-      <span class="conn-dot" aria-hidden="true"></span>
+      <span id="wifi-dot" class="conn-dot muted" aria-hidden="true"></span>
       <div class="conn-body">
         <span class="conn-name">Wi-Fi</span>
         <span id="wifi-summary" class="conn-summary"></span>
@@ -782,6 +922,14 @@
   </div>
 </dialog>
 
+<div id="save-modal" hidden role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
+  <div class="modal-card">
+    <h2 id="save-modal-title">Saving your deck</h2>
+    <ol id="save-steps" class="save-steps"></ol>
+    <p class="muted">Keep this page open. It reloads by itself when the deck is back.</p>
+  </div>
+</div>
+
 <noscript><p class="notice">deckhand needs JavaScript to edit the settings.</p></noscript>
 
 <script src="settings.js"></script>
@@ -797,6 +945,11 @@
   var LONG_PRESS_MS = 500;
   var PREVIEW_REFRESH_MS = 10000;
   var PREVIEW_LIMIT = 2;
+  var STATUS_POLL_MS = 10000;
+  var SAVE_RESTART_MS = 4000;
+  var SAVE_POLL_MS = 2000;
+  var SAVE_GIVE_UP_MS = 60000;
+  var SAVE_RELOAD_MS = 600;
 
   var el = {};
   var entities = [];
@@ -817,6 +970,11 @@
   var suppressClick = false;
   var questionActions = null;
   var previewCounter = 0;
+  var status = null;
+  var deckReachable = true;
+  var statusPolled = false;
+  var statusInFlight = false;
+  var saveFlow = null;
   /* One gate for every key preview: the device has few sockets (T-053). */
   var previewQueue = S.createLoadQueue(PREVIEW_LIMIT);
   /* Entity ids Home Assistant said it does not have (T-056), and the editor's own preview. */
@@ -932,38 +1090,81 @@
     }
   }
 
-  /* The HA row's summary: the URL's host:port, without the scheme or path. */
-  function hostPort(url) {
-    var text = trimText(url);
-    var scheme = text.indexOf('://');
-
-    if (text === '') {
-      return '';
-    }
-    if (scheme >= 0) {
-      text = text.slice(scheme + 3);
-    }
-
-    var end = text.search(/[/?#]/);
-
-    if (end >= 0) {
-      text = text.slice(0, end);
-    }
-
-    var at = text.lastIndexOf('@');
-
-    if (at >= 0) {
-      text = text.slice(at + 1);
-    }
-    return text;
+  /* The saved connection values; the status lines describe what the deck is using. */
+  function savedHaUrl() {
+    return savedForm == null ? '' : savedForm.ha_url;
   }
 
-  function updateConnectionSummaries() {
-    var haHost = hostPort(el.haUrl.value);
-    var ssid = trimText(el.wifiSsid.value);
+  function savedWifiSsid() {
+    return savedForm == null ? '' : savedForm.wifi_ssid;
+  }
 
-    el.haSummary.textContent = haHost === '' ? 'Not set up' : haHost;
-    el.wifiSummary.textContent = ssid === '' ? 'Not set up' : ssid;
+  /*
+   * The two connection rows (section 2): each line describes the saved
+   * connection plus the deck's live answer (T-057b). The Wi-Fi signal only
+   * belongs to the saved network, not to whatever the page is typing.
+   */
+  function updateConnectionSummaries() {
+    var haState = status == null ? null : status.ha;
+    var wifi = status == null || status.wifi == null ? null : status.wifi;
+    var savedSsid = trimText(savedWifiSsid());
+    var statusSsid = wifi == null ? '' : trimText(wifi.ssid);
+    var sameWifi = statusSsid !== '' && statusSsid === savedSsid;
+    var rssi = sameWifi ? wifi.rssi : null;
+    var wifiTone = 'muted';
+
+    el.haSummary.textContent = S.haLine(savedHaUrl(), haState);
+    el.wifiSummary.textContent = S.wifiLine(savedSsid, rssi);
+
+    el.haDot.className = 'conn-dot ' + (haState === 'connected' ? 'ok'
+      : haState === 'offline' ? 'alert' : 'muted');
+
+    if (sameWifi) {
+      wifiTone = 'ok';
+    } else if (statusPolled && !deckReachable) {
+      wifiTone = 'alert';
+    }
+    el.wifiDot.className = 'conn-dot ' + wifiTone;
+  }
+
+  /* ---------- deck status (T-057b) ---------- */
+
+  function setChip(chip, text, info) {
+    chip.className = 'chip ' + info.tone;
+    text.textContent = info.text;
+  }
+
+  /* The header chips, the offline banner and the connection lines, from one status reply. */
+  function renderStatus() {
+    var chips = S.statusChips(status, deckReachable);
+
+    setChip(el.chipDeck, el.chipDeckText, chips[0]);
+    setChip(el.chipHa, el.chipHaText, chips[1]);
+    el.haBanner.hidden = !S.showHaBanner(status);
+    updateConnectionSummaries();
+  }
+
+  /*
+   * Ask the deck how it is doing. One request at a time, and not while the
+   * saving modal runs its own restart polling. Any failure means the deck is
+   * offline: that is what the first chip is for.
+   */
+  function pollStatus() {
+    if (statusInFlight || saveFlow !== null) {
+      return;
+    }
+    statusInFlight = true;
+    getJson('/api/status').then(function (reply) {
+      status = reply != null && typeof reply === 'object' ? reply : null;
+      deckReachable = true;
+    }).catch(function () {
+      status = null;
+      deckReachable = false;
+    }).then(function () {
+      statusInFlight = false;
+      statusPolled = true;
+      renderStatus();
+    });
   }
 
   /* Open or close one connection's fields in place. */
@@ -1233,6 +1434,31 @@
 
   /* ---------- drag and drop ---------- */
 
+  function tileIndex(button) {
+    var number = parseInt(button.getAttribute('data-key'), 10);
+
+    return isFinite(number) ? number - 1 : -1;
+  }
+
+  function showDragPill(from, to) {
+    var text = S.dragHint(draft, from, to);
+
+    el.dragPill.textContent = text;
+    el.dragPill.hidden = text === '';
+  }
+
+  function hideDragPill() {
+    el.dragPill.hidden = true;
+    el.dragPill.textContent = '';
+  }
+
+  function clearDragLooks() {
+    for (var i = 0; i < el.tiles.length; i++) {
+      el.tiles[i].button.classList.remove('drop-target');
+      el.tiles[i].button.classList.remove('drag-source');
+    }
+  }
+
   function dragStartHandler(index) {
     return function (event) {
       if (S.isEmptyKey(draft[index])) {
@@ -1240,6 +1466,8 @@
         return;
       }
       dragFrom = index;
+      el.tiles[index].button.classList.add('drag-source');
+      showDragPill(index, null);
       if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
         event.dataTransfer.setData('text/plain', String(index));
@@ -1251,28 +1479,33 @@
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     event.currentTarget.classList.add('drop-target');
+    showDragPill(dragFrom, tileIndex(event.currentTarget));
   }
 
   function onDragLeave(event) {
     event.currentTarget.classList.remove('drop-target');
+    showDragPill(dragFrom, null);
   }
 
   function onDragEnd() {
     dragFrom = -1;
-    for (var i = 0; i < el.tiles.length; i++) {
-      el.tiles[i].button.classList.remove('drop-target');
-    }
+    clearDragLooks();
+    hideDragPill();
   }
 
   function dropHandler(to) {
     return function (event) {
       event.preventDefault();
       event.currentTarget.classList.remove('drop-target');
+      hideDragPill();
 
       var from = dragFrom;
 
       if (from < 0 && event.dataTransfer) {
         from = parseInt(event.dataTransfer.getData('text/plain'), 10);
+      }
+      if (from >= 0 && el.tiles[from] != null) {
+        el.tiles[from].button.classList.remove('drag-source');
       }
       dragFrom = -1;
       if (!isFinite(from) || from < 0 || S.isEmptyKey(draft[from])) return;
@@ -2048,10 +2281,11 @@
     el.wifiPassword.placeholder = source.wifi_password_set
       ? 'Saved. Type to replace'
       : 'required';
-    updateConnectionSummaries();
 
-    /* Snapshot first: the tiles mark edited keys by comparing against it. */
+    /* Snapshot first: the tiles mark edited keys by comparing against it, and
+       the connection lines describe the saved values. */
     savedForm = snapshotForm();
+    updateConnectionSummaries();
     renderAll();
     updateSaveState();
   }
@@ -2109,6 +2343,125 @@
     return null;
   }
 
+  /* The modal's three rows, built once and updated by phase (section 5). */
+  function buildSaveSteps() {
+    el.saveStepRows = [];
+
+    for (var i = 0; i < 3; i++) {
+      var row = document.createElement('li');
+      var dot = document.createElement('span');
+      var text = document.createElement('span');
+
+      row.className = 'save-step todo';
+      dot.className = 'step-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      text.className = 'step-text';
+      row.appendChild(dot);
+      row.appendChild(text);
+      el.saveSteps.appendChild(row);
+      el.saveStepRows.push({ row: row, dot: dot, text: text });
+    }
+  }
+
+  function setSavePhase(phase) {
+    if (saveFlow !== null) {
+      saveFlow.phase = phase;
+    }
+
+    var steps = S.saveSteps(phase);
+
+    for (var i = 0; i < steps.length && i < el.saveStepRows.length; i++) {
+      var entry = el.saveStepRows[i];
+
+      entry.row.className = 'save-step ' + steps[i].state;
+      entry.dot.textContent = steps[i].state === 'done' ? '\u2713' : '';
+      entry.text.textContent = steps[i].text;
+    }
+  }
+
+  function stopSaveTimers() {
+    if (saveFlow == null) {
+      return;
+    }
+    if (saveFlow.restartTimer !== null) {
+      window.clearTimeout(saveFlow.restartTimer);
+      saveFlow.restartTimer = null;
+    }
+    if (saveFlow.pollTimer !== null) {
+      window.clearInterval(saveFlow.pollTimer);
+      saveFlow.pollTimer = null;
+    }
+    if (saveFlow.reloadTimer !== null) {
+      window.clearTimeout(saveFlow.reloadTimer);
+      saveFlow.reloadTimer = null;
+    }
+  }
+
+  function closeSaveModal() {
+    stopSaveTimers();
+    saveFlow = null;
+    el.saveModal.hidden = true;
+  }
+
+  function finishSaveFlow() {
+    if (saveFlow == null || saveFlow.finished) {
+      return;
+    }
+    saveFlow.finished = true;
+    setSavePhase('done');
+    stopSaveTimers();
+    saveFlow.reloadTimer = window.setTimeout(function () {
+      window.location.reload();
+    }, SAVE_RELOAD_MS);
+  }
+
+  function giveUpSaveFlow() {
+    closeSaveModal();
+    showNotice("The deck didn't come back yet. Reload this page in a minute.", true);
+  }
+
+  /* Ask for the boot id every 2 s; failures are expected while the deck restarts. */
+  function pollForRestart() {
+    if (saveFlow == null || saveFlow.finished) {
+      return;
+    }
+    if (Date.now() > saveFlow.deadline) {
+      giveUpSaveFlow();
+      return;
+    }
+    if (saveFlow.inFlight) {
+      return;
+    }
+    saveFlow.inFlight = true;
+    fetch('/api/status').then(function (response) {
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+      return response.json();
+    }).then(function (reply) {
+      if (saveFlow !== null && S.deckRestarted(saveFlow.boot, reply)) {
+        finishSaveFlow();
+      }
+    }).catch(function () {
+      /* The deck is still down; the next poll tries again. */
+    }).then(function () {
+      if (saveFlow !== null) {
+        saveFlow.inFlight = false;
+      }
+    });
+  }
+
+  function beginReconnectPolling() {
+    if (saveFlow == null) {
+      return;
+    }
+    saveFlow.restartTimer = null;
+    setSavePhase('reconnecting');
+    saveFlow.deadline = Date.now() + SAVE_GIVE_UP_MS;
+    pollForRestart();
+    saveFlow.pollTimer = window.setInterval(pollForRestart, SAVE_POLL_MS);
+  }
+
   function onSave() {
     var bad = firstKeyProblem();
 
@@ -2117,12 +2470,29 @@
       showNotice('Key ' + (bad.index + 1) + ': ' + bad.message, true);
       return;
     }
+    if (saving) {
+      return;
+    }
 
     var payload = S.buildSavePayload(formValues());
+    var bootBefore = status != null && typeof status.boot === 'number' ? status.boot : null;
 
     saving = true;
     el.saveState.textContent = 'Saving…';
     updateSaveState();
+
+    saveFlow = {
+      phase: 'saving',
+      boot: bootBefore,
+      restartTimer: null,
+      pollTimer: null,
+      reloadTimer: null,
+      deadline: 0,
+      inFlight: false,
+      finished: false
+    };
+    el.saveModal.hidden = false;
+    setSavePhase('saving');
 
     fetch('/api/config', {
       method: 'POST',
@@ -2139,10 +2509,16 @@
       showNotice('Saved', false);
       setInputValue(el.haToken, '');
       setInputValue(el.wifiPassword, '');
-      return loadConfig().catch(function (error) {
-        throw new Error('saved, but reloading the settings failed: ' + error.message);
-      });
+      /* The settings are stored, so the page is no longer dirty when it reloads. */
+      savedForm = snapshotForm();
+      updateSaveState();
+      if (saveFlow == null) {
+        return;
+      }
+      setSavePhase('restarting');
+      saveFlow.restartTimer = window.setTimeout(beginReconnectPolling, SAVE_RESTART_MS);
     }).catch(function (error) {
+      closeSaveModal();
       openRowForProblem(error.message);
       showNotice('Could not save: ' + error.message, true);
     }).then(function () {
@@ -2268,9 +2644,14 @@
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
         closeMenu();
+        hideDragPill();
       }
     });
     window.addEventListener('scroll', closeMenu, true);
+
+    el.haBannerCheck.addEventListener('click', function () {
+      setRowOpen(el.haChange, el.haFields, true);
+    });
 
     bindReveal();
 
@@ -2302,6 +2683,7 @@
 
     window.addEventListener('beforeunload', onBeforeUnload);
     window.setInterval(refreshPreviews, PREVIEW_REFRESH_MS);
+    window.setInterval(pollStatus, STATUS_POLL_MS);
   }
 
   function init() {
@@ -2340,6 +2722,17 @@
     el.wifiPassword = $('wifi-password');
     el.haSummary = $('ha-summary');
     el.wifiSummary = $('wifi-summary');
+    el.haDot = $('ha-dot');
+    el.wifiDot = $('wifi-dot');
+    el.chipDeck = $('chip-deck');
+    el.chipDeckText = $('chip-deck-text');
+    el.chipHa = $('chip-ha');
+    el.chipHaText = $('chip-ha-text');
+    el.haBanner = $('ha-banner');
+    el.haBannerCheck = $('ha-banner-check');
+    el.dragPill = $('drag-pill');
+    el.saveModal = $('save-modal');
+    el.saveSteps = $('save-steps');
     el.haChange = $('ha-change');
     el.haFields = $('ha-fields');
     el.wifiChange = $('wifi-change');
@@ -2370,6 +2763,8 @@
 
     buildGrid();
     buildKindOptions();
+    buildSaveSteps();
+    setSavePhase('saving');
     bindEvents();
     syncThemeInputs();
     applyPageTheme();
@@ -2377,6 +2772,8 @@
     renderAll();
     savedForm = snapshotForm();
     updateSaveState();
+    renderStatus();
+    pollStatus();
 
     loadConfig().catch(function (error) {
       showNotice("Couldn't load settings: " + error.message, true);

@@ -655,6 +655,148 @@
     return 1;
   }
 
+  /* The same four steps as the bars, as the words the connection row uses. */
+  function signalWord(rssi) {
+    if (typeof rssi !== 'number' || !isFinite(rssi)) {
+      return '';
+    }
+
+    var bars = signalBars(rssi);
+
+    if (bars >= 3) {
+      return 'good signal';
+    }
+    if (bars === 2) {
+      return 'fair signal';
+    }
+    return 'weak signal';
+  }
+
+  /* "ha.local:8123" from a URL: no scheme, credentials or path. */
+  function hostPort(url) {
+    var text = trimText(url);
+    var scheme = text.indexOf('://');
+
+    if (text === '') {
+      return '';
+    }
+    if (scheme >= 0) {
+      text = text.slice(scheme + 3);
+    }
+
+    var end = text.search(/[/?#]/);
+
+    if (end >= 0) {
+      text = text.slice(0, end);
+    }
+
+    var at = text.lastIndexOf('@');
+
+    if (at >= 0) {
+      text = text.slice(at + 1);
+    }
+    return text;
+  }
+
+  /* The Wi-Fi row's line: the network name and, when known, how strong it is. */
+  function wifiLine(ssid, rssi) {
+    var name = trimText(ssid);
+
+    if (name === '') {
+      return 'Not set up';
+    }
+
+    var word = signalWord(rssi);
+
+    return word === '' ? name : name + ' \u00b7 ' + word;
+  }
+
+  /* The Home Assistant row's line: the saved address and the deck's answer. */
+  function haLine(url, ha) {
+    var host = hostPort(url);
+
+    if (host === '') {
+      return 'Not set up';
+    }
+    if (ha === 'connected') {
+      return 'Connected \u00b7 ' + host;
+    }
+    if (ha === 'offline') {
+      return "Can't reach \u00b7 " + host;
+    }
+    return host;
+  }
+
+  /* The two header chips: the deck itself, then Home Assistant (T-057b). */
+  function statusChips(status, deckReachable) {
+    var chips = [
+      deckReachable
+        ? { tone: 'ok', text: 'Deck online' }
+        : { tone: 'alert', text: 'Deck offline' }
+    ];
+    var state = status == null ? null : status.ha;
+
+    if (state === 'connected') {
+      chips.push({ tone: 'ok', text: 'Home Assistant connected' });
+    } else if (state === 'offline') {
+      chips.push({ tone: 'alert', text: 'Home Assistant offline' });
+    } else {
+      chips.push({ tone: 'muted', text: 'Home Assistant unknown' });
+    }
+    return chips;
+  }
+
+  /* The banner only speaks for Home Assistant: a deck that cannot answer has its chip. */
+  function showHaBanner(status) {
+    return status != null && status.ha === 'offline';
+  }
+
+  /* The saving modal's three rows; the current step moves along as the deck restarts. */
+  function saveSteps(phase) {
+    var texts = ['Settings saved', 'Restarting the deck \u00b7 about 10 s', 'Reconnecting'];
+    var at = phase === 'restarting' ? 1 : phase === 'reconnecting' ? 2 : phase === 'done' ? 3 : 0;
+    var steps = [];
+
+    for (var i = 0; i < texts.length; i++) {
+      var state = i < at ? 'done' : i === at ? 'current' : 'todo';
+
+      steps.push({ text: texts[i], state: state });
+    }
+    return steps;
+  }
+
+  /* True when a status reply carries a boot id newer than the one seen before saving. */
+  function deckRestarted(bootBefore, reply) {
+    if (reply == null || typeof reply.boot !== 'number' || !isFinite(reply.boot)) {
+      return false;
+    }
+    if (typeof bootBefore !== 'number' || !isFinite(bootBefore)) {
+      return true;
+    }
+    return reply.boot !== bootBefore;
+  }
+
+  /* The pill under the deck while a key is dragged over another (T-057b). */
+  function dragHint(keys, from, to) {
+    var list = Array.isArray(keys) ? keys : [];
+    var cancel = ' \u00b7 Esc to cancel';
+
+    if (!inRange(list, from) || isEmptyKey(list[from])) {
+      return '';
+    }
+
+    var title = tileTitle(list[from]);
+
+    if (to == null || to === from || !inRange(list, to)) {
+      return 'Drop on a key to move ' + title + cancel;
+    }
+    if (isEmptyKey(list[to])) {
+      return 'Drop to move ' + title + ' to key ' + (to + 1) + cancel;
+    }
+    return 'Drop on key ' + (to + 1) + ' (' + tileTitle(list[to]) +
+      ') to replace or swap' + cancel;
+  }
+
   /*
    * The POST /api/config body from the setup page: no keys (the device keeps
    * them), secrets only when typed. saved is the GET /api/config object, which
@@ -987,6 +1129,15 @@
     changeList: changeList,
     changeSummary: changeSummary,
     signalBars: signalBars,
+    signalWord: signalWord,
+    hostPort: hostPort,
+    wifiLine: wifiLine,
+    haLine: haLine,
+    statusChips: statusChips,
+    showHaBanner: showHaBanner,
+    saveSteps: saveSteps,
+    deckRestarted: deckRestarted,
+    dragHint: dragHint,
     isEmptyKey: isEmptyKey,
     moveKey: moveKey,
     swapKeys: swapKeys,
