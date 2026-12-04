@@ -32,6 +32,7 @@
     { kind: 'status', label: 'Status (shows only): door, motion, person' },
     { kind: 'cover', label: 'Cover: garage door, gate, blind (opening a garage door asks first)' },
     { kind: 'weather', label: 'Weather: temperature and conditions (tap for the next 12 hours)' },
+    { kind: 'thermostat', label: 'Thermostat: inside temperature (tap for the thermostat page)' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -74,6 +75,8 @@
       return ['cover'];
     case 'weather':
       return ['weather'];
+    case 'thermostat':
+      return ['climate'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
@@ -240,7 +243,8 @@
     case 'run':
     case 'status':
     case 'cover':
-    case 'weather': {
+    case 'weather':
+    case 'thermostat': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
@@ -370,7 +374,8 @@
   /* True when a key press would actually ask Home Assistant to do something. */
   function canPress(key) {
     if (key == null || key.kind == null || key.kind === '' || key.kind === 'none' ||
-        key.kind === 'sensor' || key.kind === 'status' || key.kind === 'weather') {
+        key.kind === 'sensor' || key.kind === 'status' || key.kind === 'weather' ||
+        key.kind === 'thermostat') {
       return false;
     }
     return validateKey(key) === null;

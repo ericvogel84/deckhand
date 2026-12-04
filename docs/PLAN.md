@@ -98,12 +98,13 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
   (owner picked 12 h and 10 s). deck_core: streaming forecast parser + chart face
 - [x] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
-- [ ] Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03). Key: inside temp + mode. Tap: the
+- [x] T-047 / T-048 / T-049 / T-049b Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03); on the deck,
+  owner check pending. Key: inside temp + mode. Tap: the
   whole deck becomes the thermostat. Row 1: Back, inside temp, humidity, heating/cooling/idle, fan (tap cycles fan
   modes). Row 2: minus, target temperature one giant digit per key ("6" "8" "° HEAT TO"), plus; in auto (heat_cool)
   the middle shows HEAT 66° and COOL 74°, tapping one picks which minus/plus changes. Row 3: Heat, Cool, Auto,
   Off, Eco (toggles the energy preset). Changes show at once, sent to HA after a short pause; back after a minute
-  idle. To split into tickets (pages in deck_core, climate state, page faces, firmware, settings page).
+  idle.
 - [x] T-039 / T-039b Cover keys: garage door / gate / door ask before opening (second press, like unlock); blinds open, close, stop; Try press asks "Really open ...?"
 - [x] T-038 Picking an entity fills in its Home Assistant name as the label, shortened to fit ("Good Night", not "GOOD_NIGH")
 
