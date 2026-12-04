@@ -593,7 +593,7 @@ static const char ENTITY_TEMPLATE_BODY[] =
     "['sensor','light','lock','cover','weather','climate','media_player','switch',"
     "'input_boolean','fan',"
     "'automation','scene','script','button','input_button',"
-    "'binary_sensor','person','device_tracker'] %}"
+    "'binary_sensor','person','device_tracker','vacuum'] %}"
     "{{ s.entity_id }}\\t"
     "{{ s.name | replace('\\\\t',' ') | replace('\\\\n',' ') }}\\n"
     "{% endfor %}\"}";
@@ -859,7 +859,8 @@ int web_press_from_json(const char *json, size_t len, key_def_t *def, bool *conf
 
 bool web_press_needs_state(const key_def_t *def)
 {
-    return def != NULL && (def->kind == KEY_LOCK || def->kind == KEY_COVER);
+    return def != NULL && (def->kind == KEY_LOCK || def->kind == KEY_COVER ||
+                           def->kind == KEY_VACUUM);
 }
 
 int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm,
@@ -870,7 +871,8 @@ int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm
     }
     memset(out, 0, sizeof *out);
 
-    if ((def->kind == KEY_LOCK || def->kind == KEY_COVER) && state == NULL) {
+    if ((def->kind == KEY_LOCK || def->kind == KEY_COVER || def->kind == KEY_VACUUM) &&
+        state == NULL) {
         return -1;
     }
 

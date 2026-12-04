@@ -65,7 +65,8 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     case KEY_STATUS:
     case KEY_COVER:
     case KEY_WEATHER:
-    case KEY_THERMOSTAT: {
+    case KEY_THERMOSTAT:
+    case KEY_VACUUM: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -433,6 +434,31 @@ static void look_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     }
 }
 
+static void look_vacuum(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                        const char *title, key_look_t *out)
+{
+    char state[HA_STATE_MAX];
+
+    if (pending_visible(def, rt, now_ms)) {
+        look_pending(rt, title, out);
+    } else if (state_is(&rt->state, "docked")) {
+        set_look(out, COLOR_OFF, title, "DOCKED");
+    } else if (state_is(&rt->state, "idle")) {
+        set_look(out, COLOR_OFF, title, "IDLE");
+    } else if (state_is(&rt->state, "cleaning")) {
+        set_look(out, COLOR_LIGHT_ON, title, "CLEANING");
+    } else if (state_is(&rt->state, "returning")) {
+        set_look(out, COLOR_BUSY, title, "DOCKING");
+    } else if (state_is(&rt->state, "paused")) {
+        set_look(out, COLOR_OFF, title, "PAUSED");
+    } else if (state_is(&rt->state, "error")) {
+        set_look(out, COLOR_UNLOCKED, title, "STUCK");
+    } else {
+        copy_uppercased(state, sizeof state, rt->state.state);
+        set_look(out, COLOR_NA, title, state);
+    }
+}
+
 static void look_media_play_pause(const key_runtime_t *rt, const char *title, key_look_t *out)
 {
     char state[HA_STATE_MAX];
@@ -520,6 +546,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_COVER:
     case KEY_WEATHER:
     case KEY_THERMOSTAT:
+    case KEY_VACUUM:
         return true;
     default:
         return false;
@@ -584,6 +611,7 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_COVER:
     case KEY_WEATHER:
     case KEY_THERMOSTAT:
+    case KEY_VACUUM:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
@@ -598,6 +626,8 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
             look_cover(def, rt, now_ms, title, out);
         } else if (def->kind == KEY_WEATHER) {
             look_weather(rt, out);
+        } else if (def->kind == KEY_VACUUM) {
+            look_vacuum(def, rt, now_ms, title, out);
         } else if (def->kind == KEY_LOCK) {
             look_lock(def, rt, now_ms, title, out);
         } else {
@@ -860,6 +890,53 @@ static void face_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t n
 }
 
 /*
+ * The vacuum key: a press starts cleaning, or sends the robot home while it
+ * cleans. The pending look turns into CLEANING as soon as HA reports it.
+ */
+static void face_vacuum(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
+                        const char *title, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_TOGGLE;
+    out->role = KEY_ROLE_LIGHT;
+    out->icon = KEY_ICON_VACUUM;
+    out->icon_only = false;
+    copy_truncated(out->label, sizeof out->label, title);
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->unavailable = true;
+        return;
+    }
+    if (pending_visible(def, rt, now_ms)) {
+        out->accent = true;
+        pending_label(rt, out->label, sizeof out->label);
+        return;
+    }
+    if (state_is(&rt->state, "cleaning")) {
+        out->active = true;
+        copy_truncated(out->label, sizeof out->label, "CLEANING");
+        return;
+    }
+    if (state_is(&rt->state, "returning")) {
+        out->accent = true;
+        copy_truncated(out->label, sizeof out->label, "DOCKING");
+        return;
+    }
+    if (state_is(&rt->state, "paused")) {
+        copy_truncated(out->label, sizeof out->label, "PAUSED");
+        return;
+    }
+    if (state_is(&rt->state, "error")) {
+        out->role = KEY_ROLE_ALERT;
+        out->active = true;
+        copy_truncated(out->label, sizeof out->label, "STUCK");
+        return;
+    }
+    if (!state_is(&rt->state, "docked") && !state_is(&rt->state, "idle")) {
+        out->unavailable = true;
+    }
+}
+
+/*
  * The weather key: the condition icon and role, the temperature as the value
  * and the condition as the label. No state, unavailable or unknown shows the
  * cloudy icon greyed with no text.
@@ -1021,6 +1098,10 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         face_cover(def, rt, now_ms, title, out);
         return;
 
+    case KEY_VACUUM:
+        face_vacuum(def, rt, now_ms, title, out);
+        return;
+
     case KEY_SWITCH:
         face_switch(def, rt, now_ms, title, out);
         return;
@@ -1178,6 +1259,18 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool confirme
             return set_action(out, "cover", "stop_cover");
         }
         return KEY_ACTION_NONE;
+    case KEY_VACUUM:
+        if (state == NULL) {
+            return KEY_ACTION_NONE;
+        }
+        if (state_is(state, "cleaning")) {
+            return set_action(out, "vacuum", "return_to_base");
+        }
+        if (state_is(state, "docked") || state_is(state, "idle") || state_is(state, "paused") ||
+            state_is(state, "returning") || state_is(state, "error")) {
+            return set_action(out, "vacuum", "start");
+        }
+        return KEY_ACTION_NONE;
     case KEY_MEDIA_PREV:
         return set_action(out, "media_player", "media_previous_track");
     case KEY_MEDIA_PLAY_PAUSE:
@@ -1255,6 +1348,14 @@ static void start_pending(const key_def_t *def, key_runtime_t *rt, uint32_t now_
             timeout_ms = KEY_PENDING_LOCK_MS;
         } else if (strcmp(action->service, "close_cover") == 0) {
             word = "CLOSING...";
+            timeout_ms = KEY_PENDING_LOCK_MS;
+        }
+    } else if (def->kind == KEY_VACUUM) {
+        if (strcmp(action->service, "start") == 0) {
+            word = "STARTING...";
+            timeout_ms = KEY_PENDING_LOCK_MS;
+        } else if (strcmp(action->service, "return_to_base") == 0) {
+            word = "DOCKING...";
             timeout_ms = KEY_PENDING_LOCK_MS;
         }
     }
