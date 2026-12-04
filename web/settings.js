@@ -751,6 +751,27 @@
     return status != null && status.ha === 'offline';
   }
 
+  /* The setup page's step bar (T-058): Wi-Fi, Home Assistant, Done. n outside 1..3 means step 1. */
+  function setupSteps(n) {
+    var texts = ['Wi-Fi', 'Home Assistant', 'Done'];
+    var at = n === 2 ? 1 : n === 3 ? 2 : 0;
+    var steps = [];
+
+    for (var i = 0; i < texts.length; i++) {
+      var state = i < at ? 'done' : i === at ? 'current' : 'todo';
+
+      steps.push({ text: texts[i], state: state });
+    }
+    return steps;
+  }
+
+  /* The done screen's title: the chosen name, or a fallback when there is none. */
+  function joiningText(ssid) {
+    var name = trimText(ssid);
+
+    return 'Your deck is joining ' + (name === '' ? 'your Wi-Fi' : name);
+  }
+
   /* The saving modal's three rows; the current step moves along as the deck restarts. */
   function saveSteps(phase) {
     var texts = ['Settings saved', 'Restarting the deck \u00b7 about 10 s', 'Reconnecting'];
@@ -1136,6 +1157,8 @@
     statusChips: statusChips,
     showHaBanner: showHaBanner,
     saveSteps: saveSteps,
+    setupSteps: setupSteps,
+    joiningText: joiningText,
     deckRestarted: deckRestarted,
     dragHint: dragHint,
     isEmptyKey: isEmptyKey,

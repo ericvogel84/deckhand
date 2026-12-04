@@ -6,73 +6,119 @@
 <title>deckhand setup</title>
 <link rel="icon" href="data:,">
 <style>
+  /* T-058: phone-first setup page in the Riso Paper look (docs/design/SETTINGS-PAGE.md section 6). */
   :root {
-    color-scheme: dark;
-    --bg: #0f1319;
-    --panel: #171d26;
-    --field: #0b0f14;
-    --tile: #222b37;
-    --text: #eef1f5;
-    --muted: #9aa6b5;
-    --line: #2b3543;
-    --accent: #4ea1ff;
-    --warn: #ffb020;
+    color-scheme: light;
+    --bg: #F2ECDF; --surface: #FBF7EE; --raised: #F3ECDD; --field: #FFFDF8; --line: #DCD1BA;
+    --ink: #2B2724; --muted: #665F57; --ok: #006B4B; --warn: #964600;
+    --alert: #BF261E; --alertText: #A82019; --alertBg: #F8E1DB; --focus: #00589A;
+    --bezel: #141414; --edit-dot: #F2C14E;
   }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
 
+  html { -webkit-text-size-adjust: 100%; }
+
   body {
     margin: 0;
-    padding: 16px;
+    padding: 20px 16px 40px;
     background: var(--bg);
-    color: var(--text);
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    font: 16px/1.45 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
-  .top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    max-width: 560px;
-    margin: 0 auto 14px;
-  }
-  h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
-  .sub { margin: 0; color: var(--muted); font-size: 14px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-  h2 {
-    margin: 0 0 10px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
+  .page { max-width: 420px; margin: 0 auto; }
+
+  /* The deck drawing at the top: 15 keys on a black bezel, the 13th blue. */
+  #setup-deck {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    width: 148px;
+    margin: 6px auto 18px;
+    padding: 14px;
+    background: var(--bezel);
+    border-radius: 14px;
   }
+  .deck-key { aspect-ratio: 1; background: var(--bg); border-radius: 3px; }
+  .deck-key.accent { background: var(--focus); }
+
+  .hello { text-align: center; }
+  .hello h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .hello p { margin: 0 auto; max-width: 340px; color: var(--muted); font-size: 15px; }
+
+  /* The three-step bar. */
+  #setup-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 22px 0 14px;
+    padding: 0;
+    list-style: none;
+  }
+  .step { min-width: 0; }
+  .step .seg { display: block; height: 5px; margin-bottom: 7px; border-radius: 3px; background: var(--line); }
+  .step.done .seg, .step.current .seg { background: var(--ink); }
+  .step .label { display: block; color: var(--muted); font-size: 12px; }
+  .step.done .label { color: var(--ink); }
+  .step.current .label { color: var(--ink); font-weight: 700; }
 
   .notice {
-    max-width: 560px;
-    margin: 0 auto 14px;
+    margin: 0 0 14px;
     padding: 11px 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
+    border-radius: 12px;
+    background: var(--surface);
     overflow-wrap: anywhere;
   }
-  .notice.error { border-color: #7a2c2c; background: #2a1414; color: #ffd9d9; }
+  .notice.error { border-color: var(--alert); background: var(--alertBg); color: var(--alertText); }
 
-  .layout { display: grid; gap: 16px; max-width: 560px; margin: 0 auto; }
-
-  .panel {
-    background: var(--panel);
+  .card {
+    padding: 18px;
     border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px;
+    border-radius: 18px;
+    background: var(--surface);
   }
 
-  .field { margin-bottom: 12px; }
-  label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card h2 { margin: 0; font-size: 19px; font-weight: 800; }
 
+  .text-button {
+    min-height: 44px;
+    padding: 8px 4px;
+    border: 0;
+    background: none;
+    color: var(--focus);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .text-button:hover { text-decoration: underline; }
+
+  .field { margin-bottom: 14px; }
+  label, .field-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
   input {
     width: 100%;
     min-height: 44px;
@@ -80,73 +126,81 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--field);
-    color: var(--text);
+    color: var(--ink);
     font: inherit;
     /* iOS zooms the page on focus when a field's text is below 16px. */
     font-size: 16px;
   }
-  input:focus-visible, button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
 
   .secret { display: flex; gap: 8px; align-items: stretch; }
   .secret input { flex: 1 1 auto; width: auto; min-width: 0; }
-  .secret .reveal { flex: 0 0 auto; padding: 10px 14px; }
-
-  button.action {
+  .secret .reveal {
+    flex: 0 0 auto;
     min-height: 44px;
-    padding: 10px 18px;
+    padding: 10px 14px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: #222b37;
-    color: var(--text);
+    background: var(--field);
+    color: var(--ink);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
   }
-  button.action:hover:not(:disabled) { background: #2a3543; }
-  button.action:disabled { opacity: 0.45; cursor: default; }
-  button.primary { background: #1f6feb; border-color: #1f6feb; }
-  button.primary:hover:not(:disabled) { background: #2f7df5; }
-  button.secondary { background: transparent; }
 
-  .muted { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-  .problem { margin: 8px 0 0; color: var(--warn); font-size: 14px; }
-
-  .scan-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
+  .big {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 12px 18px;
+    border: 1px solid var(--ink);
+    border-radius: 10px;
+    background: var(--ink);
+    color: var(--bg);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
   }
-  .scan-head p { margin: 0; }
-  .scan-head .muted { margin: 0; }
+  .big:hover:not(:disabled) { background: #3A3531; }
+  .big:disabled { opacity: 0.5; cursor: default; }
 
-  .networks { display: grid; gap: 8px; margin-bottom: 12px; }
+  .hint { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 
-  .net {
+  .problem {
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border: 1px solid var(--alert);
+    border-radius: 10px;
+    background: var(--alertBg);
+    color: var(--alertText);
+    font-size: 14px;
+  }
+
+  .networks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 4px; }
+
+  .net { border: 1px solid var(--line); border-radius: 12px; background: var(--field); }
+  .net.open { border: 2px solid var(--ink); }
+  .net-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--tile);
-    color: var(--text);
+    min-height: 48px;
+    padding: 11px 14px;
+    border: 0;
+    background: none;
+    color: var(--ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
   }
-  .net:hover { background: #2a3543; }
-  .net.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(78, 161, 255, 0.25); }
-  .net-name { min-width: 0; overflow-wrap: anywhere; }
-  .net-marks { display: flex; align-items: flex-end; gap: 8px; flex: 0 0 auto; }
-  .lock { color: var(--muted); font-size: 13px; line-height: 1; }
+  .net.open .net-head { padding: 10px 13px; }
+  .net-name { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .net-marks { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; color: var(--muted); }
+
+  .lock { width: 14px; height: 14px; flex: 0 0 auto; }
 
   .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
   .bars span { width: 4px; border-radius: 1px; background: var(--line); }
@@ -154,73 +208,222 @@
   .bars span:nth-child(2) { height: 8px; }
   .bars span:nth-child(3) { height: 11px; }
   .bars span:nth-child(4) { height: 14px; }
-  .bars span.on { background: var(--accent); }
+  .bars span.on { background: var(--ink); }
 
-  .done p { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+  .net .editor { padding: 12px 13px 14px; border-top: 1px solid var(--line); }
+  #setup-other .editor { padding: 0; border-top: 0; }
 
-  @media (max-width: 420px) {
-    .top { flex-direction: column; gap: 2px; }
+  #setup-other {
+    margin-top: 12px;
+    padding: 13px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+  }
+  #setup-other label { margin-top: 2px; }
+  #setup-other input { margin-bottom: 12px; }
+
+  #setup-other-toggle { display: block; margin-top: 10px; padding-left: 0; }
+
+  #token-help {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--raised);
+  }
+  #token-help summary { font-weight: 700; cursor: pointer; }
+  #token-help ol { margin: 10px 0 0; padding-left: 22px; }
+  #token-help li { margin: 0 0 8px; font-size: 14px; }
+  #token-help li:last-child { margin-bottom: 0; }
+
+  #setup-back { display: block; margin: 6px auto 0; }
+
+  /* Step 3: the same progress rows as the settings page's saving modal. */
+  .save-steps { margin: 0 0 16px; padding: 0; list-style: none; }
+  .save-step {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .save-step.current { color: var(--ink); font-weight: 600; }
+  .save-step .step-dot {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .save-step.done .step-dot { border-color: var(--ok); background: var(--ok); color: var(--bg); }
+  .save-step.current .step-dot {
+    border-color: var(--line);
+    border-top-color: var(--edit-dot);
+    animation: save-spin 0.9s linear infinite;
+  }
+  @keyframes save-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) {
+    .save-step.current .step-dot { animation: none; }
+  }
+
+  #setup-done h2 { margin: 0 0 14px; font-size: 20px; overflow-wrap: anywhere; }
+  .done-note {
+    margin: 0 0 16px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--raised);
+  }
+  .done-note p { margin: 0 0 10px; font-weight: 600; }
+  .address-row { display: flex; gap: 10px; align-items: stretch; }
+  .address {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--field);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  .copy {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .fine { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 360px) {
+    body { padding: 14px 12px 32px; }
+    .hello h1 { font-size: 23px; }
+    .card { padding: 14px; }
   }
 </style>
 </head>
 <body>
 
-<header class="top">
-  <h1>deckhand</h1>
-  <p class="sub">Connect the deck</p>
-</header>
+<div class="page">
+  <div id="setup-deck" aria-hidden="true">
+    <span class="deck-key"></span><span class="deck-key"></span><span class="deck-key"></span>
+    <span class="deck-key"></span><span class="deck-key"></span><span class="deck-key"></span>
+    <span class="deck-key"></span><span class="deck-key"></span><span class="deck-key"></span>
+    <span class="deck-key"></span><span class="deck-key"></span><span class="deck-key"></span>
+    <span class="deck-key accent"></span><span class="deck-key"></span><span class="deck-key"></span>
+  </div>
 
-<p id="setup-notice" class="notice" hidden></p>
+  <header class="hello">
+    <h1>Hi! Let's get your deck online.</h1>
+    <p>The deck made its own Wi-Fi so you can set it up from this phone.</p>
+  </header>
 
-<main id="setup-form" class="layout">
-  <section class="panel" aria-label="Wi-Fi">
-    <h2>Wi-Fi</h2>
-    <div class="scan-head">
-      <p id="scan-status" class="muted">Scanning…</p>
-      <button id="setup-rescan" class="action secondary" type="button">Rescan</button>
-    </div>
-    <div id="setup-networks" class="networks" role="group" aria-label="Nearby networks"></div>
-    <div id="setup-other" class="field" hidden>
-      <label for="setup-ssid">Network name</label>
-      <input id="setup-ssid" type="text" autocomplete="off" spellcheck="false"
-             inputmode="text" autocapitalize="none" autocorrect="off">
-    </div>
-    <div id="setup-password-field" class="field" hidden>
-      <label for="setup-password">Wi-Fi password</label>
-      <div class="secret">
-        <input id="setup-password" type="password" autocomplete="new-password" spellcheck="false">
-        <button class="action reveal" type="button" data-reveal="setup-password"
-                aria-pressed="false">Show</button>
+  <ol id="setup-steps"></ol>
+
+  <p id="setup-notice" class="notice" hidden></p>
+
+  <main id="setup-form">
+    <section id="step-wifi" class="card" aria-labelledby="wifi-title">
+      <div class="card-head">
+        <h2 id="wifi-title">Pick your home Wi-Fi</h2>
+        <button id="setup-rescan" class="text-button" type="button">Scan again</button>
       </div>
-      <p id="setup-password-hint" class="muted"></p>
+      <p id="scan-status" class="hint">Scanning…</p>
+      <div id="setup-networks" class="networks" role="group" aria-label="Nearby networks"></div>
+      <button id="setup-other-toggle" class="text-button" type="button">Not listed? Type the name</button>
+
+      <div id="setup-other" hidden>
+        <label for="setup-ssid">Network name</label>
+        <input id="setup-ssid" type="text" autocomplete="off" spellcheck="false"
+               inputmode="text" autocapitalize="none" autocorrect="off">
+        <div id="setup-editor" hidden>
+          <p id="setup-password-label" class="field-label">Password</p>
+          <div id="setup-password-field" class="secret">
+            <input id="setup-password" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="reveal" type="button" data-reveal="setup-password"
+                    aria-pressed="false">Show</button>
+          </div>
+          <p id="setup-password-hint" class="hint"></p>
+          <button id="setup-use" class="big" type="button">Use this network</button>
+          <p id="setup-wifi-problem" class="problem" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="step-ha" class="card" aria-labelledby="ha-title" hidden>
+      <h2 id="ha-title">Connect Home Assistant</h2>
+      <div class="field">
+        <label for="setup-url">Address</label>
+        <input id="setup-url" type="url" autocomplete="url"
+               placeholder="http://homeassistant.local:8123">
+        <p class="hint">Where you open Home Assistant in a browser.</p>
+      </div>
+      <div class="field">
+        <label for="setup-token">Access token</label>
+        <div class="secret">
+          <input id="setup-token" type="password" autocomplete="off" spellcheck="false">
+          <button class="reveal" type="button" data-reveal="setup-token"
+                  aria-pressed="false">Show</button>
+        </div>
+      </div>
+      <details id="token-help" open>
+        <summary>Where do I get a token?</summary>
+        <ol>
+          <li>In Home Assistant, open your profile (your name, bottom left).</li>
+          <li>Open the <strong>Security</strong> tab.</li>
+          <li>Under <strong>Long-lived access tokens</strong>, choose <strong>Create token</strong> and name it "deckhand".</li>
+          <li>Copy the token and paste it here. Home Assistant shows it only once.</li>
+        </ol>
+      </details>
+      <button id="setup-save" class="big" type="button">Save and connect</button>
+      <button id="setup-back" class="text-button" type="button">Back to Wi-Fi</button>
+      <p id="setup-problem" class="problem" hidden></p>
+    </section>
+  </main>
+
+  <section id="setup-done" class="card" aria-labelledby="done-title" hidden>
+    <h2 id="done-title">Your deck is joining your Wi-Fi</h2>
+    <ol class="save-steps">
+      <li class="save-step done">
+        <span class="step-dot" aria-hidden="true">✓</span>
+        <span class="step-text">Settings saved</span>
+      </li>
+      <li class="save-step current">
+        <span class="step-dot" aria-hidden="true"></span>
+        <span class="step-text">Restarting the deck · about 10 s</span>
+      </li>
+      <li class="save-step todo">
+        <span class="step-dot" aria-hidden="true"></span>
+        <span class="step-text">Joining your Wi-Fi</span>
+      </li>
+    </ol>
+    <div class="done-note">
+      <p id="switch-line">Switch your phone back to your Wi-Fi and open:</p>
+      <div class="address-row">
+        <span id="copy-text" class="address">deckhand.local</span>
+        <button id="copy-address" class="copy" type="button">Copy</button>
+      </div>
     </div>
+    <p class="fine">This page stops working once the deck leaves setup mode.</p>
+    <p class="fine">If the deck can't join, it goes back to setup mode by itself, so you can try again.</p>
   </section>
 
-  <section class="panel" aria-label="Home Assistant">
-    <h2>Home Assistant</h2>
-    <div class="field">
-      <label for="setup-url">HA URL</label>
-      <input id="setup-url" type="url" autocomplete="url"
-             placeholder="http://homeassistant.local:8123">
-    </div>
-    <div class="field">
-      <label for="setup-token">HA token</label>
-      <div class="secret">
-        <input id="setup-token" type="password" autocomplete="off" spellcheck="false">
-        <button class="action reveal" type="button" data-reveal="setup-token"
-                aria-pressed="false">Show</button>
-      </div>
-    </div>
-    <button id="setup-save" class="action primary" type="button">Save</button>
-    <p id="setup-problem" class="problem" hidden></p>
-  </section>
-</main>
-
-<section id="setup-done" class="panel done" hidden>
-  <p id="setup-done-text"></p>
-</section>
-
-<noscript><p class="notice">deckhand needs JavaScript for setup.</p></noscript>
+  <noscript><p class="notice">deckhand needs JavaScript for setup.</p></noscript>
+</div>
 
 <script src="settings.js"></script>
 <script>
@@ -229,11 +432,12 @@
 
   var S = window.DeckSettings;
   var SCAN_TIMEOUT_MS = 15000;  /* the device scan takes 5-7 s (board test) */
+  var DEFAULT_HA_URL = 'http://homeassistant.local:8123';
 
   var el = {};
   var saved = { wifi_ssid: '', wifi_password_set: false, ha_token_set: false };
   var networks = [];
-  var choice = null;     /* {ssid, secure, other} of the selected row, or null */
+  var choice = null;     /* {ssid, secure, other} of the open row, or null */
   var userPicked = false;
   var scanning = false;
   var saving = false;
@@ -265,6 +469,11 @@
   function showProblem(text) {
     el.problem.textContent = text;
     el.problem.hidden = text === '';
+  }
+
+  function showWifiProblem(text) {
+    el.wifiProblem.textContent = text;
+    el.wifiProblem.hidden = text === '';
   }
 
   function showScanStatus(text) {
@@ -303,6 +512,43 @@
     });
   }
 
+  /* ---------- the steps ---------- */
+
+  function setStep(n) {
+    var step = n === 2 ? 2 : n === 3 ? 3 : 1;
+
+    el.wifi.hidden = step !== 1;
+    el.ha.hidden = step !== 2;
+    el.form.hidden = step === 3;
+    el.done.hidden = step !== 3;
+    renderSteps(step);
+  }
+
+  function renderSteps(step) {
+    var items = S.setupSteps(step);
+
+    while (el.steps.firstChild) {
+      el.steps.removeChild(el.steps.firstChild);
+    }
+    for (var i = 0; i < items.length; i++) {
+      var row = document.createElement('li');
+      var seg = document.createElement('span');
+      var label = document.createElement('span');
+
+      row.className = 'step ' + items[i].state;
+      if (items[i].state === 'current') {
+        row.setAttribute('aria-current', 'step');
+      }
+      seg.className = 'seg';
+      seg.setAttribute('aria-hidden', 'true');
+      label.className = 'label';
+      label.textContent = items[i].text;
+      row.appendChild(seg);
+      row.appendChild(label);
+      el.steps.appendChild(row);
+    }
+  }
+
   /* ---------- the network list ---------- */
 
   function findNetwork(ssid) {
@@ -318,8 +564,15 @@
     return typeof net.rssi === 'number' && isFinite(net.rssi) ? net.rssi : -100;
   }
 
-  /* One entry per name (the strongest), strongest first. */
-  function listedNetworks(raw) {
+  function sortNets(list) {
+    list.sort(function (a, b) {
+      return rssiOf(b) - rssiOf(a);
+    });
+    return list;
+  }
+
+  /* One entry per name (the strongest), strongest first, plus the saved name when the scan missed it. */
+  function listedNetworks(raw, savedName) {
     var list = [];
     var i;
 
@@ -348,10 +601,19 @@
       list.push({ ssid: net.ssid, rssi: net.rssi, secure: net.secure === true });
     }
 
-    list.sort(function (a, b) {
-      return rssiOf(b) - rssiOf(a);
-    });
-    return list;
+    if (savedName !== '' && !hasSsid(list, savedName)) {
+      list.push({ ssid: savedName, rssi: null, secure: true });
+    }
+    return sortNets(list);
+  }
+
+  function hasSsid(list, ssid) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].ssid === ssid) {
+        return true;
+      }
+    }
+    return false;
   }
 
   function barsElement(rssi) {
@@ -371,104 +633,127 @@
     return bars;
   }
 
-  function networkRow(net) {
-    var row = document.createElement('button');
+  function lockIcon() {
+    var NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    var path = document.createElementNS(NS, 'path');
+    var title = document.createElementNS(NS, 'title');
 
-    row.type = 'button';
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('class', 'lock');
+    svg.setAttribute('role', 'img');
+    title.textContent = 'Password required';
+    path.setAttribute('d', 'M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.6');
+    path.setAttribute('stroke-linejoin', 'round');
+    svg.appendChild(title);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function networkRow(net) {
+    var row = document.createElement('div');
+    var head = document.createElement('button');
+    var name = document.createElement('span');
+    var marks = document.createElement('span');
+
     row.className = 'net';
     row.network = net;
-    row.addEventListener('click', function () {
-      pickNetwork(net);
-    });
+    row.head = head;
 
-    var name = document.createElement('span');
+    head.type = 'button';
+    head.className = 'net-head';
+    head.setAttribute('aria-expanded', 'false');
+    head.addEventListener('click', function () {
+      openNetwork(net);
+    });
 
     name.className = 'net-name';
     name.textContent = net.ssid;
-    row.appendChild(name);
-
-    var marks = document.createElement('span');
 
     marks.className = 'net-marks';
     marks.appendChild(barsElement(net.rssi));
     if (net.secure) {
-      var lock = document.createElement('span');
-
-      lock.className = 'lock';
-      lock.textContent = '🔒';
-      lock.setAttribute('title', 'Password required');
-      marks.appendChild(lock);
+      marks.appendChild(lockIcon());
     }
-    row.appendChild(marks);
+
+    head.appendChild(name);
+    head.appendChild(marks);
+    row.appendChild(head);
     return row;
   }
 
-  function otherRow() {
-    var row = document.createElement('button');
-    var name = document.createElement('span');
+  function rowFor(ssid) {
+    var rows = el.networks.children;
 
-    row.type = 'button';
-    row.className = 'net other';
-    row.other = true;
-    row.addEventListener('click', pickOther);
-
-    name.className = 'net-name';
-    name.textContent = 'Other network…';
-    row.appendChild(name);
-    return row;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].network != null && rows[i].network.ssid === ssid) {
+        return rows[i];
+      }
+    }
+    return null;
   }
 
   function renderNetworks() {
+    /* Park the editor before the rows go, so it survives the rebuild. */
+    if (el.editor.parentNode) {
+      el.editor.parentNode.removeChild(el.editor);
+    }
     while (el.networks.firstChild) {
       el.networks.removeChild(el.networks.firstChild);
     }
     for (var i = 0; i < networks.length; i++) {
       el.networks.appendChild(networkRow(networks[i]));
     }
-    el.networks.appendChild(otherRow());
-    updateRows();
+    placeEditor();
   }
 
-  function rowIsChosen(row) {
-    if (choice == null) {
-      return false;
+  /* The password and "Use …" fields live in one editor, moved into the open row. */
+  function placeEditor() {
+    if (el.editor.parentNode) {
+      el.editor.parentNode.removeChild(el.editor);
     }
-    return row.other === true ? choice.other : (!choice.other && row.network != null &&
-      row.network.ssid === choice.ssid);
+
+    if (choice == null) {
+      el.manual.hidden = true;
+      el.editor.hidden = true;
+      updateRows();
+      return;
+    }
+
+    el.editor.hidden = false;
+    if (choice.other) {
+      el.manual.hidden = false;
+      el.manual.appendChild(el.editor);
+    } else {
+      el.manual.hidden = true;
+      var row = rowFor(choice.ssid);
+
+      if (row != null) {
+        row.appendChild(el.editor);
+      } else {
+        el.editor.hidden = true;
+      }
+    }
+    refreshEditor();
+    updateRows();
   }
 
   function updateRows() {
     var rows = el.networks.children;
 
     for (var i = 0; i < rows.length; i++) {
-      var chosen = rowIsChosen(rows[i]);
+      var open = choice != null && !choice.other && rows[i].network != null &&
+        rows[i].network.ssid === choice.ssid;
 
-      rows[i].classList.toggle('selected', chosen);
-      rows[i].setAttribute('aria-pressed', chosen ? 'true' : 'false');
+      rows[i].classList.toggle('open', open);
+      rows[i].head.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
   }
 
-  function pickNetwork(net) {
-    userPicked = true;
-    choice = { ssid: net.ssid, secure: net.secure, other: false };
-    showProblem('');
-    refreshHints();
-    updateRows();
-  }
-
-  function pickOther() {
-    userPicked = true;
-    choice = { ssid: trimText(el.ssid.value), secure: true, other: true };
-    showProblem('');
-    if (trimText(el.ssid.value) === '') {
-      setInputValue(el.ssid, saved.wifi_ssid);
-      choice.ssid = trimText(saved.wifi_ssid);
-    }
-    refreshHints();
-    updateRows();
-  }
-
-  /* The name the form would send: the row's, or the hidden network's text box. */
+  /* The name the form would send: the row's, or the manual name's text box. */
   function chosenSsid() {
     if (choice == null) {
       return '';
@@ -477,49 +762,66 @@
   }
 
   function chosenSecure() {
-    return choice != null && choice.secure;
+    return choice != null && choice.secure === true;
   }
 
-  /* Password visibility, placeholder and the "keep it" hint for the choice. */
-  function refreshHints() {
+  /* Password visibility, placeholder and the "keep it" hint for the open choice. */
+  function refreshEditor() {
     var ssid = chosenSsid();
+    var secure = chosenSecure();
     var keep = saved.wifi_password_set === true && ssid !== '' &&
       ssid === trimText(saved.wifi_ssid);
 
-    el.other.hidden = !(choice != null && choice.other);
-    el.passwordField.hidden = !chosenSecure();
+    el.passLabel.hidden = !secure;
+    el.passField.hidden = !secure;
+    el.passwordHint.hidden = !secure;
     el.password.placeholder = keep ? 'saved, leave blank to keep' : 'required';
-    el.passwordHint.textContent = !chosenSecure() ? ''
+    el.passwordHint.textContent = !secure ? ''
       : keep ? 'Leave this blank to keep the saved password.'
       : 'This network needs its password.';
+    el.passLabel.textContent = ssid === '' ? 'Password' : 'Password for ' + ssid;
+    el.use.textContent = ssid === '' ? 'Use this network' : 'Use ' + ssid;
   }
 
-  /* After a scan: the saved network if it is listed, else Other with its name. */
+  function openNetwork(net) {
+    userPicked = true;
+    choice = { ssid: net.ssid, secure: net.secure === true, other: false };
+    showWifiProblem('');
+    placeEditor();
+  }
+
+  function openOther() {
+    userPicked = true;
+    choice = { ssid: '', secure: true, other: true };
+    showWifiProblem('');
+    if (trimText(el.ssid.value) === '' && trimText(saved.wifi_ssid) !== '') {
+      setInputValue(el.ssid, trimText(saved.wifi_ssid));
+    }
+    placeEditor();
+    el.ssid.focus();
+  }
+
+  /* After a scan: open the saved network, ready to reuse its password. */
   function applySavedChoice() {
     if (userPicked) {
-      refreshHints();
-      updateRows();
+      placeEditor();
       return;
     }
 
     var name = trimText(saved.wifi_ssid);
     var net = name === '' ? null : findNetwork(name);
 
-    if (net !== null) {
+    if (net != null) {
       choice = { ssid: net.ssid, secure: net.secure, other: false };
-    } else if (name !== '') {
-      choice = { ssid: name, secure: true, other: true };
-      setInputValue(el.ssid, name);
     } else {
       choice = null;
     }
-    refreshHints();
-    updateRows();
+    placeEditor();
   }
 
   /* ---------- scanning ---------- */
 
-  /* GET /api/wifi/scan, giving up after ~5 s so the page never waits forever. */
+  /* GET /api/wifi/scan, giving up after ~15 s so the page never waits forever. */
   function scanRequest() {
     if (typeof AbortController !== 'function') {
       return getJson('/api/wifi/scan');
@@ -555,7 +857,12 @@
     showScanStatus('Scanning…');
 
     scanRequest().then(function (data) {
-      networks = listedNetworks(data != null && Array.isArray(data.networks) ? data.networks : []);
+      networks = listedNetworks(data != null && Array.isArray(data.networks) ? data.networks : [],
+        trimText(saved.wifi_ssid));
+      if (choice != null && !choice.other && !findNetwork(choice.ssid)) {
+        networks.push({ ssid: choice.ssid, rssi: null, secure: choice.secure });
+        sortNets(networks);
+      }
       showScanStatus(networks.length === 0 ? 'No networks found near the deck.' : '');
     }).catch(function (error) {
       networks = [];
@@ -572,6 +879,7 @@
 
   function applyConfig(config) {
     var source = config == null ? {} : config;
+    var url = typeof source.ha_url === 'string' ? trimText(source.ha_url) : '';
 
     saved = {
       wifi_ssid: typeof source.wifi_ssid === 'string' ? source.wifi_ssid : '',
@@ -579,11 +887,11 @@
       ha_token_set: source.ha_token_set === true
     };
 
-    setInputValue(el.url, typeof source.ha_url === 'string' ? source.ha_url : '');
+    setInputValue(el.url, url === '' ? DEFAULT_HA_URL : url);
     setInputValue(el.token, '');
     setInputValue(el.password, '');
+    setInputValue(el.ssid, trimText(saved.wifi_ssid));
     el.token.placeholder = saved.ha_token_set ? 'saved, leave blank to keep' : 'required';
-    refreshHints();
   }
 
   function loadConfig() {
@@ -594,6 +902,31 @@
   }
 
   /* ---------- saving ---------- */
+
+  /* The Wi-Fi half of setupPayload's checks, so step 1 can move on before the token is typed. */
+  function wifiProblem() {
+    var ssid = chosenSsid();
+    var keep = ssid === trimText(saved.wifi_ssid) && saved.wifi_password_set === true;
+
+    if (ssid === '') {
+      return 'Pick a Wi-Fi network';
+    }
+    if (chosenSecure() && trimText(el.password.value) === '' && !keep) {
+      return 'Enter the Wi-Fi password';
+    }
+    return '';
+  }
+
+  function onUse() {
+    var problem = wifiProblem();
+
+    if (problem !== '') {
+      showWifiProblem(problem);
+      return;
+    }
+    showWifiProblem('');
+    setStep(2);
+  }
 
   function onSave() {
     if (saving) {
@@ -626,8 +959,8 @@
       if (!response.ok) {
         return failure(response);
       }
-      /* The device restarts right after answering; no need to read the body. */
-      showSaved(payload.body.wifi_ssid);
+      /* The device restarts right after answering; there is nothing left to poll. */
+      showDone(payload.body.wifi_ssid);
     }).catch(function (error) {
       showProblem("Couldn't save: " + error.message);
     }).then(function () {
@@ -636,11 +969,44 @@
     });
   }
 
-  function showSaved(ssid) {
-    el.doneText.textContent = 'Saved. The deck is restarting and will join ' + ssid +
-      '. Then open http://deckhand.local/.';
-    el.form.hidden = true;
-    el.done.hidden = false;
+  function showDone(ssid) {
+    var name = trimText(ssid);
+
+    el.doneTitle.textContent = S.joiningText(ssid);
+    el.switchLine.textContent = 'Switch your phone back to ' +
+      (name === '' ? 'your Wi-Fi' : name) + ' and open:';
+    setStep(3);
+  }
+
+  /* ---------- the address on the done screen ---------- */
+
+  function showCopied() {
+    el.copy.textContent = 'Copied';
+    window.setTimeout(function () {
+      el.copy.textContent = 'Copy';
+    }, 2000);
+  }
+
+  function selectAddress() {
+    if (typeof window.getSelection !== 'function') {
+      return;
+    }
+    var selection = window.getSelection();
+    var range = document.createRange();
+
+    range.selectNodeContents(el.copyText);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  function copyAddress() {
+    var address = 'http://deckhand.local/';
+
+    if (navigator.clipboard != null && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(address).then(showCopied, selectAddress);
+      return;
+    }
+    selectAddress();
   }
 
   /* ---------- showing secrets ---------- */
@@ -673,16 +1039,25 @@
 
   function bindEvents() {
     el.save.addEventListener('click', onSave);
-    el.rescan.addEventListener('click', loadScan);
-    el.ssid.addEventListener('input', function () {
-      choice = { ssid: trimText(el.ssid.value), secure: true, other: true };
+    el.back.addEventListener('click', function () {
       showProblem('');
-      refreshHints();
+      setStep(1);
+    });
+    el.rescan.addEventListener('click', loadScan);
+    el.use.addEventListener('click', onUse);
+    el.copy.addEventListener('click', copyAddress);
+    el.manualToggle.addEventListener('click', openOther);
+    el.ssid.addEventListener('input', function () {
+      if (choice != null && choice.other) {
+        showWifiProblem('');
+        refreshEditor();
+      }
     });
 
     [el.password, el.url, el.token].forEach(function (input) {
       input.addEventListener('input', function () {
         showProblem('');
+        showWifiProblem('');
       });
     });
     bindReveal();
@@ -691,25 +1066,35 @@
   function init() {
     el.notice = $('setup-notice');
     el.form = $('setup-form');
+    el.steps = $('setup-steps');
+    el.wifi = $('step-wifi');
+    el.ha = $('step-ha');
     el.done = $('setup-done');
-    el.doneText = $('setup-done-text');
+    el.doneTitle = $('done-title');
+    el.switchLine = $('switch-line');
+    el.copy = $('copy-address');
+    el.copyText = $('copy-text');
     el.rescan = $('setup-rescan');
     el.scanStatus = $('scan-status');
     el.networks = $('setup-networks');
-    el.other = $('setup-other');
+    el.manual = $('setup-other');
+    el.manualToggle = $('setup-other-toggle');
     el.ssid = $('setup-ssid');
-    el.passwordField = $('setup-password-field');
+    el.editor = $('setup-editor');
+    el.passLabel = $('setup-password-label');
+    el.passField = $('setup-password-field');
     el.password = $('setup-password');
     el.passwordHint = $('setup-password-hint');
+    el.use = $('setup-use');
+    el.wifiProblem = $('setup-wifi-problem');
     el.url = $('setup-url');
     el.token = $('setup-token');
     el.save = $('setup-save');
+    el.back = $('setup-back');
     el.problem = $('setup-problem');
 
     bindEvents();
-    renderNetworks();
-    refreshHints();
-
+    setStep(1);
     loadConfig().then(loadScan);
   }
 
