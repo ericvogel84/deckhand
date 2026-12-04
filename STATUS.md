@@ -10,26 +10,29 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 - M5: T-035/b switch + run keys, T-036 drag and drop + Copy/Paste/Clear, T-037a/b status keys (doors, motion,
   people), T-038 HA name fills the label, T-039/b cover keys (garage asks before opening), T-040/T-041 album art
   downscaler, art look and streaming PNG/JPEG decode (deck_core only; real Sonos art decodes fine on the Mac). Heap log once a minute: ~100 KB free, 56 KB largest block (idle, owner config).
-- Owner has not yet pressed switch/run/cover keys or seen status keys on the real deck (previews sent).
+- Weather key (T-044..T-046): condition icon + temperature; tap = next 12 h chart (temp line, rain bars), 10 s.
+- Thermostat key + full-deck thermostat page (T-047..T-049b): owner-approved mock-up; +/- debounced 1.2 s, modes,
+  fan cycles, eco toggles, Back / 60 s idle. Both on the deck + settings page; static RAM +3.2 KB.
+- Owner has not yet pressed switch/run/cover/weather/thermostat keys on the real deck (previews sent). All 15 of
+  the owner's keys are in use: they must free two keys to try weather + thermostat (do not swap their keys).
 
 - Album art PARKED by the owner (RAM too tight): decoder removed, kept in commit 53a170b; T-040 art look stays.
   Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
 
 ## Next up
-1. Low-effort key kinds matching the owner's HA (checked 2026-12-03): weather (display: icon + temperature, 1 entity)
-   and vacuum (start / return to dock, 1 entity). No alarm panel in their HA: alarm kind dropped.
+1. Owner tries weather + thermostat on the deck (manual checks in T-046 / T-049). Then vacuum key (start / dock).
+   No alarm panel in their HA: alarm kind dropped.
 2. T-034 Riso colors (owner at deck, swatch firmware in `~/.cache/deckhand-swatch`).
-3. Roadmap #5 tap / double-tap / hold + pages. "Everything locked?" dropped by the owner.
+3. Roadmap #5 tap / double-tap / hold (hold-to-repeat on thermostat +/-), more pages. "Everything locked?" dropped by the owner.
 
 ## Open questions for the owner
-- Climate key (1 thermostat): what should a press do? (show temp only / cycle mode / +1 degree on hold?)
 - Swatch picks; designer PR (push + PR with `~/.cache/deckhand-drafts/DECK-FEEDBACK.md`)? Not pushed; ask first.
 - License (MIT suggested); scrub the HA LAN address before going public; "something fun" on the 1.3" LCD.
 
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (366), `node --test tests/web/` (59), webdev (44), page.sh (17), web/firmware glue scripts.
+- Tests: native (407), `node --test tests/web/` (63, ~2 min), webdev (44), page.sh (17), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.
@@ -40,4 +43,6 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 - Tests I wrote were wrong 3 times this session (title cap 9, pending "ON" vs "ON...", exact KINDS list,
   touchstart ban): check existing behavior/tests before asserting; old exact-list tests need updating with new kinds.
 - Background delegate commits: the commit inside the backgrounded command finishes later; check `git log` after.
+- My weather-chart test contradicted its own ticket (rain scale): recompute test numbers from the spec.
+- Render real faces/pages on the Mac (scratch C harness over lib/deck_core/src/*.c) before accepting looks.
 - Judge colors on the deck, not PNGs. -Os: build strings with copy helpers. Never `exit` inside a `check` eval.
