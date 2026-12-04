@@ -233,7 +233,7 @@ static void test_lock_other_states(void) {
     mk(KEY_LOCK, "lock.front", "FRONT");
     state("jammed", "");
     at(0);
-    expect(KEY_FACE_TOGGLE, KEY_ROLE_ALERT, KEY_ICON_LOCK, false, false, true, "JAMMED");
+    expect(KEY_FACE_TOGGLE, KEY_ROLE_ALERT, KEY_ICON_LOCK, true, false, false, "JAMMED");   /* T-054: filled */
     state("unavailable", "");
     at(0);
     expect(KEY_FACE_TOGGLE, KEY_ROLE_ALERT, KEY_ICON_LOCK, false, true, false, "FRONT");

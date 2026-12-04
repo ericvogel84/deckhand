@@ -12,6 +12,13 @@ static key_image_t img, img2;
 static const key_theme_t *NW, *RP;
 
 static bool eq(rgb_t a, rgb_t b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
+/* T-054: unavailable icons are faded ink, blend(tile, ink, 80/255). */
+static rgb_t faded(const key_theme_t *th) {
+    rgb_t c = { (uint8_t)((th->tile.r * 175u + th->ink.r * 80u + 127u) / 255u),
+                (uint8_t)((th->tile.g * 175u + th->ink.g * 80u + 127u) / 255u),
+                (uint8_t)((th->tile.b * 175u + th->ink.b * 80u + 127u) / 255u) };
+    return c;
+}
 static rgb_t px(const key_image_t *im, int x, int y) { return key_image_get(im, x, y); }
 
 typedef struct { int n, x0, y0, x1, y1; } box_t;
@@ -128,7 +135,7 @@ static void test_toggle_unavailable(void) {
     f.active = true;
     f.unavailable = true;
     TEST_ASSERT_EQUAL_INT(0, key_face_render(&img, NW, &f));
-    assert_icon(&img, KEY_ICON_LIGHTBULB, 36, 18, 8, NW->role[KEY_ROLE_NEUTRAL], NW->tile);
+    assert_icon(&img, KEY_ICON_LIGHTBULB, 36, 18, 8, faded(NW), NW->tile);
     TEST_ASSERT_EQUAL_INT(0, find(&img, NW->ink, 0, 0, 71, 45).n);
     TEST_ASSERT_TRUE(find(&img, NW->ink, 0, 46, 71, 71).n > 10);
 }
@@ -155,7 +162,7 @@ static void test_action_neutral_and_flash(void) {
     f.active = false;
     f.unavailable = true;
     TEST_ASSERT_EQUAL_INT(0, key_face_render(&img, NW, &f));
-    assert_icon(&img, KEY_ICON_LIGHT_GROUP, 36, 18, 8, NW->role[KEY_ROLE_NEUTRAL], NW->tile);
+    assert_icon(&img, KEY_ICON_LIGHT_GROUP, 36, 18, 8, faded(NW), NW->tile);
 }
 
 /* ---- values ---- */

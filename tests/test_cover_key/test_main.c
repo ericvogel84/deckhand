@@ -63,7 +63,7 @@ static void test_garage_open_needs_two_presses(void) {
     state("closed", "garage");
     TEST_ASSERT_EQUAL_INT(0, press(1000));                      /* first press: asks */
     TEST_ASSERT_TRUE(rt.confirm_active);
-    face(1500);
+    face(1100);                                                 /* T-054: first blink frame is filled */
     TEST_ASSERT_TRUE(lk.active);
     TEST_ASSERT_EQUAL_STRING("OPEN?", lk.label);
     TEST_ASSERT_EQUAL_INT(1, press(2000));                      /* second press within 3 s: opens */
