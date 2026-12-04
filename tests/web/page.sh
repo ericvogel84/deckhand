@@ -69,5 +69,33 @@ import re,sys; d=open(sys.argv[1]).read(); m=re.search(r\"data-key=.3.(.*?)</but
 check "previews loaded"          'grep -q "GET /api/preview.jpg -> 200" "$TMP/server.log"'
 check "tile 6 text kept"         '[[ "$(tile 6)" == *PORCH* ]]'
 
+# T-055: the redesign (docs/design/SETTINGS-PAGE.md): themed page, deck bezel, look switch, connection rows, save bar
+pos() { python3 -c "import sys; d=open(sys.argv[1]).read(); print(d.find(sys.argv[2]))" "$TMP/dom.html" "$1"; }
+inside() {  # inside ID NEEDLE: NEEDLE appears within the element with id=ID
+  python3 - "$TMP/dom.html" "$1" "$2" <<'PY'
+import sys, html.parser
+class P(html.parser.HTMLParser):
+    def __init__(s, i): super().__init__(); s.i=i; s.depth=0; s.buf=[]
+    def handle_starttag(s, t, a):
+        if s.depth: s.depth += 1; s.buf.append(s.get_starttag_text())
+        elif dict(a).get('id') == s.i: s.depth = 1
+    def handle_startendtag(s, t, a):
+        if s.depth: s.buf.append(s.get_starttag_text())
+    def handle_endtag(s, t):
+        if s.depth: s.depth -= 1
+    def handle_data(s, d):
+        if s.depth: s.buf.append(d)
+p = P(sys.argv[2]); p.feed(open(sys.argv[1]).read()); sys.exit(0 if sys.argv[3] in ''.join(p.buf) else 1)
+PY
+}
+check "page wears the theme"     'grep -q "<html[^>]*data-theme=\"riso-paper\"" "$TMP/dom.html"'
+check "keys in a deck bezel"     'inside deck "data-key=\"1\"" && inside deck "data-key=\"15\""'
+check "look switch radiogroup"   'grep -q "role=\"radiogroup\"" "$TMP/dom.html" && [ "$(grep -o "name=\"theme\"" "$TMP/dom.html" | wc -l | tr -d " ")" = 3 ]'
+check "no theme select left"     '! grep -q "<select[^>]*id=\"theme\"" "$TMP/dom.html"'
+check "connection rows collapse" '[ "$(grep -o "aria-expanded=\"false\"" "$TMP/dom.html" | wc -l | tr -d " ")" -ge 2 ]'
+check "save bar hidden at rest"  'grep -q "id=\"save-bar\"[^>]*hidden\|hidden[^>]*id=\"save-bar\"" "$TMP/dom.html" && inside save-bar "id=\"save\"" && inside save-bar "id=\"discard\""'
+check "keys, editor, connections" '[ "$(pos "id=\"grid\"")" -lt "$(pos "id=\"editor-heading\"")" ] && [ "$(pos "id=\"editor-heading\"")" -lt "$(pos "id=\"ha-url\"")" ]'
+check "system fonts only"        '! grep -qiE "@font-face|[^a-z]url\\(" web/settings.html'
+
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]
