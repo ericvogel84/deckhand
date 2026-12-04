@@ -46,8 +46,21 @@ ICONS = [
     ("garage_home", "KEY_ICON_GARAGE_OPEN"),
     ("blinds_closed", "KEY_ICON_BLINDS"),
     ("blinds", "KEY_ICON_BLINDS_OPEN"),
+    ("sunny", "KEY_ICON_WX_SUNNY"),             # T-044: weather keys (HA condition -> icon in key_view.c)
+    ("clear_night", "KEY_ICON_WX_CLEAR_NIGHT"),
+    ("partly_cloudy_day", "KEY_ICON_WX_PARTLY_CLOUDY"),
+    ("cloud", "KEY_ICON_WX_CLOUDY"),
+    ("foggy", "KEY_ICON_WX_FOG"),
+    ("weather_hail", "KEY_ICON_WX_HAIL"),
+    ("thunderstorm", "KEY_ICON_WX_LIGHTNING"),
+    ("rainy_heavy", "KEY_ICON_WX_POURING"),
+    ("rainy", "KEY_ICON_WX_RAINY"),
+    ("weather_snowy", "KEY_ICON_WX_SNOWY"),
+    ("weather_mix", "KEY_ICON_WX_SNOWY_RAINY"),
+    ("air", "KEY_ICON_WX_WINDY"),
+    ("warning", "KEY_ICON_WX_EXCEPTIONAL"),
 ]
-ICON_SIZES = [36, 44]
+ICON_SIZES = [24, 36, 44]                       # 24: T-044 weather face (small icon above the temperature)
 
 LABEL_SIZES = [14, 12, 11, 10, 9]
 LABEL_CHARSET = [cp for cp in range(0x20, 0x7F)] + [0xB0]
@@ -131,6 +144,11 @@ def geometry(tokens):
         ("KEY_ICON_ONLY_SIZE", icon_only["size"]),
         ("KEY_ICON_ONLY_X", icon_only["x"]),
         ("KEY_ICON_ONLY_Y", icon_only["y"]),
+        ("KEY_ICON_SIZE_COUNT", len(ICON_SIZES)),
+        ("KEY_ICON_SMALL_SIZE", geom["weather"]["icon_size"]),
+        ("KEY_WEATHER_ICON_X", geom["weather"]["icon_x"]),
+        ("KEY_WEATHER_ICON_Y", geom["weather"]["icon_y"]),
+        ("KEY_WEATHER_VALUE_CENTER_Y", geom["weather"]["value_center_y"]),
         ("KEY_LABEL_BASELINE_Y", label["baseline_y"]),
         ("KEY_LABEL_MAX_WIDTH", label["max_width"]),
         ("KEY_VALUE_CENTER_Y", value["center_y"]),

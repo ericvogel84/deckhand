@@ -57,6 +57,19 @@ typedef enum {
     KEY_ICON_GARAGE_OPEN,
     KEY_ICON_BLINDS,
     KEY_ICON_BLINDS_OPEN,
+    KEY_ICON_WX_SUNNY,   /* T-044: weather keys */
+    KEY_ICON_WX_CLEAR_NIGHT,
+    KEY_ICON_WX_PARTLY_CLOUDY,
+    KEY_ICON_WX_CLOUDY,
+    KEY_ICON_WX_FOG,
+    KEY_ICON_WX_HAIL,
+    KEY_ICON_WX_LIGHTNING,
+    KEY_ICON_WX_POURING,
+    KEY_ICON_WX_RAINY,
+    KEY_ICON_WX_SNOWY,
+    KEY_ICON_WX_SNOWY_RAINY,
+    KEY_ICON_WX_WINDY,
+    KEY_ICON_WX_EXCEPTIONAL,
     KEY_ICON_COUNT
 } key_icon_t;
 
@@ -96,7 +109,7 @@ const key_theme_t *key_theme(key_theme_id_t id);
 /*
  * Alpha mask (size * size bytes, row by row from the top-left) of an icon
  * rasterized at that pixel size, or NULL for an unknown icon or size.
- * Supported sizes are KEY_ICON_LABEL_SIZE and KEY_ICON_ONLY_SIZE.
+ * Supported sizes are KEY_ICON_SMALL_SIZE (24, weather face), KEY_ICON_LABEL_SIZE and KEY_ICON_ONLY_SIZE.
  */
 const uint8_t *key_icon_mask(key_icon_t icon, int size);
 

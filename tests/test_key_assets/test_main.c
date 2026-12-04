@@ -71,7 +71,11 @@ static void test_icons(void) {
         TEST_ASSERT_TRUE_MESSAGE(ca >= 8 && ca <= 85, "36 px icon coverage out of range");
         TEST_ASSERT_TRUE_MESSAGE(cb >= 8 && cb <= 85, "44 px icon coverage out of range");
         TEST_ASSERT_INT_WITHIN(12, ca, cb);         /* same icon, similar share of its box */
+        const uint8_t *s = key_icon_mask((key_icon_t)i, KEY_ICON_SMALL_SIZE);   /* T-044: 24 px */
+        TEST_ASSERT_NOT_NULL(s);
+        TEST_ASSERT_INT_WITHIN(12, ca, coverage_pct(s, KEY_ICON_SMALL_SIZE));
     }
+    TEST_ASSERT_EQUAL_INT(3, KEY_ICON_SIZE_COUNT);
     TEST_ASSERT_NOT_EQUAL(0, memcmp(key_icon_mask(KEY_ICON_LOCK, 36), key_icon_mask(KEY_ICON_LOCK_OPEN, 36), 36 * 36));
     TEST_ASSERT_NOT_EQUAL(0, memcmp(key_icon_mask(KEY_ICON_PLAY, 44), key_icon_mask(KEY_ICON_PAUSE, 44), 44 * 44));
     TEST_ASSERT_NULL(key_icon_mask(KEY_ICON_LOCK, 40));

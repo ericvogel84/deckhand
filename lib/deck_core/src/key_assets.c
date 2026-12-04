@@ -8,7 +8,7 @@ extern const key_theme_t key_assets_themes[];
 extern const key_font_t key_assets_fonts[];
 extern const int key_assets_icon_size_count;
 extern const int key_assets_icon_sizes[];
-extern const uint8_t *const key_assets_icon_masks[][2];
+extern const uint8_t *const key_assets_icon_masks[][KEY_ICON_SIZE_COUNT];
 
 const key_theme_t *key_theme(key_theme_id_t id) {
     int index = (int)id;
