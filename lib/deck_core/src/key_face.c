@@ -19,6 +19,9 @@
 #define TILE_SUBSAMPLES_SQ (TILE_SUBSAMPLES * TILE_SUBSAMPLES)
 #define SUBPIXEL_SHIFT 3          /* tile coverage is computed in 1/8 px */
 #define SUBPIXEL_ONE (1 << SUBPIXEL_SHIFT)
+#define FADED_INK_ALPHA 80        /* blend(tile, ink, 80/255): the unavailable icon */
+#define RING_INSET 3              /* the accent ring: tile color inset this far */
+#define RING_RADIUS 9
 
 static const key_font_id_t label_fonts[] = {
     KEY_FONT_LABEL_14,
@@ -93,15 +96,9 @@ static void blend_pixel(key_image_t *img, int x, int y, rgb_t fg, uint8_t a)
 
 /* ---- tile ---- */
 
-/* Is the tile sub-sample at (sx, sy) inside the rounded rectangle? 1/8 px units. */
-static bool tile_inside(int sx, int sy)
+/* Is the sub-sample (sx, sy) inside the rounded rectangle? 1/8 px units. */
+static bool round_rect_inside(int sx, int sy, int x0, int y0, int x1, int y1, int radius)
 {
-    const int x0 = KEY_TILE_X * SUBPIXEL_ONE;
-    const int y0 = KEY_TILE_Y * SUBPIXEL_ONE;
-    const int x1 = (KEY_TILE_X + KEY_TILE_W) * SUBPIXEL_ONE;
-    const int y1 = (KEY_TILE_Y + KEY_TILE_H) * SUBPIXEL_ONE;
-    const int radius = KEY_TILE_RADIUS * SUBPIXEL_ONE;
-
     if (sx < x0 || sx > x1 || sy < y0 || sy > y1) {
         return false;
     }
@@ -125,16 +122,21 @@ static bool tile_inside(int sx, int sy)
     return dx * dx + dy * dy <= radius * radius;
 }
 
-/* Coverage (0..255) of key pixel (x, y) inside the rounded tile. */
-static uint8_t tile_coverage(int x, int y)
+/* Coverage (0..255) of key pixel (x, y) inside the rounded rectangle x0..x1, y0..y1. */
+static uint8_t round_rect_coverage(int x, int y, int x0, int y0, int x1, int y1, int radius)
 {
+    const int sx0 = x0 * SUBPIXEL_ONE;
+    const int sy0 = y0 * SUBPIXEL_ONE;
+    const int sx1 = x1 * SUBPIXEL_ONE;
+    const int sy1 = y1 * SUBPIXEL_ONE;
+    const int sr = radius * SUBPIXEL_ONE;
     int inside = 0;
 
     for (int sy = 0; sy < TILE_SUBSAMPLES; sy++) {
         for (int sx = 0; sx < TILE_SUBSAMPLES; sx++) {
             const int fx = x * SUBPIXEL_ONE + (2 * sx + 1) * (SUBPIXEL_ONE / 8);
             const int fy = y * SUBPIXEL_ONE + (2 * sy + 1) * (SUBPIXEL_ONE / 8);
-            if (tile_inside(fx, fy)) {
+            if (round_rect_inside(fx, fy, sx0, sy0, sx1, sy1, sr)) {
                 inside++;
             }
         }
@@ -142,18 +144,33 @@ static uint8_t tile_coverage(int x, int y)
     return (uint8_t)(inside * 255 / TILE_SUBSAMPLES_SQ);
 }
 
-/* Paint the rounded tile over the ground, anti-aliasing the corners. */
-static void draw_tile(key_image_t *img, rgb_t color)
+/* Coverage (0..255) of key pixel (x, y) inside the rounded tile. */
+static uint8_t tile_coverage(int x, int y)
 {
-    for (int y = KEY_TILE_Y; y < KEY_TILE_Y + KEY_TILE_H; y++) {
-        for (int x = KEY_TILE_X; x < KEY_TILE_X + KEY_TILE_W; x++) {
-            const uint8_t coverage = tile_coverage(x, y);
+    return round_rect_coverage(x, y, KEY_TILE_X, KEY_TILE_Y, KEY_TILE_X + KEY_TILE_W,
+                               KEY_TILE_Y + KEY_TILE_H, KEY_TILE_RADIUS);
+}
+
+/* Paint an anti-aliased rounded rectangle over the ground. */
+static void draw_rounded_rect(key_image_t *img, rgb_t color, int x0, int y0, int w, int h,
+                              int radius)
+{
+    for (int y = y0; y < y0 + h; y++) {
+        for (int x = x0; x < x0 + w; x++) {
+            const uint8_t coverage = round_rect_coverage(x, y, x0, y0, x0 + w, y0 + h, radius);
             if (coverage == 0) {
                 continue;
             }
             blend_pixel(img, x, y, color, coverage);
         }
     }
+}
+
+/* Paint the rounded tile over the ground, anti-aliasing the corners. */
+static void draw_tile(key_image_t *img, rgb_t color)
+{
+    draw_rounded_rect(img, color, KEY_TILE_X, KEY_TILE_Y, KEY_TILE_W, KEY_TILE_H,
+                      KEY_TILE_RADIUS);
 }
 
 /* Draw the album art over the tile, with the same rounded corners as draw_tile. */
@@ -834,6 +851,7 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
     rgb_t fill = theme->tile;
     rgb_t icon_color = theme->ink;
     rgb_t label_color = theme->ink;
+    bool ring = false;
     bool truncated = false;
 
     switch (face->kind) {
@@ -841,24 +859,28 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
         break;
     case KEY_FACE_TOGGLE:
         if (face->unavailable) {
-            icon_color = theme->role[KEY_ROLE_NEUTRAL];
+            icon_color = blend(theme->tile, theme->ink, FADED_INK_ALPHA);
         } else if (face->active) {
             fill = theme->role[role];
             icon_color = theme->on_role[role];
             label_color = theme->on_role[role];
         } else if (face->accent) {
+            fill = theme->role[role];
             icon_color = theme->role[role];
+            ring = true;
         }
         break;
     case KEY_FACE_ACTION:
         if (face->unavailable) {
-            icon_color = theme->role[KEY_ROLE_NEUTRAL];
+            icon_color = blend(theme->tile, theme->ink, FADED_INK_ALPHA);
         } else if (face->active) {
             fill = theme->role[role];
             icon_color = theme->on_role[role];
             label_color = theme->on_role[role];
         } else if (face->accent) {
+            fill = theme->role[role];
             icon_color = theme->role[role];
+            ring = true;
         } else if (role == KEY_ROLE_MEDIA) {
             icon_color = theme->role[KEY_ROLE_MEDIA];
         }
@@ -869,6 +891,10 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
 
     key_image_fill(img, theme->ground);
     draw_tile(img, fill);
+    if (ring) {
+        draw_rounded_rect(img, theme->tile, KEY_TILE_X + RING_INSET, KEY_TILE_Y + RING_INSET,
+                          KEY_TILE_W - 2 * RING_INSET, KEY_TILE_H - 2 * RING_INSET, RING_RADIUS);
+    }
 
     if (face->kind == KEY_FACE_CHART) {
         const int count = chart_count_of(face);

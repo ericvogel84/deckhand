@@ -16,6 +16,7 @@ extern "C" {
 
 #define KEY_LABEL_MAX 40
 #define KEY_CONFIRM_MS 3000
+#define KEY_CONFIRM_BLINK_MS 400   /* the confirm look alternates filled / ring this often */
 
 #define KEY_FLASH_MS          150
 #define KEY_PENDING_LIGHT_MS  3000

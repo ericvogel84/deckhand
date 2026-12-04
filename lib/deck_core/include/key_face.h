@@ -29,12 +29,12 @@ typedef struct {
     key_face_kind_t kind;
     key_role_t role;
     bool active;        /* toggle: on; action: the ~150 ms press flash. Ignored for VALUE and WEATHER. */
-    bool unavailable;   /* HA entity unavailable/unknown */
+    bool unavailable;   /* HA entity unavailable/unknown: the icon in faded ink, no fill or ring */
     int icon;           /* key_icon_t, or KEY_FACE_NO_ICON */
     bool icon_only;     /* big 44 px icon, no label (media transport, volume) */
     const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
     const char *value;  /* VALUE/WEATHER: e.g. "4.2" or "44°" (NULL or "" = "--"); BIG: the giant text */
-    bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
+    bool accent;        /* TOGGLE/ACTION not active and available: the ring look, icon in role[role] */
     const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
     const uint8_t *art; /* ART_SIZE x ART_SIZE RGB for the tile, or NULL */
     bool art_dim;       /* draw the art dimmed, with the face's icon on top */

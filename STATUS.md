@@ -25,8 +25,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 
 ## Next up
 1. Owner tries the vacuum key (T-052/T-052b, on the deck). Designer #3 (docs, targets deck-build): owner to try
-   North Woods swatches on the deck; ticket the proposed state looks (pending ring, blinking confirm, jammed, faded
-   unavailable). Designer #4: settings/setup page request (sent 2026-12-04, docs + demo only).
+   North Woods swatches on the deck; state looks DONE (T-054, on the deck; owner to see a lock blink). Designer #4: settings/setup page request (sent 2026-12-04, docs + demo only).
    No alarm panel in their HA: alarm kind dropped.
 2. Designer hand-off: PR #2 (branch deck-build, owner OK 2026-12-04) carries the build + docs/design/DECK-FEEDBACK.md.
    Later commits on main are not on GitHub until pushed again (ask first).
@@ -40,7 +39,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (416), `node --test tests/web/` (69, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
+- Tests: native (420), `node --test tests/web/` (69, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.

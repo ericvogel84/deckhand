@@ -804,6 +804,19 @@ static void face_status(const key_def_t *def, const key_runtime_t *rt, const cha
     out->active = state_is(&rt->state, "on");
 }
 
+/* The confirm look: filled for one blink, the ring for the next, for the whole confirm window. */
+static void face_confirm(const key_runtime_t *rt, uint32_t now_ms, const char *label,
+                         key_face_look_t *out)
+{
+    const uint32_t started_ms = rt->confirm_until_ms - KEY_CONFIRM_MS;
+    const uint32_t elapsed_ms = now_ms - started_ms;
+    const bool filled = (elapsed_ms / KEY_CONFIRM_BLINK_MS) % 2u == 0;
+
+    out->active = filled;
+    out->accent = !filled;
+    copy_truncated(out->label, sizeof out->label, label);
+}
+
 static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t now_ms,
                       const char *title, key_face_look_t *out)
 {
@@ -818,8 +831,7 @@ static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t no
     }
     if (rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms)) {
         out->icon = KEY_ICON_LOCK_OPEN;
-        out->active = true;
-        copy_truncated(out->label, sizeof out->label, "UNLOCK?");
+        face_confirm(rt, now_ms, "UNLOCK?", out);
         return;
     }
     if (pending_visible(def, rt, now_ms)) {
@@ -833,6 +845,11 @@ static void face_lock(const key_def_t *def, const key_runtime_t *rt, uint32_t no
     if (state_is(&rt->state, "unlocked")) {
         out->icon = KEY_ICON_LOCK_OPEN;
         out->active = true;
+        return;
+    }
+    if (state_is(&rt->state, "jammed")) {
+        out->active = true;
+        copy_truncated(out->label, sizeof out->label, "JAMMED");
         return;
     }
 
@@ -865,8 +882,7 @@ static void face_cover(const key_def_t *def, const key_runtime_t *rt, uint32_t n
         return;
     }
     if (rt->confirm_active && !deadline_reached(now_ms, rt->confirm_until_ms)) {
-        out->active = true;
-        copy_truncated(out->label, sizeof out->label, "OPEN?");
+        face_confirm(rt, now_ms, "OPEN?", out);
         return;
     }
     if (pending_visible(def, rt, now_ms)) {
