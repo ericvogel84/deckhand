@@ -31,6 +31,7 @@
     { kind: 'run', label: 'Run: scene, script, button' },
     { kind: 'status', label: 'Status (shows only): door, motion, person' },
     { kind: 'cover', label: 'Cover: garage door, gate, blind (opening a garage door asks first)' },
+    { kind: 'weather', label: 'Weather: temperature and conditions (tap for the next 12 hours)' },
     { kind: 'media_prev', label: 'Media: previous' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
     { kind: 'media_next', label: 'Media: next' },
@@ -71,6 +72,8 @@
       return ['binary_sensor', 'person', 'device_tracker'];
     case 'cover':
       return ['cover'];
+    case 'weather':
+      return ['weather'];
     case 'media_prev':
     case 'media_play_pause':
     case 'media_next':
@@ -236,7 +239,8 @@
     case 'switch':
     case 'run':
     case 'status':
-    case 'cover': {
+    case 'cover':
+    case 'weather': {
       var id = trimText(key.entity_id);
 
       if (id === '') {
@@ -366,7 +370,7 @@
   /* True when a key press would actually ask Home Assistant to do something. */
   function canPress(key) {
     if (key == null || key.kind == null || key.kind === '' || key.kind === 'none' ||
-        key.kind === 'sensor' || key.kind === 'status') {
+        key.kind === 'sensor' || key.kind === 'status' || key.kind === 'weather') {
       return false;
     }
     return validateKey(key) === null;
