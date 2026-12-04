@@ -62,3 +62,18 @@ test('setupPayload: never sends keys', () => {
   const r = S.setupPayload(form({ password: 'pw', ha_token: 't' }), SAVED);
   assert.equal('keys' in r.body, false);
 });
+
+// T-058: the step bar and the done screen
+test('setupSteps: the step bar', () => {
+  assert.deepEqual(S.setupSteps(1), [{ text: 'Wi-Fi', state: 'current' }, { text: 'Home Assistant', state: 'todo' },
+                                     { text: 'Done', state: 'todo' }]);
+  assert.deepEqual(S.setupSteps(2).map(s => s.state), ['done', 'current', 'todo']);
+  assert.deepEqual(S.setupSteps(3).map(s => s.state), ['done', 'done', 'current']);
+  assert.deepEqual(S.setupSteps(9).map(s => s.state), ['current', 'todo', 'todo']);
+});
+
+test('joiningText', () => {
+  assert.equal(S.joiningText('HomeNet'), 'Your deck is joining HomeNet');
+  assert.equal(S.joiningText(' HomeNet '), 'Your deck is joining HomeNet');
+  assert.equal(S.joiningText(''), 'Your deck is joining your Wi-Fi');
+});

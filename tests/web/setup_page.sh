@@ -34,7 +34,7 @@ check "setup page loaded"            '[ -s "$D" ] && grep -q "id=\"setup-save\""
 check "networks listed"              'grep -q "HomeNet" "$D" && grep -q "CoffeeShop" "$D" && grep -q "Neighbors 5G" "$D"'
 check "strongest first"              'python3 -c "import sys;d=open(sys.argv[1]).read();a=d.find(\"HomeNet\");b=d.find(\"CoffeeShop\");c=d.find(\"Neighbors 5G\");sys.exit(0 if -1<a<b<c else 1)" "$D"'
 check "HomeNet listed once"          '[ "$(grep -o ">HomeNet<" "$D" | wc -l | tr -d " ")" = 1 ]'
-check "Other network row"            'grep -q "Other network" "$D"'
+check "manual entry link"            'grep -q "Not listed? Type the name" "$D"'   # T-058 (was "Other network")
 check "saved name shown (not listed)" 'grep -q "TestNet" "$D"'
 check "url prefilled"                'grep -q "127.0.0.1:$HA_PORT" "$D"'
 check "no secrets in page"           '! grep -q -e test-token -e testpass "$D"'
@@ -44,5 +44,35 @@ check "no innerHTML with data"       '! grep -n "innerHTML" web/setup.html | gre
 check "16px inputs"                  'grep -Eq "font-size:\s*16px" web/setup.html'
 check "device serves /setup"         'grep -qF "\"/setup\"" src/web_server.c && grep -q "setup.html" src/CMakeLists.txt && grep -q "setup_html_start) - 1" src/web_server.c'
 check "dev server serves /setup"     'grep -qF "\"/setup\"" tools/webdev/webdev.c'
+# T-058: the designer's three-step setup page (docs/design/SETTINGS-PAGE.md section 6)
+inside() {  # inside ID NEEDLE
+  python3 - "$D" "$1" "$2" <<'PY'
+import sys, html.parser
+class P(html.parser.HTMLParser):
+    def __init__(s, i): super().__init__(); s.i=i; s.depth=0; s.buf=[]
+    def handle_starttag(s, t, a):
+        if s.depth: s.depth += 1; s.buf.append(s.get_starttag_text())
+        elif dict(a).get('id') == s.i: s.depth = 1
+    def handle_startendtag(s, t, a):
+        if s.depth: s.buf.append(s.get_starttag_text())
+    def handle_endtag(s, t):
+        if s.depth: s.depth -= 1
+    def handle_data(s, d):
+        if s.depth: s.buf.append(d)
+p = P(sys.argv[2]); p.feed(open(sys.argv[1]).read()); sys.exit(0 if sys.argv[3] in ''.join(p.buf) else 1)
+PY
+}
+hidden() { grep -q "id=\"$1\"[^>]*hidden\|hidden[^>]*id=\"$1\"" "$D"; }
+check "greeting"                     'grep -q "Let.s get your deck online" "$D"'
+check "deck drawing, 15 keys"        'inside setup-deck "deck-key" && [ "$(grep -o "class=\"deck-key[^\"]*\"" "$D" | wc -l | tr -d " ")" = 15 ]'
+check "step bar"                     'inside setup-steps "Wi-Fi" && inside setup-steps "Home Assistant" && inside setup-steps "Done" && [ "$(grep -o "aria-current=\"step\"" "$D" | wc -l | tr -d " ")" = 1 ]'
+check "step 1 shown, 2 and 3 hidden" '! hidden step-wifi && hidden step-ha && hidden setup-done'
+check "Scan again"                   'inside setup-rescan "Scan again"'
+check "Pick your home Wi-Fi"         'inside step-wifi "Pick your home Wi-Fi"'
+check "token help, 4 steps"          'grep -q "<details[^>]*id=\"token-help\"" "$D" && [ "$(python3 -c "import sys;d=open(sys.argv[1]).read();i=d.find(\"id=\\\"token-help\\\"\");print(d[i:d.find(\"</details>\",i)].count(\"<li\"))" "$D")" = 4 ]'
+check "back to Wi-Fi"                'inside step-ha "Back to Wi-Fi"'
+check "done: address + copy"         'inside setup-done "deckhand.local" && inside setup-done "id=\"copy-address\""'
+check "44 px buttons"                'grep -Eq "min-height:\s*44px" web/setup.html'
+
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]
