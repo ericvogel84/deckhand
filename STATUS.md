@@ -13,6 +13,8 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 - Weather key (T-044..T-046): condition icon + temperature; tap = next 12 h chart (temp line, rain bars), 10 s.
 - Thermostat key + full-deck thermostat page (T-047..T-049b): owner-approved mock-up; +/- debounced 1.2 s, modes,
   fan cycles, eco toggles, Back / 60 s idle. Both on the deck + settings page; static RAM +3.2 KB.
+- T-050/T-051 settings grid shows each key as the deck draws it (device JPEG previews, live every 10 s, draft +
+  theme). Checked on the real deck: 15/15 tiles, ~0.25 s per preview. Preview peak heap ~40 KB (watch).
 - Owner has not yet pressed switch/run/cover/weather/thermostat keys on the real deck (previews sent). All 15 of
   the owner's keys are in use: they must free two keys to try weather + thermostat (do not swap their keys).
 
@@ -32,7 +34,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (407), `node --test tests/web/` (63, ~2 min), webdev (44), page.sh (17), web/firmware glue scripts.
+- Tests: native (410), `node --test tests/web/` (65, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.
