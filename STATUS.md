@@ -15,6 +15,9 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   fan cycles, eco toggles, Back / 60 s idle. Both on the deck + settings page; static RAM +3.2 KB.
 - T-050/T-051 settings grid shows each key as the deck draws it (device JPEG previews, live every 10 s, draft +
   theme). Checked on the real deck: 15/15 tiles, ~0.25 s per preview. Preview peak heap ~40 KB (watch).
+- Bug fixed 2026-12-04: settings page's 15-preview bursts exhausted lwIP sockets (10): page unreachable, HA calls
+  at risk. Web server now 4 clients + LRU purge; page loads previews 2 at a time (T-053). Checked on the deck: page
+  held open 55 s, second client 12/12, HA reads 6/6, no accept errors.
 - Owner tested weather + thermostat on the deck 2026-12-04: "work great". Switch/run/cover keys not yet pressed.
 
 - Album art PARKED by the owner (RAM too tight): decoder removed, kept in commit 53a170b; T-040 art look stays.
@@ -37,7 +40,7 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (416), `node --test tests/web/` (67, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
+- Tests: native (416), `node --test tests/web/` (69, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.
@@ -50,4 +53,5 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 - Background delegate commits: the commit inside the backgrounded command finishes later; check `git log` after.
 - My weather-chart test contradicted its own ticket (rain scale): recompute test numbers from the spec.
 - Render real faces/pages on the Mac (scratch C harness over lib/deck_core/src/*.c) before accepting looks.
+- Check new web features with a browser left open on the real device (socket limits don't show in the dev server).
 - Judge colors on the deck, not PNGs. -Os: build strings with copy helpers. Never `exit` inside a `check` eval.
