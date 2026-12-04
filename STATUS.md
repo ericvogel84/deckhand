@@ -21,21 +21,23 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
 
 ## Next up
-1. Vacuum key (start / dock).
+1. Owner tries the vacuum key (T-052/T-052b, on the deck). Designer #3 (docs, targets deck-build): owner to try
+   North Woods swatches on the deck; ticket the proposed state looks (pending ring, blinking confirm, jammed, faded
+   unavailable). Designer #4: settings/setup page request (sent 2026-12-04, docs + demo only).
    No alarm panel in their HA: alarm kind dropped.
 2. Designer hand-off: PR #2 (branch deck-build, owner OK 2026-12-04) carries the build + docs/design/DECK-FEEDBACK.md.
    Later commits on main are not on GitHub until pushed again (ask first).
 3. Roadmap #5 tap / double-tap / hold (hold-to-repeat on thermostat +/-), more pages. "Everything locked?" dropped by the owner.
 
 ## Open questions for the owner
-- Designer: who reviews PR #2, and merge it (with #1) once they're happy?
+- Merge order on GitHub: #3 and #4 into deck-build, then #2 into main (covers #1). Main has newer commits: push later (ask).
 - License (MIT suggested); before going public: old commits still hold the HA LAN address (rewrite history or
   publish a fresh copy); "something fun" on the 1.3" LCD.
 
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (410), `node --test tests/web/` (65, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
+- Tests: native (416), `node --test tests/web/` (67, ~2 min), webdev (51), page.sh (21), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.

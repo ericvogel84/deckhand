@@ -98,7 +98,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
   (owner picked 12 h and 10 s). deck_core: streaming forecast parser + chart face
 - [x] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
-- [ ] T-052 Vacuum key (owner HA: one robot vacuum): press starts it, or sends it home while cleaning; settings page kind
+- [x] T-052 / T-052b Vacuum key (owner HA: one robot vacuum): press starts it, or sends it home while cleaning; settings page kind
 - [x] T-050 Settings page shows each key as the deck draws it (owner, 2026-12-03): device serves key previews as JPEG
 - [x] T-051 Settings page grid uses the previews (live state, theme, unsaved edits)
 - [x] T-047 / T-048 / T-049 / T-049b Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03); on the deck,
