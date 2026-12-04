@@ -44,6 +44,7 @@
   var TITLE_MAX = 9;   /* key_view.c TITLE_DEFAULT_MAX */
   var LABEL_MAX = 15;  /* CFG_LABEL_MAX minus the NUL */
   var SEARCH_DEFAULT_LIMIT = 50;
+  var PREVIEW_THEMES = ['riso-paper', 'north-woods', 'auto'];
 
   function trimText(text) {
     return text == null ? '' : String(text).replace(/^\s+|\s+$/g, '');
@@ -313,6 +314,43 @@
       return 'Label is too long (15 max)';
     }
     return null;
+  }
+
+  /*
+   * The device's drawing of a key (GET /api/preview.jpg, T-050) for the draft
+   * key and theme. null when the device would refuse the query, so the tile
+   * keeps its text instead. "" or a missing theme means the default one.
+   */
+  function previewUrl(key, theme) {
+    if (key == null) {
+      return null;
+    }
+
+    var themeName = trimText(theme);
+
+    if (themeName === '') {
+      themeName = 'riso-paper';
+    }
+    if (PREVIEW_THEMES.indexOf(themeName) < 0) {
+      return null;
+    }
+    if (validateKey(key) !== null) {
+      return null;
+    }
+
+    var kind = key.kind == null || key.kind === '' ? 'none' : key.kind;
+    var url = '/api/preview.jpg?kind=' + encodeURIComponent(kind);
+
+    if (kind !== 'none') {
+      url += '&entity_id=' + encodeURIComponent(trimText(key.entity_id));
+    }
+
+    var label = trimText(key.label);
+
+    if (label !== '') {
+      url += '&label=' + encodeURIComponent(label);
+    }
+    return url + '&theme=' + encodeURIComponent(themeName);
   }
 
   /*
@@ -705,6 +743,7 @@
     suggestLabel: suggestLabel,
     nextLabel: nextLabel,
     validateKey: validateKey,
+    previewUrl: previewUrl,
     buildSavePayload: buildSavePayload,
     canPress: canPress,
     pressPayload: pressPayload,

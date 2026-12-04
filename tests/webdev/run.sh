@@ -133,6 +133,8 @@ check "preview is a JPEG"      '[ "$CODE" = 200 ] && [[ "$CTYPE" == image/jpeg* 
 cp "$TMP/body" "$TMP/porch_nw.jpg"
 req GET '/api/preview.jpg?kind=light&entity_id=light.porch&label=Porch%20Light&theme=riso-paper'
 check "preview follows theme"  '[ "$CODE" = 200 ] && jpeg_ok && ! cmp -s "$TMP/body" "$TMP/porch_nw.jpg"'
+req GET '/api/preview.jpg?kind=light&entity_id=light.porch&theme=riso-paper'
+check "busy key preview fits"  '[ "$CODE" = 200 ] && jpeg_ok'
 req GET '/api/preview.jpg?kind=none'
 check "empty key preview"      '[ "$CODE" = 200 ] && jpeg_ok'
 req GET '/api/preview.jpg?kind=light&entity_id=light.missing&theme=auto'

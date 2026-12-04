@@ -54,7 +54,7 @@
 #define STREAM_TIMEOUT_S  60L
 
 /* GET /api/preview.jpg: one key, drawn like the deck (T-050). */
-#define PREVIEW_JPEG_MAX  8192
+#define PREVIEW_JPEG_MAX  KEY_JPEG_MAX_SIZE
 #define SUN_CACHE_S       60L
 #define SUN_ENTITY        "sun.sun"
 

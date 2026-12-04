@@ -47,7 +47,7 @@ static const char *TAG = "web";
 #define WEB_SCAN_MAX      32
 
 /* GET /api/preview.jpg: one key, drawn like the deck (T-050). */
-#define WEB_PREVIEW_JPEG_MAX 8192
+#define WEB_PREVIEW_JPEG_MAX KEY_JPEG_MAX_SIZE   /* same room as the deck draw */
 #define WEB_SUN_CACHE_MS     60000
 #define WEB_SUN_ENTITY       "sun.sun"
 

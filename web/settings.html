@@ -159,6 +159,40 @@
     line-height: 1;
   }
 
+  /* T-051: the device's own drawing of the key fills the tile. The text stays
+     in the DOM (visually hidden) for screen readers and as the fallback. */
+  .key-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .key.has-preview .key-num,
+  .key.has-preview .key-warn {
+    z-index: 2;
+    padding: 1px 4px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.62);
+  }
+  .key.has-preview .key-num { color: #fff; }
+  .key-warn:empty { display: none; }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
   .field { margin-bottom: 12px; }
   label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
 
@@ -390,6 +424,7 @@
   var THEMES = ['riso-paper', 'north-woods', 'auto'];
   var ENTITY_PLACEHOLDER = 'Search by name or id';
   var LONG_PRESS_MS = 500;
+  var PREVIEW_REFRESH_MS = 10000;
 
   var el = {};
   var entities = [];
@@ -407,6 +442,7 @@
   var longPressTimer = null;
   var suppressClick = false;
   var questionActions = null;
+  var previewCounter = 0;
 
   function $(id) {
     return document.getElementById(id);
@@ -556,6 +592,14 @@
       var warn = document.createElement('span');
       warn.className = 'key-warn';
 
+      var image = document.createElement('img');
+      image.className = 'key-img';
+      image.alt = '';
+      image.draggable = false;
+      image.hidden = true;
+      image.addEventListener('error', previewErrorHandler(i));
+
+      button.appendChild(image);
       button.appendChild(number);
       button.appendChild(title);
       button.appendChild(name);
@@ -572,7 +616,10 @@
       button.addEventListener('touchmove', cancelLongPress);
       button.addEventListener('touchcancel', cancelLongPress);
       el.grid.appendChild(button);
-      el.tiles.push({ button: button, title: title, name: name, warn: warn });
+      el.tiles.push({
+        button: button, title: title, name: name, warn: warn,
+        img: image, previewUrl: '', failedPreview: ''
+      });
     }
   }
 
@@ -584,6 +631,20 @@
         return;
       }
       select(index);
+    };
+  }
+
+  /* The device could not draw this key: fall back to today's text tile. */
+  function previewErrorHandler(index) {
+    return function () {
+      var tile = el.tiles[index];
+
+      tile.failedPreview = tile.previewUrl || tile.img.getAttribute('src') || '';
+      tile.previewUrl = '';
+      tile.img.hidden = true;
+      tile.button.classList.remove('has-preview');
+      tile.title.classList.remove('visually-hidden');
+      tile.name.classList.remove('visually-hidden');
     };
   }
 
@@ -770,24 +831,73 @@
   }
 
   function renderTiles() {
+    var previewTheme = el.theme.value;
+
     for (var i = 0; i < KEY_COUNT; i++) {
       var key = draft[i] || emptyKey();
       var tile = el.tiles[i];
       var problem = S.validateKey(key);
       var id = trimText(key.entity_id);
       var empty = key.kind === 'none';
+      var preview = S.previewUrl(key, previewTheme);
+      var showPreview = preview !== null && preview !== tile.failedPreview;
 
       tile.button.classList.toggle('selected', i === selected);
       tile.button.classList.toggle('warn', problem !== null);
       tile.button.classList.toggle('empty', empty);
+      tile.button.classList.toggle('has-preview', showPreview);
       tile.button.draggable = !S.isEmptyKey(key);
       tile.button.setAttribute('aria-pressed', i === selected ? 'true' : 'false');
       tile.button.setAttribute('title', problem === null
         ? 'Key ' + (i + 1)
         : 'Key ' + (i + 1) + ': ' + problem);
       tile.title.textContent = S.tileTitle(key);
+      tile.title.classList.toggle('visually-hidden', showPreview);
       tile.name.textContent = empty || id === '' ? '' : entityName(id);
+      tile.name.classList.toggle('visually-hidden', showPreview);
       tile.warn.textContent = problem === null ? '' : '!';
+      tile.img.hidden = !showPreview;
+      if (showPreview) {
+        /* Compare the base URL: a live refresh adds &r=.. without changing it. */
+        if (tile.previewUrl !== preview) {
+          tile.img.src = preview;
+        }
+        tile.previewUrl = preview;
+      } else {
+        tile.previewUrl = '';
+      }
+    }
+  }
+
+  /*
+   * Live state: reload the drawn keys every 10 s while the page is visible. A
+   * round waits for the last one, so the device is not asked twice at once.
+   */
+  function refreshPreviews() {
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+
+    var showing = [];
+
+    for (var i = 0; i < el.tiles.length; i++) {
+      var tile = el.tiles[i];
+
+      if (!tile.button.classList.contains('has-preview') || tile.previewUrl === '') {
+        continue;
+      }
+      if (!tile.img.complete) {
+        return;
+      }
+      showing.push(tile);
+    }
+    if (showing.length === 0) {
+      return;
+    }
+
+    previewCounter++;
+    for (var s = 0; s < showing.length; s++) {
+      showing[s].img.src = showing[s].previewUrl + '&r=' + previewCounter;
     }
   }
 
@@ -1405,8 +1515,12 @@
     [el.haUrl, el.wifiSsid, el.haToken, el.wifiPassword].forEach(function (input) {
       input.addEventListener('input', updateSaveState);
     });
-    el.theme.addEventListener('change', updateSaveState);
+    el.theme.addEventListener('change', function () {
+      renderTiles();
+      updateSaveState();
+    });
     window.addEventListener('beforeunload', onBeforeUnload);
+    window.setInterval(refreshPreviews, PREVIEW_REFRESH_MS);
   }
 
   function init() {
