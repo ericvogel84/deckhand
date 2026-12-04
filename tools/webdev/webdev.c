@@ -24,12 +24,14 @@
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <curl/curl.h>
 
 #include "deck_config.h"
 #include "ha_api.h"
+#include "key_jpeg.h"
 #include "web_api.h"
 
 #ifndef DECKHAND_WEB_DIR
@@ -50,6 +52,11 @@
 #define CONNECT_TIMEOUT_S 5L
 #define STATE_TIMEOUT_S   20L
 #define STREAM_TIMEOUT_S  60L
+
+/* GET /api/preview.jpg: one key, drawn like the deck (T-050). */
+#define PREVIEW_JPEG_MAX  8192
+#define SUN_CACHE_S       60L
+#define SUN_ENTITY        "sun.sun"
 
 /* Kept off the stack. The server handles one connection at a time. */
 static deck_config_t g_config;
@@ -134,6 +141,7 @@ static const char *status_text(int code)
     case 431: return "Request Header Fields Too Large";
     case 500: return "Internal Server Error";
     case 502: return "Bad Gateway";
+    case 503: return "Service Unavailable";
     default: return "Error";
     }
 }
@@ -179,6 +187,30 @@ static void send_response(int fd, int code, const char *content_type, const char
     }
     if (len > 0) {
         (void)send_all(fd, body, len);
+    }
+}
+
+/* A JPEG reply: like send_response, with no-store so the page always asks again. */
+static void send_jpeg(int fd, const uint8_t *body, size_t len)
+{
+    char head[256];
+    int written = snprintf(head, sizeof head,
+                           "HTTP/1.1 200 OK\r\n"
+                           "Content-Type: image/jpeg\r\n"
+                           "Content-Length: %zu\r\n"
+                           "Cache-Control: no-store\r\n"
+                           "Connection: close\r\n"
+                           "\r\n",
+                           len);
+
+    if (written < 0 || (size_t)written >= sizeof head) {
+        return;
+    }
+    if (send_all(fd, head, (size_t)written) != 0) {
+        return;
+    }
+    if (len > 0) {
+        (void)send_all(fd, (const char *)body, len);
     }
 }
 
@@ -963,6 +995,83 @@ static int serve_wifi_scan(int fd)
     return 200;
 }
 
+/* The sun state for the Automatic theme, refreshed at most once a minute (T-050). */
+static const char *preview_sun_state(void)
+{
+    static char state[HA_STATE_MAX];
+    static time_t fetched;
+    static bool have_fetched;
+    time_t now = time(NULL);
+
+    if (!have_fetched || now - fetched >= SUN_CACHE_S) {
+        ha_state_t sun;
+        char err[64];
+
+        if (fetch_state(SUN_ENTITY, &sun, err, sizeof err) == 0) {
+            (void)snprintf(state, sizeof state, "%s", sun.state);
+        } else {
+            state[0] = '\0';
+        }
+        fetched = now;
+        have_fetched = true;
+    }
+    return state;
+}
+
+/* GET /api/preview.jpg: one key as the deck draws it, as a JPEG (T-050). */
+static int serve_preview(int fd, const request_t *req)
+{
+    key_def_t key;
+    int theme_id;
+    char err[256];
+
+    if (web_preview_parse(req->query, &key, &theme_id) != 0) {
+        return send_error(fd, 400, "bad preview query");
+    }
+
+    const key_theme_t *theme =
+        theme_id < 0 ? key_theme((strcmp(preview_sun_state(), "below_horizon") == 0 ? KEY_THEME_NORTH_WOODS : KEY_THEME_RISO_PAPER) /* "auto" in the draft, whatever is saved */)
+                     : key_theme((key_theme_id_t)theme_id);
+
+    if (theme == NULL) {
+        return send_error(fd, 500, "could not pick the preview theme");
+    }
+
+    ha_state_t state;
+    bool have_state = false;
+
+    if (key_view_needs_state(&key) &&
+        fetch_state(key.entity_id, &state, err, sizeof err) == 0) {
+        have_state = true;
+    }
+
+    key_image_t *image = malloc(sizeof *image);
+    uint8_t *jpeg = malloc(PREVIEW_JPEG_MAX);
+
+    if (image == NULL || jpeg == NULL) {
+        free(image);
+        free(jpeg);
+        return send_error(fd, 503, "not enough memory for the preview");
+    }
+
+    size_t jpeg_len = 0;
+    int rc = web_preview_render(&key, have_state ? &state : NULL, theme, image);
+
+    if (rc == 0) {
+        rc = key_image_to_jpeg(image, jpeg, PREVIEW_JPEG_MAX, &jpeg_len);
+    }
+    free(image);
+
+    if (rc != 0) {
+        free(jpeg);
+        return send_error(fd, 500, "could not draw the preview");
+    }
+
+    send_jpeg(fd, jpeg, jpeg_len);
+    free(jpeg);
+    return 200;
+}
+
 /* POST a service call to Home Assistant. Returns 0, else an HTTP status and the reason in err. */
 static int call_service(const key_action_t *action, const char *entity_id, char *err,
                         size_t err_size)
@@ -1251,6 +1360,12 @@ static int dispatch(int fd, const request_t *req)
             return send_error(fd, 405, "method not allowed");
         }
         return serve_wifi_scan(fd);
+    }
+    if (strcmp(req->path, "/api/preview.jpg") == 0) {
+        if (strcmp(req->method, "GET") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_preview(fd, req);
     }
     if (strcmp(req->path, "/api/state") == 0) {
         if (strcmp(req->method, "GET") != 0) {

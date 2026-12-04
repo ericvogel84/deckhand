@@ -91,7 +91,7 @@ static void test_render_matches_the_deck(void) {
             rgb_t g = th->ground;
             bool ink = !(p.r == t.r && p.g == t.g && p.b == t.b) && !(p.r == g.r && p.g == g.g && p.b == g.b);
             if (ink && y >= 52) bottom++;
-            if (ink && y < 6) top++;
+            if (ink && y < 6 && x >= 16 && x <= 55) top++;   /* skip the rounded corners */
         }
     TEST_ASSERT_TRUE(bottom > 10);
     TEST_ASSERT_EQUAL_INT(0, top);

@@ -18,6 +18,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_event.h"
@@ -25,12 +26,14 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_ip_addr.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "mdns.h"
 
 #include "deck_config.h"
 #include "ha_api.h"
 #include "ha_client.h"
+#include "key_jpeg.h"
 #include "settings_store.h"
 #include "web_api.h"
 
@@ -42,6 +45,11 @@ static const char *TAG = "web";
 #define WEB_MESSAGE_MAX   256
 #define WEB_ERROR_JSON_MAX 320
 #define WEB_SCAN_MAX      32
+
+/* GET /api/preview.jpg: one key, drawn like the deck (T-050). */
+#define WEB_PREVIEW_JPEG_MAX 8192
+#define WEB_SUN_CACHE_MS     60000
+#define WEB_SUN_ENTITY       "sun.sun"
 
 /* The page and its script, embedded in the firmware. */
 extern const char settings_html_start[] asm("_binary_settings_html_start");
@@ -64,6 +72,11 @@ static char s_message[WEB_MESSAGE_MAX];
 /* GET /api/wifi/scan scratch, kept off the httpd task stack. */
 static wifi_ap_record_t s_scan_records[WEB_SCAN_MAX];
 static web_wifi_net_t s_scan_nets[WEB_SCAN_MAX];
+
+/* The sun state for the Automatic theme (T-050): read at most once a minute. */
+static char s_sun_state[HA_STATE_MAX];
+static uint32_t s_sun_fetched_ms;
+static bool s_sun_fetched;
 
 static bool s_running;
 static bool s_url_logged;
@@ -622,6 +635,93 @@ static void serve_wifi_scan(httpd_req_t *req)
     send_json(req, 200, s_json, (size_t)len);
 }
 
+/* The sun state for the Automatic theme, refreshed at most once a minute. */
+static const char *preview_sun_state(void)
+{
+    uint32_t now_ms = (uint32_t)(esp_timer_get_time() / 1000);
+
+    if (!s_sun_fetched || now_ms - s_sun_fetched_ms >= WEB_SUN_CACHE_MS) {
+        ha_state_t sun;
+
+        if (ha_client_get_state(WEB_SUN_ENTITY, &sun, s_message, sizeof s_message) == 200) {
+            snprintf(s_sun_state, sizeof s_sun_state, "%s", sun.state);
+        } else {
+            s_sun_state[0] = '\0';
+        }
+        s_sun_fetched_ms = now_ms;
+        s_sun_fetched = true;
+    }
+    return s_sun_state;
+}
+
+/* GET /api/preview.jpg: one key as the deck draws it, as a JPEG (T-050). */
+static void serve_preview(httpd_req_t *req)
+{
+    key_def_t key;
+    int theme_id;
+    esp_err_t err = httpd_req_get_url_query_str(req, s_query, sizeof s_query);
+
+    if (err == ESP_ERR_NOT_FOUND) {
+        s_query[0] = '\0';
+    } else if (err != ESP_OK) {
+        ESP_LOGW(TAG, "the preview query is too long or malformed");
+        send_error(req, 400, "bad preview query");
+        return;
+    }
+
+    if (web_preview_parse(s_query, &key, &theme_id) != 0) {
+        send_error(req, 400, "bad preview query");
+        return;
+    }
+
+    const key_theme_t *theme = theme_id < 0
+                                   ? key_theme((strcmp(preview_sun_state(), "below_horizon") == 0 ? KEY_THEME_NORTH_WOODS : KEY_THEME_RISO_PAPER) /* "auto" in the draft, whatever is saved */)
+                                   : key_theme((key_theme_id_t)theme_id);
+
+    if (theme == NULL) {
+        send_error(req, 500, "could not pick the preview theme");
+        return;
+    }
+
+    ha_state_t state;
+    bool have_state = false;
+
+    if (key_view_needs_state(&key) &&
+        ha_client_get_state(key.entity_id, &state, s_message, sizeof s_message) == 200) {
+        have_state = true;
+    }
+
+    key_image_t *image = malloc(sizeof *image);
+    uint8_t *jpeg = malloc(WEB_PREVIEW_JPEG_MAX);
+
+    if (image == NULL || jpeg == NULL) {
+        free(image);
+        free(jpeg);
+        send_error(req, 503, "not enough memory for the preview");
+        return;
+    }
+
+    size_t jpeg_len = 0;
+    int rc = web_preview_render(&key, have_state ? &state : NULL, theme, image);
+
+    if (rc == 0) {
+        rc = key_image_to_jpeg(image, jpeg, WEB_PREVIEW_JPEG_MAX, &jpeg_len);
+    }
+    free(image);
+
+    if (rc != 0) {
+        free(jpeg);
+        send_error(req, 500, "could not draw the preview");
+        return;
+    }
+
+    if (httpd_resp_set_hdr(req, "Cache-Control", "no-store") != ESP_OK) {
+        ESP_LOGW(TAG, "setting the preview cache header failed");
+    }
+    send_body(req, 200, "image/jpeg", (const char *)jpeg, jpeg_len);
+    free(jpeg);
+}
+
 /* Same routes, methods and error texts as webdev's dispatch(). */
 static esp_err_t handle_request(httpd_req_t *req)
 {
@@ -658,6 +758,12 @@ static esp_err_t handle_request(httpd_req_t *req)
             send_error(req, 405, "method not allowed");
         } else {
             serve_press(req);
+        }
+    } else if (uri_is(req, "/api/preview.jpg")) {
+        if (req->method != HTTP_GET) {
+            send_error(req, 405, "method not allowed");
+        } else {
+            serve_preview(req);
         }
     } else if (uri_is(req, "/api/state")) {
         if (req->method != HTTP_GET) {
@@ -770,7 +876,8 @@ int web_server_start(const deck_config_t *config)
 
     /* The wildcard handler below does its own route matching. */
     server_config.uri_match_fn = httpd_uri_match_wildcard;
-    server_config.stack_size = 8192;
+    /* The JPEG encoder needs ~4.5 KB of stack in the preview handler. */
+    server_config.stack_size = 10240;
 
     err = httpd_start(&server, &server_config);
     if (err != ESP_OK) {

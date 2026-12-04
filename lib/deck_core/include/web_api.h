@@ -136,6 +136,19 @@ int web_press_action(const key_def_t *def, const ha_state_t *state, bool confirm
  * "unlock" for a lock, "open" for a cover, "" for NULL and other kinds. */
 const char *web_press_confirm_word(const key_def_t *def);
 
+/*
+ * Parse a preview query: kind=<config word>&entity_id=<id>&label=<text>&theme=<riso-paper|north-woods|auto>,
+ * any order, URL-encoded ('+' = space, %XX; the result must be valid UTF-8). theme missing -> KEY_THEME_RISO_PAPER;
+ * "auto" -> *theme = -1. label missing -> "". kind "none" needs nothing else. Otherwise entity_id is required
+ * and must be allowed for the kind (key_kind_allows_entity). Fills *def (zeroed first) and *theme; 0 on success,
+ * -1 for NULL arguments, an unknown kind/theme, a bad escape, invalid UTF-8, or a value too long for its field.
+ */
+int web_preview_parse(const char *query, key_def_t *def, int *theme);
+
+/* Draw def as the deck would (key_view_face with a fresh runtime holding state, or no state when NULL, then
+ * key_face_render with theme). Not rotated. 0, or -1 for NULL def/theme/img. */
+int web_preview_render(const key_def_t *def, const ha_state_t *state, const key_theme_t *theme, key_image_t *img);
+
 #ifdef __cplusplus
 }
 #endif

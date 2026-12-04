@@ -59,6 +59,13 @@ static bool span_equals(span_t span, const char *word)
     return span.len == len && memcmp(span.text, word, len) == 0;
 }
 
+/* The span of a NUL-terminated string. */
+static span_t span_of(const char *text)
+{
+    const span_t span = {text, strlen(text)};
+    return span;
+}
+
 static bool theme_id_from_name(span_t span, key_theme_id_t *theme)
 {
     for (int id = 0; id < KEY_THEME_COUNT; id++) {
@@ -886,4 +893,238 @@ const char *web_press_confirm_word(const key_def_t *def)
     default:
         return "";
     }
+}
+
+/* ---------- key previews ---------- */
+
+static int hex_digit(char ch)
+{
+    if (ch >= '0' && ch <= '9') {
+        return ch - '0';
+    }
+    if (ch >= 'a' && ch <= 'f') {
+        return ch - 'a' + 10;
+    }
+    if (ch >= 'A' && ch <= 'F') {
+        return ch - 'A' + 10;
+    }
+    return -1;
+}
+
+static bool is_continuation(unsigned char ch)
+{
+    return (ch & 0xC0) == 0x80;
+}
+
+/* Strict UTF-8: no overlong forms, surrogates or code points above U+10FFFF. */
+static bool is_valid_utf8(const char *text, size_t len)
+{
+    const unsigned char *bytes = (const unsigned char *)text;
+    size_t i = 0;
+
+    while (i < len) {
+        unsigned char lead = bytes[i];
+        unsigned char low = 0x80;
+        unsigned char high = 0xBF;
+        size_t tail;
+
+        if (lead < 0x80) {
+            i++;
+            continue;
+        }
+        if (lead >= 0xC2 && lead <= 0xDF) {
+            tail = 1;
+        } else if (lead >= 0xE0 && lead <= 0xEF) {
+            tail = 2;
+            if (lead == 0xE0) {
+                low = 0xA0;
+            } else if (lead == 0xED) {
+                high = 0x9F;
+            }
+        } else if (lead >= 0xF0 && lead <= 0xF4) {
+            tail = 3;
+            if (lead == 0xF0) {
+                low = 0x90;
+            } else if (lead == 0xF4) {
+                high = 0x8F;
+            }
+        } else {
+            return false;
+        }
+        if (i + tail >= len) {
+            return false;
+        }
+        if (bytes[i + 1] < low || bytes[i + 1] > high) {
+            return false;
+        }
+        for (size_t k = 2; k <= tail; k++) {
+            if (!is_continuation(bytes[i + k])) {
+                return false;
+            }
+        }
+        i += tail + 1;
+    }
+    return true;
+}
+
+/*
+ * Decode one query value into dst: '+' is a space and %XX is one byte. The
+ * rest of dst is zeroed. Returns -1 on a bad escape, a control character,
+ * invalid UTF-8, or a value that does not fit.
+ */
+static int decode_value(span_t raw, char *dst, size_t dst_size)
+{
+    size_t used = 0;
+
+    memset(dst, 0, dst_size);
+    for (size_t i = 0; i < raw.len; i++) {
+        unsigned char ch = (unsigned char)raw.text[i];
+
+        if (ch == '+') {
+            ch = ' ';
+        } else if (ch == '%') {
+            int high;
+            int low;
+
+            if (i + 2 >= raw.len) {
+                return -1;
+            }
+            high = hex_digit(raw.text[i + 1]);
+            low = hex_digit(raw.text[i + 2]);
+            if (high < 0 || low < 0) {
+                return -1;
+            }
+            ch = (unsigned char)(high * 16 + low);
+            i += 2;
+        }
+        if (ch < 0x20 || ch == 0x7F) {
+            return -1;
+        }
+        if (used + 1 >= dst_size) {
+            return -1;
+        }
+        dst[used++] = (char)ch;
+    }
+    return is_valid_utf8(dst, used) ? 0 : -1;
+}
+
+/* True and the raw value when item is "name=value". */
+static bool item_value(span_t item, const char *name, span_t *value)
+{
+    size_t len = strlen(name);
+
+    if (item.len <= len || item.text[len] != '=' || memcmp(item.text, name, len) != 0) {
+        return false;
+    }
+    value->text = item.text + len + 1;
+    value->len = item.len - len - 1;
+    return true;
+}
+
+int web_preview_parse(const char *query, key_def_t *def, int *theme)
+{
+    char kind_word[KIND_WORD_MAX];
+    char theme_word[KIND_WORD_MAX];
+    bool have_kind = false;
+    bool have_entity = false;
+    int parsed_theme = KEY_THEME_RISO_PAPER;
+
+    if (query == NULL || def == NULL || theme == NULL) {
+        return -1;
+    }
+    memset(def, 0, sizeof *def);
+
+    for (const char *p = query; *p != '\0';) {
+        const char *amp = strchr(p, '&');
+        span_t item = {p, amp == NULL ? strlen(p) : (size_t)(amp - p)};
+        span_t value;
+
+        if (item_value(item, "kind", &value)) {
+            if (decode_value(value, kind_word, sizeof kind_word) != 0) {
+                return -1;
+            }
+            have_kind = true;
+        } else if (item_value(item, "entity_id", &value)) {
+            if (decode_value(value, def->entity_id, sizeof def->entity_id) != 0) {
+                return -1;
+            }
+            have_entity = true;
+        } else if (item_value(item, "label", &value)) {
+            if (decode_value(value, def->label, sizeof def->label) != 0) {
+                return -1;
+            }
+        } else if (item_value(item, "theme", &value)) {
+            if (decode_value(value, theme_word, sizeof theme_word) != 0) {
+                return -1;
+            }
+            if (span_equals(span_of(theme_word), "auto")) {
+                parsed_theme = -1;
+            } else {
+                key_theme_id_t id;
+
+                if (!theme_id_from_name(span_of(theme_word), &id)) {
+                    return -1;
+                }
+                parsed_theme = id;
+            }
+        }
+
+        if (amp == NULL) {
+            break;
+        }
+        p = amp + 1;
+    }
+
+    if (!have_kind) {
+        return -1;
+    }
+
+    key_kind_t kind;
+    if (span_equals(span_of(kind_word), "none")) {
+        kind = KEY_NONE;
+    } else {
+        kind = key_kind_from_name(kind_word);
+        if (kind == KEY_NONE) {
+            return -1;
+        }
+    }
+
+    if (kind == KEY_NONE) {
+        memset(def->entity_id, 0, sizeof def->entity_id);
+        memset(def->label, 0, sizeof def->label);
+    } else {
+        if (!have_entity || def->entity_id[0] == '\0') {
+            return -1;
+        }
+        if (!ha_valid_entity_id(def->entity_id) ||
+            !key_kind_allows_entity(kind, def->entity_id)) {
+            return -1;
+        }
+    }
+
+    def->kind = kind;
+    *theme = parsed_theme;
+    return 0;
+}
+
+int web_preview_render(const key_def_t *def, const ha_state_t *state, const key_theme_t *theme,
+                       key_image_t *img)
+{
+    if (def == NULL || theme == NULL || img == NULL) {
+        return -1;
+    }
+
+    key_runtime_t runtime;
+    key_face_look_t look;
+    key_face_t face;
+
+    memset(&runtime, 0, sizeof runtime);
+    if (state != NULL) {
+        runtime.have_state = true;
+        runtime.state = *state;
+    }
+
+    key_view_face(def, &runtime, 0, &look);
+    key_face_from_look(&look, &face);
+    return key_face_render(img, theme, &face) < 0 ? -1 : 0;
 }
