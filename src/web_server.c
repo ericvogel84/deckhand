@@ -878,6 +878,10 @@ int web_server_start(const deck_config_t *config)
     server_config.uri_match_fn = httpd_uri_match_wildcard;
     /* The JPEG encoder needs ~4.5 KB of stack in the preview handler. */
     server_config.stack_size = 10240;
+    /* lwIP has 10 sockets; listen + control + 4 clients leaves room for the HA
+       websocket and REST calls. A new visitor closes the longest-idle client. */
+    server_config.max_open_sockets = 4;
+    server_config.lru_purge_enable = true;
 
     err = httpd_start(&server, &server_config);
     if (err != ESP_OK) {
