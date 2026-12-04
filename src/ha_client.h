@@ -41,12 +41,16 @@ int ha_client_call(const char *domain, const char *service, const char *entity_i
 typedef int (*ha_stream_cb)(void *ctx, const char *data, size_t len);
 
 /*
- * POST body to {ha_url}/api/template and stream the response to cb (holds the ha_client mutex
+ * POST body to {ha_url}<path> and stream the response to cb (holds the ha_client mutex
  * throughout).
  *
  * Returns the HTTP status (200 on success) once the body is fully streamed, -1 if HA could not be
  * reached or cb aborted. cb is only called for a 200 response.
  */
+int ha_client_stream_post(const char *path, const char *body, ha_stream_cb cb, void *ctx);
+
+/* POST body to {ha_url}/api/template and stream the response to cb (holds the ha_client mutex
+ * throughout). Same returns as ha_client_stream_post. */
 int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx);
 
 #ifdef __cplusplus

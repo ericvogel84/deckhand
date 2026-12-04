@@ -97,7 +97,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-044 Weather key (owner, 2026-12-03, like Elgato's weather plugin): condition icon + temperature + condition word
 - [x] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
   (owner picked 12 h and 10 s). deck_core: streaming forecast parser + chart face
-- [ ] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
+- [x] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
 - [ ] Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03). Key: inside temp + mode. Tap: the
   whole deck becomes the thermostat. Row 1: Back, inside temp, humidity, heating/cooling/idle, fan (tap cycles fan
   modes). Row 2: minus, target temperature one giant digit per key ("6" "8" "° HEAT TO"), plus; in auto (heat_cool)

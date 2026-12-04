@@ -2,8 +2,12 @@
 
 #include <limits.h>
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* POST target for a weather entity's hourly forecast; "?return_response" asks HA for the data back. */
+#define FORECAST_REQUEST_PATH "/api/services/weather/get_forecasts?return_response"
 
 /* Which entry field the number being read fills. */
 #define NUM_NONE     0
@@ -362,6 +366,51 @@ void forecast_parse_feed(forecast_parser_t *p, const char *data, size_t len)
 int forecast_parse_finish(forecast_parser_t *p)
 {
     if (p == NULL || p->out == NULL || p->out->count == 0) {
+        return -1;
+    }
+    return 0;
+}
+
+/* An entity id may go into a JSON string only when it needs no escaping. */
+static bool request_safe_entity_id(const char *entity_id)
+{
+    if (entity_id == NULL || entity_id[0] == '\0') {
+        return false;
+    }
+    for (const unsigned char *c = (const unsigned char *)entity_id; *c != '\0'; c++) {
+        if (*c == '"' || *c == '\\' || *c < 0x20 || *c == 0x7f) {
+            return false;
+        }
+    }
+    return true;
+}
+
+int forecast_request(const char *entity_id, char *path, size_t path_size, char *body,
+                     size_t body_size)
+{
+    int written;
+
+    if (path != NULL && path_size > 0) {
+        path[0] = '\0';
+    }
+    if (body != NULL && body_size > 0) {
+        body[0] = '\0';
+    }
+    if (!request_safe_entity_id(entity_id) || path == NULL || path_size == 0 ||
+        body == NULL || body_size == 0) {
+        return -1;
+    }
+
+    written = snprintf(path, path_size, "%s", FORECAST_REQUEST_PATH);
+    if (written < 0 || (size_t)written >= path_size) {
+        path[0] = '\0';
+        return -1;
+    }
+
+    written = snprintf(body, body_size, "{\"entity_id\":\"%s\",\"type\":\"hourly\"}", entity_id);
+    if (written < 0 || (size_t)written >= body_size) {
+        path[0] = '\0';
+        body[0] = '\0';
         return -1;
     }
     return 0;

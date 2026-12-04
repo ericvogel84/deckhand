@@ -25,6 +25,7 @@
 #include "deck_core.h"
 #include "deck_draw.h"
 #include "deck_usb.h"
+#include "forecast.h"
 #include "ha_client.h"
 #include "ha_link.h"
 #include "key_assets.h"
@@ -92,6 +93,7 @@ static SemaphoreHandle_t g_state_lock;
 typedef struct {
     uint8_t key;
     key_action_t action;
+    int press_action;   /* the KEY_ACTION_* key_view_press returned */
     uint32_t pressed_ms;
 } press_item_t;
 
@@ -110,6 +112,7 @@ typedef struct {
 static fetch_status_t g_fetch_status[SD_KEY_COUNT];
 static uint32_t g_next_poll_ms;
 static bool g_token_rejected_logged;
+static bool g_forecast_heap_logged;   /* the first forecast fetch logged the heap before and after */
 
 static uint32_t now_ms(void)
 {
@@ -276,7 +279,8 @@ static void handle_press_events(const bool cur[SD_KEY_COUNT],
             continue;
         }
 
-        press_item_t item = {.key = key, .action = action, .pressed_ms = pressed_ms};
+        press_item_t item = {.key = key, .action = action, .press_action = rc,
+                             .pressed_ms = pressed_ms};
         if (xQueueSend(g_press_queue, &item, 0) != pdTRUE) {
             ESP_LOGW(TAG, "key %u: busy, press dropped", (unsigned)key + 1);
         }
@@ -548,6 +552,77 @@ static void handle_press_item(const press_item_t *item)
     g_next_poll_ms = now_ms() + APP_REPOLL_MS;
 }
 
+/* Hand each chunk of the forecast reply to the heap-free parser. */
+static int forecast_stream_cb(void *ctx, const char *data, size_t len)
+{
+    forecast_parse_feed((forecast_parser_t *)ctx, data, len);
+    return 0;
+}
+
+/* A weather key was tapped: fetch the hourly forecast over HTTP, since the
+ * WebSocket call_service path cannot return a response, then show the chart.
+ * The reply is streamed into the parser and never held whole. */
+static void handle_forecast_item(const press_item_t *item)
+{
+    uint8_t key = item->key;
+    const char *entity_id = g_config.keys[key].entity_id;
+    forecast_parser_t parser;
+    forecast_t forecast;
+    char path[HA_PATH_MAX];
+    char body[HA_BODY_MAX];
+    uint32_t sent_ms;
+    int status;
+    int parsed;
+
+    if (!net_wifi_is_connected()) {
+        ESP_LOGW(TAG, "key %u: not on Wi-Fi, press ignored", (unsigned)key + 1);
+        return;
+    }
+
+    if (forecast_request(entity_id, path, sizeof path, body, sizeof body) != 0) {
+        ESP_LOGE(TAG, "key %u: cannot build the forecast request", (unsigned)key + 1);
+        return;
+    }
+
+    if (!g_forecast_heap_logged) {
+        ESP_LOGI(TAG, "heap: %u free before the first forecast fetch",
+                 (unsigned)esp_get_free_heap_size());
+    }
+
+    forecast_parse_begin(&parser, &forecast);
+    sent_ms = now_ms();
+    status = ha_client_stream_post(path, body, forecast_stream_cb, &parser);
+    parsed = status == 200 ? forecast_parse_finish(&parser) : -1;
+
+    if (!g_forecast_heap_logged) {
+        g_forecast_heap_logged = true;
+        ESP_LOGI(TAG, "heap: %u free after the first forecast fetch",
+                 (unsigned)esp_get_free_heap_size());
+    }
+
+    if (status == 401) {
+        log_token_rejected_once();
+    }
+    if (status > 0 && status != 200) {
+        ESP_LOGW(TAG, "key %u: forecast failed: HTTP %d", (unsigned)key + 1, status);
+        return;
+    }
+    if (status < 0 || parsed != 0) {
+        ESP_LOGW(TAG, "key %u: could not read the forecast", (unsigned)key + 1);
+        return;
+    }
+
+    xSemaphoreTake(g_state_lock, portMAX_DELAY);
+    key_view_show_forecast(&g_config.keys[key], &g_runtime[key], &forecast, now_ms());
+    xSemaphoreGive(g_state_lock);
+
+    ESP_LOGI(TAG, "key %u: forecast %u h in %u ms", (unsigned)key + 1,
+             (unsigned)forecast.count, (unsigned)press_timing_elapsed(sent_ms, now_ms()));
+
+    /* Show the chart without waiting for the next poll. */
+    g_next_poll_ms = now_ms() + APP_REPOLL_MS;
+}
+
 /* A state pushed over the WebSocket updates every key that shows this entity. */
 static void on_ws_state(const char *entity_id, const ha_state_t *state)
 {
@@ -718,6 +793,10 @@ static void ha_task(void *arg)
         }
 
         if (xQueueReceive(g_press_queue, &item, wait_ticks) == pdTRUE) {
+            if (item.press_action == KEY_ACTION_FORECAST) {
+                handle_forecast_item(&item);
+                continue;
+            }
             if (live && handle_press_ws(&item)) {
                 continue;
             }

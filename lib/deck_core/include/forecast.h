@@ -65,6 +65,10 @@ void forecast_parse_feed(forecast_parser_t *p, const char *data, size_t len);
 /* 0 when at least one complete, temperature-bearing entry was kept; else -1. -1 for NULL. */
 int forecast_parse_finish(forecast_parser_t *p);
 
+/* HA request for an entity's hourly forecast: POST path with JSON body. 0 on success; -1 for NULL/empty
+ * entity_id, NULL outputs, an entity_id containing '"' or '\\' or a control character, or output that does not fit. */
+int forecast_request(const char *entity_id, char *path, size_t path_size, char *body, size_t body_size);
+
 #ifdef __cplusplus
 }
 #endif

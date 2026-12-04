@@ -356,20 +356,20 @@ static int stream_body(ha_stream_cb cb, void *ctx)
         int got = esp_http_client_read(s_client, s_stream_buf, (int)sizeof s_stream_buf);
 
         if (got < 0) {
-            ESP_LOGW(TAG, "reading the template response failed");
+            ESP_LOGW(TAG, "reading the streamed response failed");
             return -1;
         }
         if (got == 0) {
             return 0;
         }
         if (cb(ctx, s_stream_buf, (size_t)got) != 0) {
-            ESP_LOGW(TAG, "the stream consumer stopped the template response");
+            ESP_LOGW(TAG, "the stream consumer stopped the response");
             return -1;
         }
     }
 }
 
-int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
+int ha_client_stream_post(const char *path, const char *body, ha_stream_cb cb, void *ctx)
 {
     char url[HA_URL_MAX];
     size_t body_len;
@@ -378,7 +378,7 @@ int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
     int result = -1;
     esp_err_t rc;
 
-    if (body == NULL || cb == NULL) {
+    if (path == NULL || body == NULL || cb == NULL) {
         return -1;
     }
     if (s_lock == NULL) {
@@ -389,8 +389,8 @@ int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
     }
 
     body_len = strlen(body);
-    if (build_url(HA_TEMPLATE_PATH, url, sizeof url) != 0) {
-        ESP_LOGE(TAG, "the template request URL is too long");
+    if (build_url(path, url, sizeof url) != 0) {
+        ESP_LOGE(TAG, "the request URL is too long");
         goto done;
     }
 
@@ -412,13 +412,13 @@ int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
         rc = esp_http_client_open(s_client, (int)body_len);
     }
     if (rc != ESP_OK) {
-        ESP_LOGE(TAG, "starting the template request failed: %s", esp_err_to_name(rc));
+        ESP_LOGE(TAG, "starting the request failed: %s", esp_err_to_name(rc));
         close_client();
         goto done;
     }
 
     if (esp_http_client_write(s_client, body, (int)body_len) != (int)body_len) {
-        ESP_LOGE(TAG, "writing the template request failed");
+        ESP_LOGE(TAG, "writing the request failed");
         close_client();
         goto done;
     }
@@ -427,14 +427,14 @@ int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
 
     headers = esp_http_client_fetch_headers(s_client);
     if (headers < 0) {
-        ESP_LOGE(TAG, "reading the template response headers failed");
+        ESP_LOGE(TAG, "reading the response headers failed");
         close_client();
         goto stream_done;
     }
 
     status = esp_http_client_get_status_code(s_client);
     if (status <= 0) {
-        ESP_LOGE(TAG, "no status in the template response");
+        ESP_LOGE(TAG, "no status in the response");
         close_client();
         goto stream_done;
     }
@@ -458,4 +458,9 @@ stream_done:
 done:
     unlock_client();
     return result;
+}
+
+int ha_client_stream_template(const char *body, ha_stream_cb cb, void *ctx)
+{
+    return ha_client_stream_post(HA_TEMPLATE_PATH, body, cb, ctx);
 }
