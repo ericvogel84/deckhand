@@ -531,6 +531,47 @@ static bool draw_weather_value(key_image_t *img, const char *value, int center_y
     return truncated;
 }
 
+/* The giant value, biggest first; KEY_FACE_BIG draws the first that fits. */
+static const key_font_id_t big_value_fonts[] = {
+    KEY_FONT_BIG_56,
+    KEY_FONT_VALUE_36,
+    KEY_FONT_VALUE_30,
+    KEY_FONT_VALUE_24,
+    KEY_FONT_VALUE_20,
+};
+#define BIG_VALUE_FONT_COUNT ((int)(sizeof big_value_fonts / sizeof big_value_fonts[0]))
+
+/* Without a label the giant value sits a little lower than a normal value line. */
+#define BIG_VALUE_CENTER_Y 36
+
+static const key_font_t *big_value_font_for(const char *text, size_t len)
+{
+    for (int i = 0; i < BIG_VALUE_FONT_COUNT; i++) {
+        const key_font_t *font = key_font(big_value_fonts[i]);
+        if (font != NULL && text_width(font, text, len) <= KEY_VALUE_MAX_WIDTH) {
+            return font;
+        }
+    }
+    return key_font(big_value_fonts[BIG_VALUE_FONT_COUNT - 1]);
+}
+
+/* Draw the giant value centered on y 36 without a label, on KEY_VALUE_CENTER_Y with one. */
+static bool draw_big_value(key_image_t *img, const char *value, bool has_label, rgb_t color)
+{
+    const size_t len = strlen(value);
+    const key_font_t *font = big_value_font_for(value, len);
+    if (font == NULL) {
+        return false;
+    }
+
+    bool truncated = false;
+    const size_t fit = fit_prefix(font, value, len, KEY_VALUE_MAX_WIDTH, &truncated);
+    const int center_y = has_label ? KEY_VALUE_CENTER_Y : BIG_VALUE_CENTER_Y;
+    const int baseline = center_y + zero_height(font) / 2;
+    draw_text(img, font, value, fit, baseline, color);
+    return truncated;
+}
+
 bool key_face_label_fits(const char *label)
 {
     if (label == NULL || label[0] == '\0') {
@@ -771,6 +812,24 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
     }
 
     const int role = role_index(face->role);
+
+    if (face->kind == KEY_FACE_BIG) {
+        const bool filled = face->active && !face->unavailable;
+        const rgb_t big_fill = filled ? theme->role[role] : theme->tile;
+        const rgb_t big_text = filled ? theme->on_role[role]
+                                      : (face->unavailable ? theme->role[KEY_ROLE_NEUTRAL]
+                                                           : theme->role[role]);
+        const bool has_label = face->label != NULL && face->label[0] != '\0';
+        bool truncated = false;
+
+        key_image_fill(img, theme->ground);
+        draw_tile(img, big_fill);
+        if (face->value != NULL && face->value[0] != '\0') {
+            truncated |= draw_big_value(img, face->value, has_label, big_text);
+        }
+        truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, big_text);
+        return truncated ? 1 : 0;
+    }
 
     rgb_t fill = theme->tile;
     rgb_t icon_color = theme->ink;

@@ -18,7 +18,8 @@ typedef enum {
     KEY_FACE_ACTION,   /* momentary action (scene, next track, volume) */
     KEY_FACE_EMPTY,    /* nothing drawn: the ground only, no tile */
     KEY_FACE_WEATHER,  /* weather: condition icon, temperature, condition label */
-    KEY_FACE_CHART     /* weather chart: temperature line, rain bars, high and low */
+    KEY_FACE_CHART,    /* weather chart: temperature line, rain bars, high and low */
+    KEY_FACE_BIG       /* giant digits: the thermostat target, one value and an optional label */
 } key_face_kind_t;
 
 /* No icon on this key (the label-only layouts). */
@@ -32,7 +33,7 @@ typedef struct {
     int icon;           /* key_icon_t, or KEY_FACE_NO_ICON */
     bool icon_only;     /* big 44 px icon, no label (media transport, volume) */
     const char *label;  /* UTF-8, drawn as given (no case change); NULL = none */
-    const char *value;  /* VALUE/WEATHER only: e.g. "4.2" or "44°"; NULL or "" = "--" */
+    const char *value;  /* VALUE/WEATHER: e.g. "4.2" or "44°" (NULL or "" = "--"); BIG: the giant text */
     bool accent;        /* TOGGLE/ACTION not active and available: icon in role[role] */
     const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
     const uint8_t *art; /* ART_SIZE x ART_SIZE RGB for the tile, or NULL */
