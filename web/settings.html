@@ -318,6 +318,19 @@
   }
 
   .combo { position: relative; }
+  .combo-icon {
+    position: absolute;
+    z-index: 1;
+    left: 13px;
+    top: 50%;
+    width: 18px;
+    height: 18px;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  #entity { padding-left: 40px; }
+  input.invalid { border-color: var(--alert); }
   .suggestions {
     position: absolute;
     z-index: 20;
@@ -337,6 +350,34 @@
   .suggestion.active, .suggestion:hover { background: var(--raised); }
   .suggestion-name { display: block; }
   .suggestion-id { display: block; font-size: 12px; color: var(--muted); }
+  /* The entity count sits at the bottom of the search results, not among the choices. */
+  .entities-status {
+    padding: 8px 10px 4px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+    cursor: default;
+  }
+  .entities-status:empty { display: none; }
+
+  .entity-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+    font-size: 14px;
+  }
+  .entity-check .check-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .entity-check.ok { color: var(--ok); }
+  .entity-check.warn { color: var(--warn); }
+  .entity-check.alert { color: var(--alertText); }
+  .entity-check.muted { color: var(--muted); }
 
   .row { display: flex; gap: 10px; flex-wrap: wrap; }
   .row button { flex: 1 1 auto; }
@@ -364,7 +405,102 @@
 
   .muted { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
   .label-cut { color: var(--warn); }
-  .problem { margin: 8px 0 0; color: var(--alertText); font-size: 14px; }
+  .problem {
+    margin: 0 0 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--alert);
+    border-radius: 12px;
+    background: var(--alertBg);
+    color: var(--alertText);
+    font-size: 14px;
+  }
+  .problem strong { display: block; margin-bottom: 2px; font-size: 15px; }
+
+  /* The editor card (section 4): preview header, label row and the press row. */
+  .editor-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .editor-preview-frame {
+    flex: 0 0 auto;
+    padding: 5px;
+    border-radius: 13px;
+    background: #141414;
+    line-height: 0;
+  }
+  .editor-preview-frame[hidden] { display: none; }
+  #editor-preview {
+    display: block;
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  .editor-head-text { min-width: 0; }
+  .editor-key {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .editor-head-text .card-title { margin-top: 2px; overflow-wrap: anywhere; }
+
+  .label-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .label-head label { margin: 0; }
+  .label-badge {
+    padding: 2px 9px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .label-badge.ok { color: var(--ok); }
+  .label-badge.warn { color: var(--warn); }
+  .label-badge.alert { color: var(--alertText); }
+  #label {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  #label-fit { font-size: 12px; }
+  .divider {
+    margin: 16px 0;
+    border-top: 1px solid var(--line);
+  }
+  .press-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .press-row #try-press { display: inline-flex; align-items: center; gap: 9px; }
+  .play {
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 8px solid currentColor;
+  }
+  .text-button {
+    padding: 10px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--alertText);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .text-button:hover { text-decoration: underline; }
+  #press-note { font-size: 13px; }
+  #press-note.alert { color: var(--alertText); }
 
   /* Connections shrink to two summary rows until Change is pressed (section 2). */
   .connection {
@@ -505,34 +641,67 @@
   </section>
 
   <section class="card card-editor" aria-label="Key editor">
-    <h2 id="editor-heading" class="card-title">Key 1</h2>
+    <div class="editor-head">
+      <div id="editor-preview-frame" class="editor-preview-frame" hidden>
+        <img id="editor-preview" alt="" width="64" height="64" hidden>
+      </div>
+      <div class="editor-head-text">
+        <span id="editor-heading" class="editor-key">Key 1</span>
+        <h2 id="editor-title" class="card-title">Empty key</h2>
+      </div>
+    </div>
+
+    <div id="key-problem" class="problem" role="alert" hidden>
+      <strong id="problem-title">This key needs a fix</strong>
+      <span id="problem-text"></span>
+    </div>
+
     <div class="field">
-      <label for="kind">Type</label>
+      <label for="kind">What it does</label>
       <select id="kind"></select>
     </div>
+
     <div class="field" id="entity-field">
-      <label for="entity">Entity</label>
+      <label for="entity">Home Assistant entity</label>
       <div class="combo">
+        <svg class="combo-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+          <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle>
+          <line x1="12.8" y1="12.8" x2="17" y2="17" stroke="currentColor"
+                stroke-width="1.9" stroke-linecap="round"></line>
+        </svg>
         <input id="entity" type="text" autocomplete="off" spellcheck="false"
                inputmode="search" enterkeyhint="search" autocapitalize="none" autocorrect="off"
                placeholder="Search by name or id">
-        <ul id="suggestions" class="suggestions" role="listbox" hidden></ul>
+        <ul id="suggestions" class="suggestions" role="listbox" hidden>
+          <li id="entities-status" class="entities-status"></li>
+        </ul>
       </div>
+      <p id="entity-check" class="entity-check" hidden>
+        <span class="check-dot" aria-hidden="true"></span><span id="entity-check-text"></span>
+      </p>
     </div>
-    <p id="entities-status" class="muted"></p>
+
     <div class="field">
-      <label for="label">Label</label>
+      <div id="label-head" class="label-head">
+        <label for="label">Label on the key</label>
+        <span id="label-badge" class="label-badge" hidden></span>
+      </div>
       <input id="label" type="text" maxlength="15" autocomplete="off"
              autocapitalize="characters">
+      <p id="label-hint" class="muted"></p>
       <p id="label-fit" class="muted" aria-live="polite"></p>
     </div>
-    <div class="row">
-      <button id="test" class="action" type="button">Test</button>
-      <button id="try-press" class="action" type="button" disabled>Try press</button>
-      <button id="clear" class="action secondary" type="button">Clear key</button>
+
+    <div class="divider" role="presentation"></div>
+
+    <div class="press-row">
+      <button id="try-press" class="action" type="button" disabled>
+        <span class="play" aria-hidden="true"></span>Press it now
+      </button>
+      <button id="clear" class="text-button" type="button">Clear key</button>
     </div>
+    <p id="press-note" class="muted"></p>
     <p id="test-result" class="muted"></p>
-    <p id="key-problem" class="problem" hidden></p>
   </section>
 
   <section class="card card-connections" aria-label="Connections">
@@ -650,6 +819,12 @@
   var previewCounter = 0;
   /* One gate for every key preview: the device has few sockets (T-053). */
   var previewQueue = S.createLoadQueue(PREVIEW_LIMIT);
+  /* Entity ids Home Assistant said it does not have (T-056), and the editor's own preview. */
+  var missingEntities = {};
+  var editorTile = null;
+  var checkToken = 0;
+  var checkTimer = null;
+  var CHECK_DELAY_MS = 500;
 
   function $(id) {
     return document.getElementById(id);
@@ -844,7 +1019,11 @@
     return fetch(url).then(function (response) {
       if (!response.ok) {
         return responseError(response).then(function (message) {
-          throw new Error(message);
+          var error = new Error(message);
+
+          /* The editor tells 404 (no such entity) from every other failure. */
+          error.status = response.status;
+          throw error;
         });
       }
       return response.json();
@@ -948,6 +1127,12 @@
 
   /* Show the drawing when it is wanted and healthy, else today's text tile. */
   function updatePreviewDisplay(tile) {
+    /* The editor's single preview has no text fallback, only hidden or shown. */
+    if (tile.isEditor === true) {
+      tile.img.hidden = !previewVisible(tile);
+      return;
+    }
+
     /* An empty key is a dashed slot on the bezel, not a drawing. */
     var show = previewVisible(tile) && !tile.button.classList.contains('empty');
 
@@ -1273,23 +1458,27 @@
       var empty = key.kind === 'none';
       var title = S.tileTitle(key);
       var isEdited = !empty && edited[i] === true;
+      /* A key Home Assistant has no entity for gets the same badge as a validation problem. */
+      var missing = id !== '' && missingEntities[id] === true;
+      var bad = problem !== null || missing;
+      var problemText = problem !== null ? problem : "Home Assistant has no " + id;
 
       tile.slot.classList.toggle('selected', i === selected);
       tile.button.classList.toggle('selected', i === selected);
-      tile.button.classList.toggle('warn', problem !== null);
+      tile.button.classList.toggle('warn', bad);
       tile.button.classList.toggle('empty', empty);
       tile.button.draggable = !S.isEmptyKey(key);
       tile.button.setAttribute('aria-pressed', i === selected ? 'true' : 'false');
       tile.button.setAttribute('aria-label',
-        tileAccessibleName(i, title, isEdited, problem));
-      tile.button.setAttribute('title', problem === null
-        ? 'Key ' + (i + 1)
-        : 'Key ' + (i + 1) + ': ' + problem);
+        tileAccessibleName(i, title, isEdited, bad ? problemText : null));
+      tile.button.setAttribute('title', bad
+        ? 'Key ' + (i + 1) + ': ' + problemText
+        : 'Key ' + (i + 1));
       tile.num.textContent = empty ? '+ add' : String(i + 1);
       tile.dot.hidden = !isEdited;
       tile.title.textContent = title;
       tile.name.textContent = empty || id === '' ? '' : entityName(id);
-      tile.warn.textContent = problem === null ? '' : '!';
+      tile.warn.textContent = bad ? '!' : '';
       setWantedPreview(tile, S.previewUrl(key, previewTheme));
     }
   }
@@ -1309,9 +1498,14 @@
     }
 
     var showing = [];
+    var candidates = el.tiles.slice();
 
-    for (var i = 0; i < el.tiles.length; i++) {
-      var tile = el.tiles[i];
+    if (editorTile !== null) {
+      candidates.push(editorTile);
+    }
+
+    for (var i = 0; i < candidates.length; i++) {
+      var tile = candidates[i];
 
       if (tile.wantUrl === '' || tile.loading) {
         continue;
@@ -1336,13 +1530,31 @@
   /*
    * Say how the deck will draw this key's name while the owner types. A hint
    * only: a name that does not fit can still be saved (validateKey decides).
+   * Keys that draw an icon or the weather have no label field at all.
    */
   function updateLabelFit() {
     var key = draft[selected] || emptyKey();
+    var kind = key.kind == null || key.kind === '' ? 'none' : key.kind;
     var title = S.tileTitle(key);
     var fit = S.labelFit(S.tileTitle(key));
+    var badge = S.fitBadge(fit);
+    var showLabel = S.labelUse(kind) === 'label';
 
-    if (title === '') {
+    el.labelHead.hidden = !showLabel;
+    el.label.hidden = !showLabel;
+    el.labelHint.textContent = S.labelHint(kind);
+
+    if (badge === null || !showLabel) {
+      el.labelBadge.hidden = true;
+      el.labelBadge.textContent = '';
+      el.labelBadge.className = 'label-badge';
+    } else {
+      el.labelBadge.hidden = false;
+      el.labelBadge.className = 'label-badge ' + badge.tone;
+      el.labelBadge.textContent = badge.text;
+    }
+
+    if (!showLabel || title === '') {
       el.labelFit.textContent = '';
       el.labelFit.className = 'muted';
       el.labelFit.hidden = true;
@@ -1363,22 +1575,117 @@
     }
   }
 
-  function renderEditor() {
+  function updateEditorHeader() {
     var key = draft[selected] || emptyKey();
-    var problem = S.validateKey(key);
+    var id = trimText(key.entity_id);
 
     el.heading.textContent = 'Key ' + (selected + 1);
+    el.editorTitle.textContent = key.kind === 'none' ? 'Empty key' : entityName(id);
+  }
+
+  function updateEditorPreview() {
+    var key = draft[selected] || emptyKey();
+    var url = S.previewUrl(key, draftTheme);
+
+    el.previewFrame.hidden = url === null;
+    setWantedPreview(editorTile, url);
+  }
+
+  function updatePressNote(key) {
+    var note = S.pressNote(key.kind == null || key.kind === '' ? 'none' : key.kind);
+
+    el.pressNote.textContent = note.text;
+    el.pressNote.className = note.tone === 'alert' ? 'muted alert' : 'muted';
+  }
+
+  /*
+   * The automatic entity check: one line under the entity field (T-056). A
+   * newer check makes an older reply stale, so a slow answer never overwrites
+   * a newer one.
+   */
+  function beginEntityCheck(delay) {
+    var token = ++checkToken;
+    var id = trimText((draft[selected] || emptyKey()).entity_id);
+
+    if (checkTimer !== null) {
+      window.clearTimeout(checkTimer);
+    }
+    checkTimer = window.setTimeout(function () {
+      checkTimer = null;
+      runEntityCheck(token);
+    }, id === '' ? 0 : delay);
+  }
+
+  function showEntityCheck(result) {
+    if (result == null) {
+      el.entityCheck.hidden = true;
+      el.entityCheckText.textContent = '';
+      el.entityCheck.className = 'entity-check';
+      el.entity.classList.remove('invalid');
+      return;
+    }
+
+    el.entityCheck.hidden = false;
+    el.entityCheck.className = 'entity-check ' + result.tone;
+    el.entityCheckText.textContent = result.text;
+    el.entity.classList.toggle('invalid', result.tone === 'alert');
+  }
+
+  function settleEntityCheck(result, id, missing) {
+    if (missing) {
+      missingEntities[id] = true;
+    } else {
+      delete missingEntities[id];
+    }
+    showEntityCheck(result);
+    renderTiles();
+    updateProblem();
+  }
+
+  function runEntityCheck(token) {
+    var key = draft[selected] || emptyKey();
+    var id = trimText(key.entity_id);
+
+    if (id === '') {
+      showEntityCheck(null);
+      return;
+    }
+
+    var name = entityName(id);
+
+    getJson('/api/state?entity=' + encodeURIComponent(id)).then(function (state) {
+      if (token !== checkToken) {
+        return;
+      }
+      settleEntityCheck(S.entityCheck(200, state, name), id, false);
+    }).catch(function (error) {
+      if (token !== checkToken) {
+        return;
+      }
+
+      var status = typeof error.status === 'number' ? error.status : 0;
+
+      settleEntityCheck(S.entityCheck(status, null, name), id, status === 404);
+    });
+  }
+
+  function renderEditor() {
+    var key = draft[selected] || emptyKey();
+
     el.kind.value = key.kind;
     el.entityField.hidden = key.kind === 'none';
     setInputValue(el.entity, key.entity_id);
     el.entity.placeholder = ENTITY_PLACEHOLDER;
     setInputValue(el.label, key.label);
     el.label.placeholder = S.tileTitle({ kind: key.kind, entity_id: key.entity_id, label: '' });
+    updateEditorHeader();
+    updateEditorPreview();
     updateTestable();
-    el.problem.textContent = problem === null ? '' : problem;
-    el.problem.hidden = problem === null;
-    closeSuggestions();
+    updateProblem();
     updateLabelFit();
+    updatePressNote(key);
+    closeSuggestions();
+    beginEntityCheck(0);
   }
 
   function updateLabelPlaceholder() {
@@ -1388,17 +1695,29 @@
     updateLabelFit();
   }
 
+  /* The problem box: a validation problem first, else a device Home Assistant does not know. */
   function updateProblem() {
-    var problem = S.validateKey(draft[selected]);
+    var key = draft[selected] || emptyKey();
+    var problem = S.validateKey(key);
+    var id = trimText(key.entity_id);
 
-    el.problem.textContent = problem === null ? '' : problem;
-    el.problem.hidden = problem === null;
+    if (problem !== null) {
+      el.problemTitle.textContent = 'This key needs a fix';
+      el.problemText.textContent = problem;
+      el.problem.hidden = false;
+      return;
+    }
+    if (id !== '' && missingEntities[id] === true) {
+      el.problemTitle.textContent = "This key can't find its device";
+      el.problemText.textContent = 'Home Assistant has no ' + id +
+        '. Pick one from the list, or check its name in Home Assistant.';
+      el.problem.hidden = false;
+      return;
+    }
+    el.problem.hidden = true;
   }
 
   function updateTestable() {
-    var key = draft[selected] || emptyKey();
-
-    el.test.disabled = key.kind === 'none' || trimText(key.entity_id) === '';
     updateTryPress();
   }
 
@@ -1437,12 +1756,16 @@
   function onEntityInput() {
     draft[selected].entity_id = el.entity.value;
     el.testResult.textContent = '';
+    updateEditorHeader();
+    updateEditorPreview();
     updateLabelPlaceholder();
     updateTestable();
     renderTiles();
     updateProblem();
     updateSaveState();
     updateSuggestions();
+    /* Wait for typing to settle before asking Home Assistant. */
+    beginEntityCheck(CHECK_DELAY_MS);
   }
 
   function onLabelInput() {
@@ -1460,24 +1783,6 @@
     draft[selected] = { kind: key.kind, entity_id: '', label: '' };
     el.testResult.textContent = '';
     renderAll();
-  }
-
-  function onTest() {
-    var id = trimText(draft[selected].entity_id);
-
-    if (id === '') {
-      el.testResult.textContent = 'Pick an entity first';
-      return;
-    }
-
-    el.testResult.textContent = 'Checking…';
-    getJson('/api/state?entity=' + encodeURIComponent(id)).then(function (state) {
-      var unit = typeof state.unit === 'string' && state.unit !== '' ? ' ' + state.unit : '';
-
-      el.testResult.textContent = 'State: ' + state.state + unit;
-    }).catch(function (error) {
-      el.testResult.textContent = error.message;
-    });
   }
 
   /* ---------- try press ---------- */
@@ -1505,7 +1810,10 @@
     var called = typeof result.called === 'string' && result.called !== '' ? result.called : 'done';
 
     el.testResult.textContent = 'Done: ' + called;
-    window.setTimeout(onTest, 1000);
+    /* The press may have changed the state: check it again a second later. */
+    window.setTimeout(function () {
+      beginEntityCheck(0);
+    }, 1000);
   }
 
   function onTryPress() {
@@ -1585,14 +1893,22 @@
     el.entity.placeholder = ENTITY_PLACEHOLDER;
   }
 
+  /* Remove the selectable rows but keep the entity count, which lives in the list. */
+  function clearSuggestionRows() {
+    var rows = el.suggestions.querySelectorAll('.suggestion');
+
+    for (var i = 0; i < rows.length; i++) {
+      el.suggestions.removeChild(rows[i]);
+    }
+  }
+
   function renderSuggestions() {
     var list = el.suggestions;
 
-    while (list.firstChild) {
-      list.removeChild(list.firstChild);
-    }
+    clearSuggestionRows();
 
     if (suggestions.length === 0) {
+      list.appendChild(el.entitiesStatus);
       list.hidden = true;
       return;
     }
@@ -1617,6 +1933,8 @@
       list.appendChild(item);
     }
 
+    /* "12 entities loaded" stays the last row, not one of the choices. */
+    list.appendChild(el.entitiesStatus);
     list.hidden = false;
     if (activeSuggestion >= 0 && list.children[activeSuggestion]) {
       list.children[activeSuggestion].scrollIntoView({ block: 'nearest' });
@@ -1635,9 +1953,8 @@
 
     suggestions = [];
     activeSuggestion = -1;
-    while (list.firstChild) {
-      list.removeChild(list.firstChild);
-    }
+    clearSuggestionRows();
+    list.appendChild(el.entitiesStatus);
     list.hidden = true;
   }
 
@@ -1662,11 +1979,7 @@
       suggestedLabels[selected] = next;
     }
     closeSuggestions();
-    updateLabelPlaceholder();
-    updateTestable();
-    renderTiles();
-    updateProblem();
-    updateSaveState();
+    renderAll();
   }
 
   function onEntityKeyDown(event) {
@@ -1768,6 +2081,9 @@
         error.message;
     }).then(function () {
       renderTiles();
+      /* The names are known now, so the header and the check line can use them. */
+      updateEditorHeader();
+      beginEntityCheck(0);
     });
   }
 
@@ -1926,7 +2242,6 @@
     el.entity.addEventListener('focus', onEntityFocus);
     el.entity.addEventListener('blur', onEntityBlur);
     el.label.addEventListener('input', onLabelInput);
-    el.test.addEventListener('click', onTest);
     el.tryPress.addEventListener('click', onTryPress);
     el.clear.addEventListener('click', onClear);
     el.menuCopy.addEventListener('click', onMenuCopy);
@@ -1973,6 +2288,7 @@
         draftTheme = themeChoice(this.value);
         applyPageTheme();
         renderTiles();
+        updateEditorPreview();
         updateSaveState();
       });
     }
@@ -1995,18 +2311,28 @@
     el.discard = $('discard');
     el.saveState = $('save-state');
     el.heading = $('editor-heading');
+    el.editorTitle = $('editor-title');
+    el.previewFrame = $('editor-preview-frame');
+    el.editorPreview = $('editor-preview');
     el.kind = $('kind');
     el.entityField = $('entity-field');
     el.entity = $('entity');
+    el.entityCheck = $('entity-check');
+    el.entityCheckText = $('entity-check-text');
     el.suggestions = $('suggestions');
     el.entitiesStatus = $('entities-status');
+    el.labelHead = $('label-head');
     el.label = $('label');
+    el.labelBadge = $('label-badge');
+    el.labelHint = $('label-hint');
     el.labelFit = $('label-fit');
-    el.test = $('test');
     el.tryPress = $('try-press');
     el.clear = $('clear');
+    el.pressNote = $('press-note');
     el.testResult = $('test-result');
     el.problem = $('key-problem');
+    el.problemTitle = $('problem-title');
+    el.problemText = $('problem-text');
     el.saveBar = $('save-bar');
     el.haUrl = $('ha-url');
     el.haToken = $('ha-token');
@@ -2032,6 +2358,15 @@
       draft.push(emptyKey());
     }
     resetSuggestedLabels();
+    editorTile = {
+      isEditor: true,
+      img: el.editorPreview,
+      wantUrl: '',
+      loading: false,
+      requestToken: 0,
+      failedUrl: '',
+      failCount: 0
+    };
 
     buildGrid();
     buildKindOptions();

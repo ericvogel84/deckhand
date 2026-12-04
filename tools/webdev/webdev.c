@@ -867,9 +867,11 @@ static int serve_config_post(int fd, size_t body_len)
 
 /*
  * GET one entity's state from Home Assistant, like /api/state does. Returns 0
- * on success, else an HTTP status for the page and the reason in err.
+ * on success, else an HTTP status for the page and the reason in err. A
+ * missing entity is a 404 when the caller can act on it (T-056).
  */
-static int fetch_state(const char *entity, ha_state_t *state, char *err, size_t err_size)
+static int fetch_state(const char *entity, ha_state_t *state, char *err, size_t err_size,
+                       bool missing_is_404)
 {
     char path[HA_PATH_MAX];
     char url[URL_MAX];
@@ -932,6 +934,10 @@ static int fetch_state(const char *entity, ha_state_t *state, char *err, size_t 
         set_message(err, err_size, "response too large");
         return 502;
     }
+    if (http_code == 404 && missing_is_404) {
+        set_message(err, err_size, "not found in Home Assistant");
+        return 404;
+    }
     if (rc != CURLE_OK) {
         if (http_code > 0 && http_code != 200) {
             set_message(err, err_size, "HTTP %ld", http_code);
@@ -962,7 +968,7 @@ static int serve_state(int fd, const request_t *req)
         return send_error(fd, 400, "bad entity id");
     }
 
-    int code = fetch_state(entity, &state, err, sizeof err);
+    int code = fetch_state(entity, &state, err, sizeof err, true);
     if (code != 0) {
         return send_error(fd, code, err);
     }
@@ -1007,7 +1013,7 @@ static const char *preview_sun_state(void)
         ha_state_t sun;
         char err[64];
 
-        if (fetch_state(SUN_ENTITY, &sun, err, sizeof err) == 0) {
+        if (fetch_state(SUN_ENTITY, &sun, err, sizeof err, false) == 0) {
             (void)snprintf(state, sizeof state, "%s", sun.state);
         } else {
             state[0] = '\0';
@@ -1041,7 +1047,7 @@ static int serve_preview(int fd, const request_t *req)
     bool have_state = false;
 
     if (key_view_needs_state(&key) &&
-        fetch_state(key.entity_id, &state, err, sizeof err) == 0) {
+        fetch_state(key.entity_id, &state, err, sizeof err, false) == 0) {
         have_state = true;
     }
 
@@ -1186,7 +1192,7 @@ static int serve_press(int fd, size_t body_len)
 
     bool needs_state = web_press_needs_state(&key);
 
-    if (needs_state && fetch_state(key.entity_id, &state, err, sizeof err) != 0) {
+    if (needs_state && fetch_state(key.entity_id, &state, err, sizeof err, false) != 0) {
         return send_error(fd, 502, err);
     }
 

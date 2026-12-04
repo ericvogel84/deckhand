@@ -396,13 +396,22 @@ static void serve_config_post(httpd_req_t *req)
     send_json(req, 200, "{\"ok\":true}", sizeof "{\"ok\":true}" - 1);
 }
 
-/* GET one entity's state from Home Assistant; 502 when it cannot be read. */
-static int fetch_state(httpd_req_t *req, const char *entity_id, ha_state_t *state)
+/*
+ * GET one entity's state from Home Assistant. A missing entity is a 404 when
+ * the caller can act on it (the settings page says "not found"); every other
+ * failure stays a 502.
+ */
+static int fetch_state(httpd_req_t *req, const char *entity_id, ha_state_t *state,
+                       bool missing_is_404)
 {
     int status = ha_client_get_state(entity_id, state, s_message, sizeof s_message);
 
     if (status == 200) {
         return 0;
+    }
+    if (status == 404 && missing_is_404) {
+        send_error(req, 404, "not found in Home Assistant");
+        return -1;
     }
     send_error(req, 502, s_message[0] != '\0' ? s_message
                                               : "could not read Home Assistant status");
@@ -420,7 +429,7 @@ static void serve_state(httpd_req_t *req)
         return;
     }
 
-    if (fetch_state(req, entity, &state) != 0) {
+    if (fetch_state(req, entity, &state, true) != 0) {
         return;
     }
 
@@ -468,7 +477,7 @@ static void serve_press(httpd_req_t *req)
 
     bool needs_state = web_press_needs_state(&key);
 
-    if (needs_state && fetch_state(req, key.entity_id, &state) != 0) {
+    if (needs_state && fetch_state(req, key.entity_id, &state, false) != 0) {
         return;
     }
 

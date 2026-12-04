@@ -21,22 +21,22 @@
   ];
   /* END label widths */
 
-  /* Same order and labels as the settings page offers. */
+  /* Same order and labels as the settings page offers: plain words, at most 48 characters. */
   var KINDS = [
     { kind: 'none', label: 'Empty' },
-    { kind: 'sensor', label: 'Sensor (shows value)' },
-    { kind: 'light', label: 'Light (toggle)' },
+    { kind: 'sensor', label: 'Show a sensor value' },
+    { kind: 'light', label: 'Light on/off' },
     { kind: 'lock', label: 'Lock (press twice to unlock)' },
-    { kind: 'switch', label: 'Switch (toggle): switch, helper, fan, automation' },
-    { kind: 'run', label: 'Run: scene, script, button' },
-    { kind: 'status', label: 'Status (shows only): door, motion, person' },
-    { kind: 'cover', label: 'Cover: garage door, gate, blind (opening a garage door asks first)' },
-    { kind: 'weather', label: 'Weather: temperature and conditions (tap for the next 12 hours)' },
-    { kind: 'thermostat', label: 'Thermostat: inside temperature (tap for the thermostat page)' },
-    { kind: 'vacuum', label: 'Vacuum: start cleaning, or send it back to the dock' },
-    { kind: 'media_prev', label: 'Media: previous' },
+    { kind: 'switch', label: 'Switch on/off: switch, fan, helper, automation' },
+    { kind: 'run', label: 'Run a scene, script or button' },
+    { kind: 'status', label: 'Show a status: door, motion, person' },
+    { kind: 'cover', label: 'Garage door, gate or blind (opening asks first)' },
+    { kind: 'weather', label: 'Weather (tap for the next 12 hours)' },
+    { kind: 'thermostat', label: 'Thermostat (tap for the thermostat page)' },
+    { kind: 'vacuum', label: 'Vacuum: start, or send it to the dock' },
+    { kind: 'media_prev', label: 'Media: previous track' },
     { kind: 'media_play_pause', label: 'Media: play/pause' },
-    { kind: 'media_next', label: 'Media: next' },
+    { kind: 'media_next', label: 'Media: next track' },
     { kind: 'media_vol_down', label: 'Media: volume down' },
     { kind: 'media_vol_up', label: 'Media: volume up' }
   ];
@@ -751,6 +751,87 @@
     return { px: last.px, fits: false, shown: chars.slice(0, cut).join('') };
   }
 
+  /* ---------- the key editor (T-056) ---------- */
+
+  /*
+   * The line under the entity field: what the automatic check found. 404 means
+   * Home Assistant knows no such entity; any other status means we could not
+   * ask it at all.
+   */
+  function entityCheck(httpStatus, state, name) {
+    if (httpStatus === 200) {
+      var who = trimText(name);
+      var value = state == null || state.state == null ? '' : String(state.state);
+      var unit = state != null && trimText(state.unit) !== '' ? ' ' + trimText(state.unit) : '';
+
+      return { tone: 'ok', text: 'Found \u00b7 ' + (who === '' ? 'it' : who) + ' is ' + value + unit };
+    }
+    if (httpStatus === 404) {
+      return { tone: 'alert', text: 'Not found in Home Assistant' };
+    }
+    return { tone: 'muted', text: "Can't reach Home Assistant to check" };
+  }
+
+  /* How a key of this kind uses the label: 'label', 'icon', 'weather', 'thermostat' or 'none'. */
+  function labelUse(kind) {
+    var name = trimText(kind);
+
+    if (name === '' || name === 'none') {
+      return 'none';
+    }
+    if (name.indexOf('media_') === 0) {
+      return 'icon';
+    }
+    if (name === 'weather') {
+      return 'weather';
+    }
+    if (name === 'thermostat') {
+      return 'thermostat';
+    }
+    return 'label';
+  }
+
+  /* The one sentence under the label row, for keys that print something of their own. */
+  function labelHint(kind) {
+    switch (labelUse(kind)) {
+    case 'none':
+      return '';
+    case 'icon':
+      return 'This key shows an icon only.';
+    case 'weather':
+      return 'The key shows the weather, so it needs no label.';
+    case 'thermostat':
+      return 'The key shows what the thermostat is doing, so it needs no label.';
+    default:
+      return 'Short names fit at full size; longer ones are drawn smaller.';
+    }
+  }
+
+  /* The badge beside the label field, from labelFit's answer. */
+  function fitBadge(fit) {
+    if (fit == null || fit.shown === '') {
+      return null;
+    }
+    if (!fit.fits) {
+      return { tone: 'alert', text: 'Too long' };
+    }
+    if (fit.px === 14) {
+      return { tone: 'ok', text: 'Fits' };
+    }
+    return { tone: 'warn', text: 'Drawn smaller' };
+  }
+
+  /* What pressing the key will really do, as the note under "Press it now". */
+  function pressNote(kind) {
+    if (kind === 'lock') {
+      return { tone: 'alert', text: 'This really locks or unlocks the door.' };
+    }
+    if (kind === 'cover') {
+      return { tone: 'alert', text: 'This really opens or closes it.' };
+    }
+    return { tone: 'muted', text: 'Does what the key does on the deck.' };
+  }
+
   /* ---------- labels from Home Assistant names (T-038) ---------- */
 
   /* Tidy a name: trim, and collapse runs of whitespace to one space. */
@@ -887,6 +968,11 @@
     suggestQuery: suggestQuery,
     tileTitle: tileTitle,
     labelFit: labelFit,
+    entityCheck: entityCheck,
+    labelUse: labelUse,
+    labelHint: labelHint,
+    fitBadge: fitBadge,
+    pressNote: pressNote,
     suggestLabel: suggestLabel,
     nextLabel: nextLabel,
     validateKey: validateKey,

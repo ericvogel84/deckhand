@@ -58,7 +58,7 @@ check "state light"            '[ "$CODE" = 200 ] && [ "$BODY" = "{\"state\":\"o
 req GET "/api/state?entity=sensor.solar_power"
 check "state sensor unit"      '[ "$CODE" = 200 ] && [[ "$BODY" == *"\"unit\":\"W\""* ]]'
 req GET "/api/state?entity=light.nope"
-check "state missing -> 502"   '[ "$CODE" = 502 ] && [[ "$BODY" == *"HTTP 404"* ]]'
+check "state missing -> 404"   '[ "$CODE" = 404 ] && [[ "$BODY" == *"not found"* ]]'   # T-056 (was 502 "HTTP 404")
 req GET "/api/state?entity=Bad%20Id"
 check "state bad id -> 400"    '[ "$CODE" = 400 ] && [[ "$BODY" == *"bad entity id"* ]]'
 req GET "/api/state"
