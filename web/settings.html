@@ -6,77 +6,186 @@
 <title>deckhand</title>
 <link rel="icon" href="data:,">
 <style>
+  /* T-055: the page wears the key theme (docs/design/SETTINGS-PAGE.md section 1). */
   :root {
+    --bezel: #141414;          /* the deck is black in both themes */
+    --bezel-num: #8C8C8C;      /* printed numbers on the bezel */
+    --ring: #F2ECDF;           /* the selection ring around a key */
+    --edit-dot: #F2C14E;       /* edited-not-saved dot */
+    --danger: #E5484D;         /* problem badge */
+    --badge-ink: #FFFFFF;
+    --empty-slot: #4A4A4A;     /* dashed empty key */
+    --swatch-a: #F2ECDF;       /* half-and-half look switch dot */
+    --swatch-b: #243B33;
+  }
+
+  html[data-theme="riso-paper"] {
+    color-scheme: light;
+    --bg: #F2ECDF; --surface: #FBF7EE; --raised: #F3ECDD; --field: #FFFDF8; --line: #DCD1BA;
+    --ink: #2B2724; --muted: #665F57; --ok: #006B4B; --warn: #964600;
+    --alert: #BF261E; --alertText: #A82019; --alertBg: #F8E1DB; --focus: #00589A;
+  }
+
+  html[data-theme="north-woods"] {
     color-scheme: dark;
-    --bg: #0f1319;
-    --panel: #171d26;
-    --field: #0b0f14;
-    --tile: #222b37;
-    --tile-empty: #151a21;
-    --text: #eef1f5;
-    --muted: #9aa6b5;
-    --line: #2b3543;
-    --accent: #4ea1ff;
-    --warn: #ffb020;
+    --bg: #0B110F; --surface: #141D1A; --raised: #1B2723; --field: #0F1714; --line: #2B3A34;
+    --ink: #EDE6D3; --muted: #A3AEA8; --ok: #8BD17C; --warn: #F2C14E;
+    --alert: #F06A57; --alertText: #F48A7A; --alertBg: #2A1713; --focus: #7CC6EE;
   }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
 
+  html { -webkit-text-size-adjust: 100%; }
+
   body {
     margin: 0;
-    padding: 16px;
+    padding: 16px 16px 110px;
     background: var(--bg);
-    color: var(--text);
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    font: 16px/1.45 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
 
-  h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; }
-  h2 {
-    margin: 0 0 10px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
   .top {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    align-items: baseline;
+    gap: 10px;
     flex-wrap: wrap;
-    max-width: 1100px;
-    margin: 0 auto 14px;
+    max-width: 1240px;
+    margin: 0 auto 16px;
   }
-  .top-actions { display: flex; align-items: center; gap: 12px; }
-  .save-state { color: var(--warn); font-size: 14px; }
+  .top h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.01em; }
+  .top .sub { color: var(--muted); font-size: 15px; }
 
   .notice {
-    max-width: 1100px;
+    max-width: 1240px;
     margin: 0 auto 14px;
     padding: 11px 14px;
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--panel);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
-  .notice.error { border-color: #7a2c2c; background: #2a1414; color: #ffd9d9; }
+  .notice.error { border-color: var(--alert); background: var(--alertBg); color: var(--alertText); }
 
-  .layout { display: grid; gap: 16px; max-width: 1100px; margin: 0 auto; }
-  @media (min-width: 820px) {
-    .layout { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.9fr); align-items: start; }
+  .layout {
+    display: grid;
+    gap: 16px;
+    max-width: 1240px;
+    margin: 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    /* Phone order: keys -> editor -> connections (one column). */
+    grid-template-areas: "keys" "editor" "conns";
+    padding-bottom: 120px;     /* room under the floating save bar */
   }
 
-  .panel {
-    background: var(--panel);
+  .card {
+    min-width: 0;
+    padding: 18px;
     border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 14px;
+    border-radius: 18px;
+    background: var(--surface);
+  }
+  .card-keys { grid-area: keys; }
+  .card-editor { grid-area: editor; }
+  .card-connections { grid-area: conns; }
+
+  @media (min-width: 761px) {
+    .layout {
+      grid-template-columns: minmax(0, 1.55fr) minmax(340px, 0.85fr);
+      grid-template-areas: "keys editor" "conns editor";
+      align-items: start;
+    }
+    .card-editor { position: sticky; top: 16px; }
   }
 
-  .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .card-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+  .card-hint { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  /* The look switch: a three-way segmented control (section 2). */
+  .look {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--raised);
+  }
+  .look-option {
+    position: relative;
+    display: block;
+    margin: 0;
+    font-size: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .look-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+  }
+  .look-face {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .look-option input:checked + .look-face {
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .look-option:focus-within .look-face { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .look-dot {
+    flex: 0 0 auto;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: linear-gradient(90deg, var(--swatch-a) 50%, var(--swatch-b) 50%);
+  }
+  input[value="riso-paper"] + .look-face .look-dot { --swatch-a: #F07C1A; --swatch-b: #F2ECDF; }
+  input[value="north-woods"] + .look-face .look-dot { --swatch-a: #F2C14E; --swatch-b: #0B110F; }
+  input[value="auto"] + .look-face .look-dot { --swatch-a: #F2ECDF; --swatch-b: #0B110F; }
+
+  /* The deck: a black bezel with printed numbers under the keys (section 3). */
+  .deck {
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--bezel);
+  }
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .slot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
 
   .key {
     position: relative;
@@ -90,31 +199,30 @@
     justify-content: center;
     gap: 1px;
     aspect-ratio: 1 / 1;
-    /* The top strip is reserved for the key number, so it never covers the title. */
-    padding: 14px 2px 4px;
-    overflow: hidden;
+    padding: 4px;
     border: 2px solid transparent;
     border-radius: 12px;
-    background: var(--tile);
-    color: var(--text);
+    background: var(--raised);
+    color: var(--ink);
     font: inherit;
     text-align: center;
     cursor: pointer;
   }
-  .key.empty { background: var(--tile-empty); border-color: #202833; }
-  .key.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(78, 161, 255, 0.25); }
-  .key.drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(78, 161, 255, 0.4); }
+  .key:hover { border-color: var(--line); }
+  .key.empty { background: transparent; border: 2px dashed var(--empty-slot); }
+  .key.selected { box-shadow: 0 0 0 3px var(--bezel), 0 0 0 6px var(--ring); z-index: 2; }
+  .key.drop-target { box-shadow: 0 0 0 3px var(--bezel), 0 0 0 6px var(--edit-dot); z-index: 2; }
 
   .key-num {
-    position: absolute;
-    top: 3px;
-    left: 5px;
+    display: block;
     font-size: 11px;
-    font-size: clamp(9.5px, 11cqi, 12px);
+    line-height: 1.2;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
-    color: var(--muted);
+    text-align: center;
+    color: var(--bezel-num);
   }
+  .slot.selected .key-num { color: var(--ring); font-weight: 700; }
+  .edit-dot { margin-right: 3px; color: var(--edit-dot); }
 
   /* The title scales with the tile (container units), so a 9 character title fits on
      one line on a phone. Words are never split: wrap at a space at most, else ellipsis. */
@@ -149,15 +257,24 @@
     text-overflow: ellipsis;
   }
 
+  /* The problem badge sits half on the bezel at the key's top-right corner. */
   .key-warn {
     position: absolute;
-    top: 2px;
-    right: 5px;
-    color: var(--warn);
-    font-size: 14px;
+    z-index: 3;
+    top: -10px;
+    right: -10px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--bezel);
+    background: var(--danger);
+    color: var(--badge-ink);
+    font-size: 13px;
     font-weight: 700;
-    line-height: 1;
+    line-height: 16px;
+    text-align: center;
   }
+  .key-warn:empty { display: none; }
 
   /* T-051: the device's own drawing of the key fills the tile. The text stays
      in the DOM (visually hidden) for screen readers and as the fallback. */
@@ -170,15 +287,6 @@
     border-radius: inherit;
     pointer-events: none;
   }
-  .key.has-preview .key-num,
-  .key.has-preview .key-warn {
-    z-index: 2;
-    padding: 1px 4px;
-    border-radius: 6px;
-    background: rgba(0, 0, 0, 0.62);
-  }
-  .key.has-preview .key-num { color: #fff; }
-  .key-warn:empty { display: none; }
 
   .visually-hidden {
     position: absolute;
@@ -203,14 +311,10 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--field);
-    color: var(--text);
+    color: var(--ink);
     font: inherit;
     /* iOS zooms the page on focus when a field's text is below 16px. */
     font-size: 16px;
-  }
-  input:focus-visible, select:focus-visible, button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
   }
 
   .combo { position: relative; }
@@ -230,7 +334,7 @@
     border-radius: 10px;
   }
   .suggestion { padding: 8px 10px; border-radius: 8px; cursor: pointer; }
-  .suggestion.active, .suggestion:hover { background: #1e2b3b; }
+  .suggestion.active, .suggestion:hover { background: var(--raised); }
   .suggestion-name { display: block; }
   .suggestion-id { display: block; font-size: 12px; color: var(--muted); }
 
@@ -247,54 +351,120 @@
     padding: 10px 18px;
     border: 1px solid var(--line);
     border-radius: 10px;
-    background: #222b37;
-    color: var(--text);
+    background: var(--raised);
+    color: var(--ink);
     font: inherit;
     font-weight: 600;
     cursor: pointer;
   }
-  button.action:hover:not(:disabled) { background: #2a3543; }
+  button.action:hover:not(:disabled) { border-color: var(--muted); }
   button.action:disabled { opacity: 0.45; cursor: default; }
-  button.primary { background: #1f6feb; border-color: #1f6feb; }
-  button.primary:hover:not(:disabled) { background: #2f7df5; }
+  button.primary { background: var(--ink); border-color: var(--ink); color: var(--bg); }
   button.secondary { background: transparent; }
 
   .muted { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
   .label-cut { color: var(--warn); }
-  .problem { margin: 8px 0 0; color: var(--warn); font-size: 14px; }
+  .problem { margin: 8px 0 0; color: var(--alertText); font-size: 14px; }
+
+  /* Connections shrink to two summary rows until Change is pressed (section 2). */
+  .connection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .connection:first-of-type { border-top: 0; padding-top: 0; }
+  .conn-dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--ok);
+  }
+  .conn-body { flex: 1 1 160px; min-width: 0; }
+  .conn-name { display: block; font-weight: 700; }
+  .conn-summary { display: block; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+  .connection .action { flex: 0 0 auto; }
+  .conn-fields {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 16px;
+    padding-top: 2px;
+  }
+  @media (min-width: 761px) {
+    .conn-fields.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+
+  /* The save bar floats at the bottom, inverted, only when something changed. */
+  #save-bar {
+    position: fixed;
+    z-index: 40;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  }
+  #save-bar .save-state { font-size: 14px; }
+  #save-bar .action { background: var(--bg); border-color: var(--bg); color: var(--ink); }
+  #save-bar .action.secondary { background: transparent; border-color: transparent; color: var(--bg); }
+  #save-bar .action.secondary:hover:not(:disabled) { text-decoration: underline; }
 
   /* Key menu and question dialog. */
   #key-menu {
     position: fixed; z-index: 50; min-width: 150px; padding: 4px;
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
   }
   #key-menu button {
     display: block; width: 100%; padding: 9px 12px; border: 0;
-    border-radius: 7px; background: transparent; color: var(--text);
+    border-radius: 7px; background: transparent; color: var(--ink);
     font: inherit; text-align: left; cursor: pointer;
   }
-  #key-menu button:hover:not(:disabled) { background: #1e2b3b; }
+  #key-menu button:hover:not(:disabled) { background: var(--raised); }
   #key-menu button:disabled { opacity: 0.45; cursor: default; }
   #key-question {
     max-width: 430px; padding: 18px; border: 1px solid var(--line);
-    border-radius: 14px; background: var(--panel); color: var(--text);
+    border-radius: 14px; background: var(--surface); color: var(--ink);
   }
   #key-question::backdrop { background: rgba(0, 0, 0, 0.55); }
   #key-question p { margin: 0 0 16px; }
   .dialog-buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 
-  .settings-section { max-width: 1100px; margin: 16px auto 24px; }
-  .settings-grid { display: grid; gap: 10px; }
-  @media (min-width: 820px) {
-    .settings-grid { grid-template-columns: 1fr 1fr; column-gap: 16px; }
-  }
-
-  /* Phones: give the five deck columns as much width as possible. */
-  @media (max-width: 560px) {
-    body { padding: 6px; }
-    .panel { padding: 5px; }
-    .grid { gap: 5px; }
+  /* Phones: one column in the order keys -> editor -> connections (section 2). */
+  @media (max-width: 760px) {
+    body { padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); }
+    .card { padding: 14px; border-radius: 16px; }
+    .deck { padding: 12px; }
+    #grid { gap: 6px; }
+    .slot { gap: 4px; }
+    .look { width: 100%; }
+    .look-option { flex: 1 1 0; min-width: 0; }
+    .look-face { justify-content: center; gap: 5px; padding: 8px 4px; font-size: 13px; }
+    #save-bar {
+      left: 0;
+      right: 0;
+      bottom: 0;
+      transform: none;
+      width: auto;
+      max-width: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      border-radius: 0;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    }
+    #save-bar .save-state { flex: 1 1 100%; text-align: center; }
   }
 </style>
 </head>
@@ -302,23 +472,40 @@
 
 <header class="top">
   <h1>deckhand</h1>
-  <div class="top-actions">
-    <span id="save-state" class="save-state"></span>
-    <button id="discard" class="action secondary" type="button" disabled>Discard changes</button>
-    <button id="save" class="action primary" type="button" disabled>Save</button>
-  </div>
+  <span class="sub">Stream Deck settings</span>
 </header>
 
 <p id="notice" class="notice" hidden></p>
 
 <main class="layout">
-  <section class="panel" aria-label="Keys">
-    <h2>Keys</h2>
-    <div id="grid" class="grid"></div>
+  <section class="card card-keys" aria-label="Keys">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Keys</h2>
+        <p class="card-hint">Click a key to change it. Drag to move it.</p>
+      </div>
+      <div class="look" role="radiogroup" aria-label="Key look">
+        <label class="look-option">
+          <input type="radio" name="theme" value="riso-paper" checked>
+          <span class="look-face"><span class="look-dot" aria-hidden="true"></span>Riso Paper</span>
+        </label>
+        <label class="look-option">
+          <input type="radio" name="theme" value="north-woods">
+          <span class="look-face"><span class="look-dot" aria-hidden="true"></span>North Woods</span>
+        </label>
+        <label class="look-option">
+          <input type="radio" name="theme" value="auto">
+          <span class="look-face"><span class="look-dot" aria-hidden="true"></span>Automatic</span>
+        </label>
+      </div>
+    </div>
+    <div id="deck" class="deck">
+      <div id="grid" class="grid"></div>
+    </div>
   </section>
 
-  <section class="panel" aria-label="Key editor">
-    <h2 id="editor-heading">Key 1</h2>
+  <section class="card card-editor" aria-label="Key editor">
+    <h2 id="editor-heading" class="card-title">Key 1</h2>
     <div class="field">
       <label for="kind">Type</label>
       <select id="kind"></select>
@@ -347,54 +534,69 @@
     <p id="test-result" class="muted"></p>
     <p id="key-problem" class="problem" hidden></p>
   </section>
+
+  <section class="card card-connections" aria-label="Connections">
+    <div class="card-head">
+      <div>
+        <h2 class="card-title">Connections</h2>
+      </div>
+    </div>
+
+    <div class="connection">
+      <span class="conn-dot" aria-hidden="true"></span>
+      <div class="conn-body">
+        <span class="conn-name">Home Assistant</span>
+        <span id="ha-summary" class="conn-summary"></span>
+      </div>
+      <button id="ha-change" class="action" type="button"
+              aria-expanded="false" aria-controls="ha-fields">Change</button>
+      <div id="ha-fields" class="conn-fields two" hidden>
+        <div class="field">
+          <label for="ha-url">Home Assistant address</label>
+          <input id="ha-url" type="url" autocomplete="url" placeholder="http://homeassistant.local:8123">
+        </div>
+        <div class="field">
+          <label for="ha-token">Access token</label>
+          <div class="secret">
+            <input id="ha-token" type="password" autocomplete="off" spellcheck="false">
+            <button class="action reveal" type="button" data-reveal="ha-token"
+                    aria-pressed="false">Show</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="connection">
+      <span class="conn-dot" aria-hidden="true"></span>
+      <div class="conn-body">
+        <span class="conn-name">Wi-Fi</span>
+        <span id="wifi-summary" class="conn-summary"></span>
+      </div>
+      <button id="wifi-change" class="action" type="button"
+              aria-expanded="false" aria-controls="wifi-fields">Change</button>
+      <div id="wifi-fields" class="conn-fields two" hidden>
+        <div class="field">
+          <label for="wifi-ssid">Wi-Fi name</label>
+          <input id="wifi-ssid" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="wifi-password">Wi-Fi password</label>
+          <div class="secret">
+            <input id="wifi-password" type="password" autocomplete="new-password" spellcheck="false">
+            <button class="action reveal" type="button" data-reveal="wifi-password"
+                    aria-pressed="false">Show</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
-<section class="settings-section panel">
-  <h2>Home Assistant</h2>
-  <div class="settings-grid">
-    <div class="field">
-      <label for="ha-url">HA URL</label>
-      <input id="ha-url" type="url" autocomplete="url" placeholder="http://homeassistant.local:8123">
-    </div>
-    <div class="field">
-      <label for="ha-token">HA token</label>
-      <div class="secret">
-        <input id="ha-token" type="password" autocomplete="off" spellcheck="false">
-        <button class="action reveal" type="button" data-reveal="ha-token"
-                aria-pressed="false">Show</button>
-      </div>
-    </div>
-  </div>
-  <h2>Wi-Fi</h2>
-  <div class="settings-grid">
-    <div class="field">
-      <label for="wifi-ssid">Wi-Fi name</label>
-      <input id="wifi-ssid" type="text" autocomplete="off" spellcheck="false">
-    </div>
-    <div class="field">
-      <label for="wifi-password">Wi-Fi password</label>
-      <div class="secret">
-        <input id="wifi-password" type="password" autocomplete="new-password" spellcheck="false">
-        <button class="action reveal" type="button" data-reveal="wifi-password"
-                aria-pressed="false">Show</button>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="settings-section panel">
-  <h2>Key look</h2>
-  <div class="field">
-    <label for="theme">Theme</label>
-    <select id="theme">
-      <option value="riso-paper">Riso Paper (light)</option>
-      <option value="north-woods">North Woods (dark)</option>
-      <option value="auto">Automatic (light by day, dark after sunset)</option>
-    </select>
-  </div>
-  <p class="muted">The deck uses the new look after it restarts.
-    Automatic follows Home Assistant's sun (sun.sun).</p>
-</section>
+<div id="save-bar" class="save-bar" role="region" aria-label="Unsaved changes" hidden>
+  <span id="save-state" class="save-state" role="status" aria-live="polite"></span>
+  <button id="discard" class="action secondary" type="button" disabled>Discard</button>
+  <button id="save" class="action primary" type="button" disabled>Save &amp; restart deck</button>
+</div>
 
 <div id="key-menu" role="menu" hidden>
   <button id="menu-copy" type="button" role="menuitem">Copy</button>
@@ -430,6 +632,8 @@
   var el = {};
   var entities = [];
   var draft = [];
+  var draftTheme = 'riso-paper';
+  var sunState = '';
   var suggestedLabels = [];
   var selected = 0;
   var savedForm = null;
@@ -472,6 +676,20 @@
     return THEMES.indexOf(value) >= 0 ? value : 'riso-paper';
   }
 
+  /* The page wears the draft theme at once, with Automatic following the sun. */
+  function applyPageTheme() {
+    document.documentElement.setAttribute('data-theme', S.pageTheme(draftTheme, sunState));
+  }
+
+  /* Make the look switch show the draft theme. */
+  function syncThemeInputs() {
+    var inputs = document.querySelectorAll('input[name=theme]');
+
+    for (var i = 0; i < inputs.length; i++) {
+      inputs[i].checked = inputs[i].value === draftTheme;
+    }
+  }
+
   /* Set an input's text without losing the caret when nothing changes. */
   function setInputValue(input, text) {
     var value = text == null ? '' : String(text);
@@ -499,7 +717,7 @@
       wifi_ssid: el.wifiSsid.value,
       ha_token: el.haToken.value,
       wifi_password: el.wifiPassword.value,
-      theme: el.theme.value,
+      theme: draftTheme,
       keys: draft
     };
   }
@@ -517,7 +735,7 @@
       wifi_ssid: el.wifiSsid.value,
       ha_token: '',
       wifi_password: '',
-      theme: el.theme.value,
+      theme: draftTheme,
       keys: draft.map(copyKey)
     };
   }
@@ -526,14 +744,78 @@
     return S.isDirty(savedForm, formValues());
   }
 
+  /* The save bar lists what changed and only shows while there is something to save. */
   function updateSaveState() {
-    var dirty = isDirty();
+    var changes = S.changeList(savedForm, formValues());
+    var dirty = changes.length > 0;
 
+    el.saveBar.hidden = !dirty;
     el.save.disabled = saving || !dirty;
     el.discard.disabled = saving || !dirty;
     if (!saving) {
-      el.saveState.textContent = dirty ? 'Unsaved changes' : '';
+      el.saveState.textContent = S.changeSummary(changes);
     }
+  }
+
+  /* The HA row's summary: the URL's host:port, without the scheme or path. */
+  function hostPort(url) {
+    var text = trimText(url);
+    var scheme = text.indexOf('://');
+
+    if (text === '') {
+      return '';
+    }
+    if (scheme >= 0) {
+      text = text.slice(scheme + 3);
+    }
+
+    var end = text.search(/[/?#]/);
+
+    if (end >= 0) {
+      text = text.slice(0, end);
+    }
+
+    var at = text.lastIndexOf('@');
+
+    if (at >= 0) {
+      text = text.slice(at + 1);
+    }
+    return text;
+  }
+
+  function updateConnectionSummaries() {
+    var haHost = hostPort(el.haUrl.value);
+    var ssid = trimText(el.wifiSsid.value);
+
+    el.haSummary.textContent = haHost === '' ? 'Not set up' : haHost;
+    el.wifiSummary.textContent = ssid === '' ? 'Not set up' : ssid;
+  }
+
+  /* Open or close one connection's fields in place. */
+  function setRowOpen(button, fields, open) {
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+    fields.hidden = !open;
+  }
+
+  function toggleRow(button, fields) {
+    setRowOpen(button, fields, button.getAttribute('aria-expanded') !== 'true');
+  }
+
+  /* A save error that names a connection field opens that row. */
+  function openRowForProblem(message) {
+    var text = String(message == null ? '' : message).toLowerCase();
+
+    if (text.indexOf('wifi') >= 0 || text.indexOf('wi-fi') >= 0 ||
+        text.indexOf('ssid') >= 0 || text.indexOf('password') >= 0) {
+      setRowOpen(el.wifiChange, el.wifiFields, true);
+      return true;
+    }
+    if (text.indexOf('url') >= 0 || text.indexOf('token') >= 0 ||
+        text.indexOf('home assistant') >= 0) {
+      setRowOpen(el.haChange, el.haFields, true);
+      return true;
+    }
+    return false;
   }
 
   function showNotice(text, isError) {
@@ -575,6 +857,9 @@
     el.tiles = [];
 
     for (var i = 0; i < KEY_COUNT; i++) {
+      var slot = document.createElement('div');
+      slot.className = 'slot';
+
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'key';
@@ -582,9 +867,19 @@
       button.setAttribute('data-key', String(i + 1));
       button.setAttribute('aria-label', 'Key ' + (i + 1));
 
+      /* The number is printed on the bezel, under the key, like the hardware. */
       var number = document.createElement('span');
       number.className = 'key-num';
-      number.textContent = String(i + 1);
+
+      var dot = document.createElement('span');
+      dot.className = 'edit-dot';
+      dot.textContent = '\u25cf';
+      dot.hidden = true;
+
+      var numberText = document.createElement('span');
+      numberText.textContent = String(i + 1);
+      number.appendChild(dot);
+      number.appendChild(numberText);
 
       var title = document.createElement('span');
       title.className = 'key-title';
@@ -602,7 +897,6 @@
       image.hidden = true;
 
       button.appendChild(image);
-      button.appendChild(number);
       button.appendChild(title);
       button.appendChild(name);
       button.appendChild(warn);
@@ -617,9 +911,12 @@
       button.addEventListener('touchend', cancelLongPress);
       button.addEventListener('touchmove', cancelLongPress);
       button.addEventListener('touchcancel', cancelLongPress);
-      el.grid.appendChild(button);
+      slot.appendChild(button);
+      slot.appendChild(number);
+      el.grid.appendChild(slot);
       el.tiles.push({
-        button: button, title: title, name: name, warn: warn,
+        slot: slot, button: button, num: numberText, dot: dot,
+        title: title, name: name, warn: warn,
         img: image, wantUrl: '', loading: false, requestToken: 0,
         failedUrl: '', failCount: 0
       });
@@ -634,6 +931,10 @@
         return;
       }
       select(index);
+      /* On a phone the editor is below the deck: bring it into view. */
+      if (window.matchMedia('(max-width: 760px)').matches) {
+        el.heading.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      }
     };
   }
 
@@ -647,7 +948,8 @@
 
   /* Show the drawing when it is wanted and healthy, else today's text tile. */
   function updatePreviewDisplay(tile) {
-    var show = previewVisible(tile);
+    /* An empty key is a dashed slot on the bezel, not a drawing. */
+    var show = previewVisible(tile) && !tile.button.classList.contains('empty');
 
     tile.button.classList.toggle('has-preview', show);
     tile.title.classList.toggle('visually-hidden', show);
@@ -926,8 +1228,42 @@
     renderAll();
   }
 
+  /* One true per key whose entry is in the unsaved change list. */
+  function editedFlags() {
+    var changes = S.changeList(savedForm, formValues());
+    var flags = [];
+
+    for (var i = 0; i < KEY_COUNT; i++) {
+      flags.push(false);
+    }
+    for (var c = 0; c < changes.length; c++) {
+      var match = /^key (\d+) /.exec(changes[c]);
+
+      if (match !== null) {
+        flags[Number(match[1]) - 1] = true;
+      }
+    }
+    return flags;
+  }
+
+  function tileAccessibleName(index, title, edited, problem) {
+    var name = 'Key ' + (index + 1);
+
+    if (title !== '') {
+      name += ' ' + title;
+    }
+    if (edited) {
+      name += ', edited';
+    }
+    if (problem !== null) {
+      name += ', has a problem';
+    }
+    return name;
+  }
+
   function renderTiles() {
-    var previewTheme = el.theme.value;
+    var previewTheme = draftTheme;
+    var edited = editedFlags();
 
     for (var i = 0; i < KEY_COUNT; i++) {
       var key = draft[i] || emptyKey();
@@ -935,16 +1271,23 @@
       var problem = S.validateKey(key);
       var id = trimText(key.entity_id);
       var empty = key.kind === 'none';
+      var title = S.tileTitle(key);
+      var isEdited = !empty && edited[i] === true;
 
+      tile.slot.classList.toggle('selected', i === selected);
       tile.button.classList.toggle('selected', i === selected);
       tile.button.classList.toggle('warn', problem !== null);
       tile.button.classList.toggle('empty', empty);
       tile.button.draggable = !S.isEmptyKey(key);
       tile.button.setAttribute('aria-pressed', i === selected ? 'true' : 'false');
+      tile.button.setAttribute('aria-label',
+        tileAccessibleName(i, title, isEdited, problem));
       tile.button.setAttribute('title', problem === null
         ? 'Key ' + (i + 1)
         : 'Key ' + (i + 1) + ': ' + problem);
-      tile.title.textContent = S.tileTitle(key);
+      tile.num.textContent = empty ? '+ add' : String(i + 1);
+      tile.dot.hidden = !isEdited;
+      tile.title.textContent = title;
       tile.name.textContent = empty || id === '' ? '' : entityName(id);
       tile.warn.textContent = problem === null ? '' : '!';
       setWantedPreview(tile, S.previewUrl(key, previewTheme));
@@ -1383,16 +1726,20 @@
     resetSuggestedLabels();
     setInputValue(el.haUrl, source.ha_url);
     setInputValue(el.wifiSsid, source.wifi_ssid);
-    el.theme.value = themeChoice(source.theme);
+    draftTheme = themeChoice(source.theme);
+    syncThemeInputs();
+    applyPageTheme();
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
-    el.haToken.placeholder = source.ha_token_set ? 'saved, leave blank to keep' : 'required';
+    el.haToken.placeholder = source.ha_token_set ? 'Saved. Type to replace' : 'required';
     el.wifiPassword.placeholder = source.wifi_password_set
-      ? 'saved, leave blank to keep'
+      ? 'Saved. Type to replace'
       : 'required';
+    updateConnectionSummaries();
 
-    renderAll();
+    /* Snapshot first: the tiles mark edited keys by comparing against it. */
     savedForm = snapshotForm();
+    renderAll();
     updateSaveState();
   }
 
@@ -1422,6 +1769,15 @@
     }).then(function () {
       renderTiles();
     });
+  }
+
+  /* Automatic follows the same sun state as the deck; any failure means daytime. */
+  function loadSunState() {
+    return getJson('/api/state?entity=sun.sun').then(function (state) {
+      sunState = state !== null && typeof state.state === 'string' ? trimText(state.state) : '';
+    }).catch(function () {
+      sunState = '';
+    }).then(applyPageTheme);
   }
 
   /* ---------- saving ---------- */
@@ -1471,6 +1827,7 @@
         throw new Error('saved, but reloading the settings failed: ' + error.message);
       });
     }).catch(function (error) {
+      openRowForProblem(error.message);
       showNotice('Could not save: ' + error.message, true);
     }).then(function () {
       saving = false;
@@ -1492,9 +1849,12 @@
     resetSuggestedLabels();
     setInputValue(el.haUrl, savedForm == null ? '' : savedForm.ha_url);
     setInputValue(el.wifiSsid, savedForm == null ? '' : savedForm.wifi_ssid);
-    el.theme.value = themeChoice(savedForm == null ? '' : savedForm.theme);
+    draftTheme = themeChoice(savedForm == null ? '' : savedForm.theme);
+    syncThemeInputs();
+    applyPageTheme();
     setInputValue(el.haToken, '');
     setInputValue(el.wifiPassword, '');
+    updateConnectionSummaries();
     el.testResult.textContent = '';
     renderAll();
   }
@@ -1600,12 +1960,30 @@
     bindReveal();
 
     [el.haUrl, el.wifiSsid, el.haToken, el.wifiPassword].forEach(function (input) {
-      input.addEventListener('input', updateSaveState);
+      input.addEventListener('input', function () {
+        updateSaveState();
+        updateConnectionSummaries();
+      });
     });
-    el.theme.addEventListener('change', function () {
-      renderTiles();
-      updateSaveState();
+
+    var themeInputs = document.querySelectorAll('input[name=theme]');
+
+    for (var t = 0; t < themeInputs.length; t++) {
+      themeInputs[t].addEventListener('change', function () {
+        draftTheme = themeChoice(this.value);
+        applyPageTheme();
+        renderTiles();
+        updateSaveState();
+      });
+    }
+
+    el.haChange.addEventListener('click', function () {
+      toggleRow(el.haChange, el.haFields);
     });
+    el.wifiChange.addEventListener('click', function () {
+      toggleRow(el.wifiChange, el.wifiFields);
+    });
+
     window.addEventListener('beforeunload', onBeforeUnload);
     window.setInterval(refreshPreviews, PREVIEW_REFRESH_MS);
   }
@@ -1629,11 +2007,17 @@
     el.clear = $('clear');
     el.testResult = $('test-result');
     el.problem = $('key-problem');
+    el.saveBar = $('save-bar');
     el.haUrl = $('ha-url');
     el.haToken = $('ha-token');
     el.wifiSsid = $('wifi-ssid');
     el.wifiPassword = $('wifi-password');
-    el.theme = $('theme');
+    el.haSummary = $('ha-summary');
+    el.wifiSummary = $('wifi-summary');
+    el.haChange = $('ha-change');
+    el.haFields = $('ha-fields');
+    el.wifiChange = $('wifi-change');
+    el.wifiFields = $('wifi-fields');
     el.keyMenu = $('key-menu');
     el.menuCopy = $('menu-copy');
     el.menuPaste = $('menu-paste');
@@ -1652,6 +2036,9 @@
     buildGrid();
     buildKindOptions();
     bindEvents();
+    syncThemeInputs();
+    applyPageTheme();
+    updateConnectionSummaries();
     renderAll();
     savedForm = snapshotForm();
     updateSaveState();
@@ -1660,6 +2047,7 @@
       showNotice("Couldn't load settings: " + error.message, true);
     });
     loadEntities();
+    loadSunState();
   }
 
   init();

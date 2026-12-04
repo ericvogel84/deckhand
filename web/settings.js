@@ -559,6 +559,85 @@
     return false;
   }
 
+  /* The look the page wears: the chosen theme, with Automatic following the sun. */
+  function pageTheme(theme, sunState) {
+    var choice = trimText(theme);
+
+    if (choice === 'north-woods') {
+      return 'north-woods';
+    }
+    if (choice === 'auto') {
+      return trimText(sunState) === 'below_horizon' ? 'north-woods' : 'riso-paper';
+    }
+    return 'riso-paper';
+  }
+
+  /* What changed since the last save, as a short list for the save bar (T-055). */
+  function changeList(saved, form) {
+    var base = saved == null ? {} : saved;
+    var draft = form == null ? {} : form;
+    var changes = [];
+
+    if (trimText(base.ha_url) !== trimText(draft.ha_url) || trimText(draft.ha_token) !== '') {
+      changes.push('Home Assistant');
+    }
+    if (trimText(base.wifi_ssid) !== trimText(draft.wifi_ssid) ||
+        trimText(draft.wifi_password) !== '') {
+      changes.push('Wi-Fi');
+    }
+
+    var savedTheme = trimText(base.theme) === '' ? 'riso-paper' : trimText(base.theme);
+    var draftTheme = trimText(draft.theme) === '' ? 'riso-paper' : trimText(draft.theme);
+
+    if (savedTheme !== draftTheme) {
+      changes.push('look');
+    }
+
+    var savedKeys = Array.isArray(base.keys) ? base.keys : [];
+    var formKeys = Array.isArray(draft.keys) ? draft.keys : [];
+    var count = Math.max(savedKeys.length, formKeys.length);
+
+    for (var i = 0; i < count; i++) {
+      var before = comparableKey(savedKeys[i]);
+      var after = comparableKey(formKeys[i]);
+      var prefix = 'key ' + (i + 1);
+
+      if (before.kind === 'none' && after.kind !== 'none') {
+        changes.push(prefix + ' added');
+      } else if (before.kind !== 'none' && after.kind === 'none') {
+        changes.push(prefix + ' cleared');
+      } else if (before.kind !== after.kind) {
+        changes.push(prefix + ' type');
+      } else if (before.kind !== 'none') {
+        if (before.entity_id !== after.entity_id) {
+          changes.push(prefix + ' device');
+        }
+        if (before.label !== after.label) {
+          changes.push(prefix + ' label');
+        }
+      }
+    }
+    return changes;
+  }
+
+  /* The save bar's text: a count and the first changes, or "" when there are none. */
+  function changeSummary(list) {
+    var changes = Array.isArray(list) ? list : [];
+
+    if (changes.length === 0) {
+      return '';
+    }
+    if (changes.length === 1) {
+      return '1 unsaved change \u00b7 ' + changes[0];
+    }
+
+    var shown = changes.slice(0, 2).join(', ');
+    var more = changes.length - 2;
+
+    return changes.length + ' unsaved changes \u00b7 ' + shown +
+      (more > 0 ? ' +' + more + ' more' : '');
+  }
+
   /* Wi-Fi signal strength as 1-4 bars; 0 when the scan gave no number. */
   function signalBars(rssi) {
     if (typeof rssi !== 'number' || !isFinite(rssi)) {
@@ -818,6 +897,9 @@
     pressPayload: pressPayload,
     confirmQuestion: confirmQuestion,
     isDirty: isDirty,
+    pageTheme: pageTheme,
+    changeList: changeList,
+    changeSummary: changeSummary,
     signalBars: signalBars,
     isEmptyKey: isEmptyKey,
     moveKey: moveKey,

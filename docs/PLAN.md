@@ -98,7 +98,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
   (owner picked 12 h and 10 s). deck_core: streaming forecast parser + chart face
 - [x] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
-- [ ] T-055 Settings page redesign 1 (designer #5): themed page, deck bezel, look switch, connection rows, save bar
+- [x] T-055 Settings page redesign 1 (designer #5): themed page, deck bezel, look switch, connection rows, save bar
 - [ ] T-056 Settings page redesign 2: key editor (preview header, automatic entity check, fit badge, Press it now)
 - [ ] T-057 Settings page redesign 3: status chips + offline banner (device status endpoint), saving modal, drag looks
 - [ ] T-058 Setup page redesign (three steps)
