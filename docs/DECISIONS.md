@@ -178,3 +178,11 @@ buffer (400x400x3 = 480 KB, no PSRAM).
 peak 46 KB) but that leaves ~10 KB of the 56 KB largest free block, and free memory moves as the deck runs, so the
 art would fail unpredictably. The decoder (T-041) was removed from the tree and is kept in commit 53a170b. T-040's
 downscaler and art look stay: if a future HA companion sends pictures already at key size, the deck needs no decoding.
+
+## ADR-014: Settings page size budget 128 KB (2026-12-04)
+**Decision:** `web/settings.html` + `web/settings.js` together stay under 128 KB (was 96 KB, before that 60 KB).
+`web/setup.html` is separate. **Why:** the designer's settings-page redesign (`docs/design/SETTINGS-PAGE.md`, T-055..T-057)
+took the page to 88.8 KB after part 1. The limit was ours, not the device's: the files are embedded in the app image
+and served straight from flash with no RAM copy (ADR-012 leaves ~2.4 MB of app slot free), and 128 KB loads in well
+under a second on the home Wi-Fi. The cost is flash and load time, so the budget stays a guard against bloat.
+**Still true:** no external resources, no font files, no images in the page (key pictures come from the device).
