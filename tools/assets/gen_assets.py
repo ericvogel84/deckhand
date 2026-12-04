@@ -70,6 +70,7 @@ ICONS = [
     ("remove", "KEY_ICON_MINUS"),
     ("add", "KEY_ICON_PLUS"),
     ("sync_alt", "KEY_ICON_SWAP"),
+    ("vacuum", "KEY_ICON_VACUUM"),              # T-052: vacuum key
 ]
 ICON_SIZES = [24, 36, 44]                       # 24: T-044 weather face (small icon above the temperature)
 

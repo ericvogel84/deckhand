@@ -81,6 +81,7 @@ typedef enum {
     KEY_ICON_MINUS,
     KEY_ICON_PLUS,
     KEY_ICON_SWAP,
+    KEY_ICON_VACUUM,
     KEY_ICON_COUNT
 } key_icon_t;
 
