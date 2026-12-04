@@ -26,6 +26,7 @@
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "esp_netif_ip_addr.h"
+#include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "mdns.h"
@@ -33,7 +34,9 @@
 #include "deck_config.h"
 #include "ha_api.h"
 #include "ha_client.h"
+#include "ha_link.h"
 #include "key_jpeg.h"
+#include "net_wifi.h"
 #include "settings_store.h"
 #include "web_api.h"
 
@@ -82,6 +85,8 @@ static bool s_running;
 static bool s_url_logged;
 /* Setup mode: GET / redirects to the setup page. Set before start. */
 static bool s_setup_mode;
+/* GET /api/status: changes on every start, so the page can see a restart. */
+static uint32_t s_boot_id;
 
 /* ---------- responses ---------- */
 
@@ -644,6 +649,31 @@ static void serve_wifi_scan(httpd_req_t *req)
     send_json(req, 200, s_json, (size_t)len);
 }
 
+/* GET /api/status: the deck's own state for the settings page (T-057a). Never asks HA. */
+static void serve_status(httpd_req_t *req)
+{
+    web_status_t status;
+    wifi_ap_record_t ap;
+
+    memset(&status, 0, sizeof status);
+    status.ha_live = ha_link_live();
+    (void)snprintf(status.wifi_ssid, sizeof status.wifi_ssid, "%s", s_config.wifi_ssid);
+
+    if (net_wifi_is_connected() && esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+        status.has_rssi = true;
+        status.rssi = ap.rssi;
+    }
+    status.boot_id = s_boot_id;
+
+    int len = web_status_to_json(&status, s_json, sizeof s_json);
+
+    if (len < 0) {
+        send_error(req, 500, "could not build status JSON");
+        return;
+    }
+    send_json(req, 200, s_json, (size_t)len);
+}
+
 /* The sun state for the Automatic theme, refreshed at most once a minute. */
 static const char *preview_sun_state(void)
 {
@@ -792,6 +822,12 @@ static esp_err_t handle_request(httpd_req_t *req)
         } else {
             serve_wifi_scan(req);
         }
+    } else if (uri_is(req, "/api/status")) {
+        if (req->method != HTTP_GET) {
+            send_error(req, 405, "method not allowed");
+        } else {
+            serve_status(req);
+        }
     } else {
         send_error(req, 404, "not found");
     }
@@ -874,6 +910,7 @@ int web_server_start(const deck_config_t *config)
         return -1;
     }
     s_config = *config;
+    s_boot_id = esp_random();
 
     /* The settings only change with a restart, so a copy is enough. */
     err = esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,

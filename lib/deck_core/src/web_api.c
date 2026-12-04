@@ -762,6 +762,56 @@ int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, s
     return rc;
 }
 
+/* ---------- deck status -> JSON ---------- */
+
+int web_status_to_json(const web_status_t *st, char *out, size_t size)
+{
+    clear_output(out, size);
+    if (st == NULL || out == NULL) {
+        return -1;
+    }
+    if (size == 0) {
+        return -1;
+    }
+
+    cJSON *root = cJSON_CreateObject();
+    if (root == NULL) {
+        return -1;
+    }
+
+    cJSON *wifi = NULL;
+    bool ok = cJSON_AddStringToObject(root, "ha", st->ha_live ? "connected" : "offline") != NULL;
+
+    if (ok) {
+        wifi = cJSON_AddObjectToObject(root, "wifi");
+        ok = wifi != NULL;
+    }
+    if (ok) {
+        ok = cJSON_AddStringToObject(wifi, "ssid", st->wifi_ssid) != NULL;
+    }
+    if (ok) {
+        ok = st->has_rssi ? cJSON_AddNumberToObject(wifi, "rssi", st->rssi) != NULL
+                          : cJSON_AddNullToObject(wifi, "rssi") != NULL;
+    }
+    if (ok) {
+        ok = cJSON_AddNumberToObject(root, "boot", (double)st->boot_id) != NULL;
+    }
+
+    if (!ok) {
+        cJSON_Delete(root);
+        return -1;
+    }
+
+    int rc = write_json(root, out, size);
+    cJSON_Delete(root);
+
+    if (rc < 0) {
+        out[0] = '\0';
+        return -1;
+    }
+    return rc;
+}
+
 /* ---------- press from the settings page ---------- */
 
 static int read_press_kind(const cJSON *root, key_def_t *key, char *err, size_t err_size)

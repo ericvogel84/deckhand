@@ -52,6 +52,8 @@
 #define CONNECT_TIMEOUT_S 5L
 #define STATE_TIMEOUT_S   20L
 #define STREAM_TIMEOUT_S  60L
+#define STATUS_TIMEOUT_S  3L
+#define STATUS_CACHE_S    5L
 
 /* GET /api/preview.jpg: one key, drawn like the deck (T-050). */
 #define PREVIEW_JPEG_MAX  KEY_JPEG_MAX_SIZE
@@ -69,6 +71,13 @@ static char g_page[PAGE_MAX + 1];
 
 static CURL *g_curl;
 static volatile sig_atomic_t g_stop;
+
+/* GET /api/status: the dev server cannot restart, so a save stands in for one. */
+static uint32_t g_boot_id;
+/* Home Assistant reachability, cached for a few seconds. */
+static bool g_ha_live_value;
+static bool g_ha_live_cached;
+static time_t g_ha_live_time;
 
 typedef struct {
     char data[STATE_BODY_MAX + 1];
@@ -628,6 +637,107 @@ static int stream_head(int fd)
     return send_all(fd, head, sizeof head - 1);
 }
 
+/* One GET <ha_url>/api/: any answer but 401 means Home Assistant is reachable. */
+static bool probe_ha_live(void)
+{
+    char url[URL_MAX];
+    struct curl_slist *headers;
+    CURLcode rc;
+    CURLcode info;
+    long http_code = 0;
+    bool live = false;
+
+    if (build_url("/api/", url, sizeof url) != 0) {
+        return false;
+    }
+    headers = make_ha_headers();
+    if (headers == NULL) {
+        return false;
+    }
+
+    g_state_body.len = 0;
+    g_state_body.too_large = false;
+    g_state_body.data[0] = '\0';
+
+    curl_easy_reset(g_curl);
+    rc = curl_easy_setopt(g_curl, CURLOPT_URL, url);
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_HTTPGET, 1L);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_CONNECTTIMEOUT, CONNECT_TIMEOUT_S);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_TIMEOUT, STATUS_TIMEOUT_S);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_HTTPHEADER, headers);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_WRITEFUNCTION, buffer_write_cb);
+    }
+    if (rc == CURLE_OK) {
+        rc = curl_easy_setopt(g_curl, CURLOPT_WRITEDATA, &g_state_body);
+    }
+    if (rc != CURLE_OK) {
+        curl_slist_free_all(headers);
+        return false;
+    }
+
+    rc = curl_easy_perform(g_curl);
+    info = curl_easy_getinfo(g_curl, CURLINFO_RESPONSE_CODE, &http_code);
+    curl_slist_free_all(headers);
+
+    if (info == CURLE_OK && rc == CURLE_OK && http_code > 0 && http_code != 401) {
+        live = true;
+    }
+    return live;
+}
+
+static bool ha_is_live(void)
+{
+    time_t now = time(NULL);
+
+    if (!g_ha_live_cached || now - g_ha_live_time >= STATUS_CACHE_S) {
+        g_ha_live_value = probe_ha_live();
+        g_ha_live_time = now;
+        g_ha_live_cached = true;
+    }
+    return g_ha_live_value;
+}
+
+/* GET /api/status: the page shows chips, an offline banner and a saving modal (T-057a). */
+static int serve_status(int fd)
+{
+    web_status_t status;
+
+    memset(&status, 0, sizeof status);
+    status.ha_live = ha_is_live();
+    (void)snprintf(status.wifi_ssid, sizeof status.wifi_ssid, "%s", g_config.wifi_ssid);
+    status.has_rssi = true;
+    status.rssi = -55; /* there is no radio on the Mac */
+    status.boot_id = g_boot_id;
+
+    int len = web_status_to_json(&status, g_json, sizeof g_json);
+
+    if (len < 0) {
+        return send_error(fd, 500, "could not build status JSON");
+    }
+    send_response(fd, 200, "application/json", g_json, (size_t)len);
+    return 200;
+}
+
+/* A time-based id, different from the one before. */
+static uint32_t next_boot_id(uint32_t previous)
+{
+    uint32_t candidate = (uint32_t)time(NULL);
+
+    if (candidate == previous) {
+        candidate = previous == UINT32_MAX ? 1u : previous + 1;
+    }
+    return candidate;
+}
+
 /* Write Home Assistant's answer straight to the browser as it arrives. */
 static size_t stream_write_cb(char *ptr, size_t size, size_t nmemb, void *userdata)
 {
@@ -861,6 +971,8 @@ static int serve_config_post(int fd, size_t body_len)
     }
 
     g_config = updated;
+    /* The device restarts after a save; the dev server only changes its boot id. */
+    g_boot_id = next_boot_id(g_boot_id);
     send_response(fd, 200, "application/json", "{\"ok\":true}", sizeof "{\"ok\":true}" - 1);
     return 200;
 }
@@ -1367,6 +1479,12 @@ static int dispatch(int fd, const request_t *req)
         }
         return serve_wifi_scan(fd);
     }
+    if (strcmp(req->path, "/api/status") == 0) {
+        if (strcmp(req->method, "GET") != 0) {
+            return send_error(fd, 405, "method not allowed");
+        }
+        return serve_status(fd);
+    }
     if (strcmp(req->path, "/api/preview.jpg") == 0) {
         if (strcmp(req->method, "GET") != 0) {
             return send_error(fd, 405, "method not allowed");
@@ -1624,6 +1742,7 @@ int main(int argc, char **argv)
     if (load_config(g_config_path) != 0) {
         return 1;
     }
+    g_boot_id = next_boot_id(0);
     if (install_signals() != 0) {
         return 1;
     }

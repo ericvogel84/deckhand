@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "deck_config.h"
 #include "ha_api.h"
@@ -93,6 +94,24 @@ typedef struct {
  * when out != NULL and size > 0. count 0 writes {"networks":[]}.
  */
 int web_wifi_scan_to_json(const web_wifi_net_t *nets, size_t count, char *out, size_t size);
+
+/*
+ * The deck's own status for the settings page (T-057a): the Home Assistant
+ * link, the Wi-Fi network and signal, and an id that changes on every start.
+ */
+typedef struct {
+    bool ha_live;      /* HA session connected and subscribed */
+    char wifi_ssid[33]; /* the network the deck is on (or configured for) */
+    bool has_rssi;
+    int rssi;          /* dBm, when has_rssi */
+    uint32_t boot_id;  /* changes on every start of the device */
+} web_status_t;
+
+/*
+ * {"ha":"connected"|"offline","wifi":{"ssid":"...","rssi":-58|null},"boot":<unsigned number>}.
+ * Length written, or -1 for NULL arguments or when it does not fit (never overflows).
+ */
+int web_status_to_json(const web_status_t *st, char *out, size_t size);
 
 /*
  * "Try press" from the settings page: what a key press would do, without the

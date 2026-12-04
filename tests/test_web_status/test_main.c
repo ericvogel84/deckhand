@@ -31,7 +31,7 @@ static void test_connected(void) {
     cJSON *wifi = cJSON_GetObjectItem(root, "wifi");
     TEST_ASSERT_EQUAL_STRING("HomeNet", cJSON_GetObjectItem(wifi, "ssid")->valuestring);
     TEST_ASSERT_EQUAL_INT(-58, cJSON_GetObjectItem(wifi, "rssi")->valueint);
-    TEST_ASSERT_EQUAL_DOUBLE(3735928559.0, cJSON_GetObjectItem(root, "boot")->valuedouble);   /* unsigned, whole */
+    TEST_ASSERT_TRUE(cJSON_GetObjectItem(root, "boot")->valuedouble == 3735928559.0);   /* unsigned, whole */
     cJSON_Delete(root);
 }
 
