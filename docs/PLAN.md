@@ -95,7 +95,7 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
   tight on RAM). Removed from the tree; it lives in commit 53a170b. See ADR-013 update.
 - ~~T-042 / T-043~~ parked with it (draft in `~/.cache/deckhand-drafts/T-042/`)
 - [x] T-044 Weather key (owner, 2026-12-03, like Elgato's weather plugin): condition icon + temperature + condition word
-- [ ] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
+- [x] T-045 Weather tap: the next 12 hours as a small chart (temperature line, rain bars, high/low), back after 10 s
   (owner picked 12 h and 10 s). deck_core: streaming forecast parser + chart face
 - [ ] T-046 Weather firmware + settings page: fetch `weather.get_forecasts` (hourly) on tap; "Weather" in the kind list
 - [ ] Thermostat key + thermostat page (owner approved the mock-up, 2026-12-03). Key: inside temp + mode. Tap: the

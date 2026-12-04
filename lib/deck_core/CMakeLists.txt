@@ -4,5 +4,5 @@ idf_component_register(SRCS "src/deck_core.c" "src/streamdeck.c" "src/key_image.
                             "src/ha_ws.c" "src/ws_frame.c" "src/ha_session.c" "src/settings_plan.c"
                             "src/setup_mode.c" "src/key_assets.c" "src/key_assets_data.c"
                             "src/key_face.c"
-                            "src/art.c"
+                            "src/art.c" "src/forecast.c"
                        INCLUDE_DIRS "include")

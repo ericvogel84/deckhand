@@ -2,6 +2,7 @@
 #define KEY_FACE_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "key_assets.h"
 #include "key_image.h"
@@ -16,7 +17,8 @@ typedef enum {
     KEY_FACE_TOGGLE,   /* on/off entity (light, lock, play/pause) */
     KEY_FACE_ACTION,   /* momentary action (scene, next track, volume) */
     KEY_FACE_EMPTY,    /* nothing drawn: the ground only, no tile */
-    KEY_FACE_WEATHER   /* weather: condition icon, temperature, condition label */
+    KEY_FACE_WEATHER,  /* weather: condition icon, temperature, condition label */
+    KEY_FACE_CHART     /* weather chart: temperature line, rain bars, high and low */
 } key_face_kind_t;
 
 /* No icon on this key (the label-only layouts). */
@@ -35,6 +37,9 @@ typedef struct {
     const char *unit;   /* VALUE only: drawn small right after the value; NULL or "" = no unit */
     const uint8_t *art; /* ART_SIZE x ART_SIZE RGB for the tile, or NULL */
     bool art_dim;       /* draw the art dimmed, with the face's icon on top */
+    int chart_count;          /* CHART only: entries in the chart */
+    const int16_t *chart_temp; /* CHART only: whole degrees per entry */
+    const uint8_t *chart_rain; /* CHART only: bar heights 0..100 % per entry */
 } key_face_t;
 
 /*

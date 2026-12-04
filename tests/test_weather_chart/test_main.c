@@ -148,7 +148,7 @@ static void sample(forecast_t *f, int n) {
     f->count = (uint8_t)n;
     for (int i = 0; i < n; i++) {
         f->temp[i] = (int16_t)(44 + (i > 5 ? 2 : 0));
-        f->rain_amount[i] = (uint16_t)(i >= 4 && i <= 9 ? 1 + i % 3 : 0);
+        f->rain_amount[i] = (uint16_t)(i >= 4 && i <= 9 ? 2 * (1 + i % 3) : 0);   /* 4,6,2,4,6,2 */
     }
 }
 
@@ -174,8 +174,8 @@ static void test_chart_shows_then_expires(void) {
     TEST_ASSERT_EQUAL_INT16(44, lk.chart_temp[0]);
     TEST_ASSERT_EQUAL_INT16(46, lk.chart_temp[11]);
     TEST_ASSERT_EQUAL_UINT8(0, lk.chart_rain[0]);
-    TEST_ASSERT_EQUAL_UINT8(100, lk.chart_rain[5]);                    /* 3 hundredths = the biggest: full bar */
-    TEST_ASSERT_EQUAL_UINT8(33, lk.chart_rain[6]);                     /* 1 of 3, rounded down */
+    TEST_ASSERT_EQUAL_UINT8(100, lk.chart_rain[5]);                    /* 6 hundredths = the biggest: full bar */
+    TEST_ASSERT_EQUAL_UINT8(33, lk.chart_rain[6]);                     /* 2 of 6, rounded down */
     TEST_ASSERT_FALSE(key_view_expire(&rt, 14999));
     TEST_ASSERT_TRUE(rt.chart_active);
     TEST_ASSERT_TRUE(key_view_expire(&rt, 15000));                     /* KEY_CHART_MS = 10 s */

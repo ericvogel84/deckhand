@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "deck_config.h"
+#include "forecast.h"
 #include "ha_api.h"
 #include "key_face.h"
 #include "key_image.h"
@@ -19,6 +20,7 @@ extern "C" {
 #define KEY_FLASH_MS          150
 #define KEY_PENDING_LIGHT_MS  3000
 #define KEY_PENDING_LOCK_MS   15000   /* Z-Wave locks and covers are slow */
+#define KEY_CHART_MS          10000   /* how long the weather chart stays up */
 
 /* Per-key live state: the last Home Assistant state, the press confirmation,
    the press flash and the pending look waiting for Home Assistant to confirm. */
@@ -33,6 +35,9 @@ typedef struct {
     bool pending_active;
     ha_state_t press_state;     /* the state when the pending press was made */
     char pending_word[16];      /* "ON...", "LOCKING...", ... */
+    forecast_t forecast;        /* the last forecast shown on a weather key */
+    bool chart_active;          /* the weather key shows the forecast chart */
+    uint32_t chart_until_ms;    /* chart deadline; only meaningful while chart_active */
 } key_runtime_t;
 
 /* What one key shows. label may contain one '\n'. */
@@ -51,6 +56,9 @@ typedef struct {
     char label[KEY_LABEL_MAX];         /* "" = no label */
     char value[KEY_VALUE_TEXT_MAX];    /* VALUE only; "" = draw "--" */
     char unit[KEY_VALUE_TEXT_MAX];     /* VALUE only; "" = no unit */
+    uint8_t chart_count;                          /* CHART only */
+    int16_t chart_temp[FORECAST_HOURS];           /* CHART only: whole degrees */
+    uint8_t chart_rain[FORECAST_HOURS];           /* CHART only: bar heights 0..100 % */
 } key_face_look_t;                     /* plain data: safe to copy and memcmp (no pointers) */
 
 /* What a key press asks Home Assistant to do; the entity is the key's entity_id. */
@@ -62,6 +70,7 @@ typedef struct {
 #define KEY_ACTION_NONE    0
 #define KEY_ACTION_CALL    1
 #define KEY_ACTION_CONFIRM 2   /* asks for a confirming second press (locked lock, or opening a garage/gate/door) */
+#define KEY_ACTION_FORECAST 3  /* fetch the hourly forecast for this key's entity, then key_view_show_forecast */
 
 /* True for the kinds whose look depends on a Home Assistant state. */
 bool key_view_needs_state(const key_def_t *def);
@@ -132,6 +141,14 @@ bool key_view_confirm_expired(key_runtime_t *rt, uint32_t now_ms);
  * look may have changed). false for NULL.
  */
 bool key_view_expire(key_runtime_t *rt, uint32_t now_ms);
+
+/*
+ * Show the forecast chart on a weather key for KEY_CHART_MS from now_ms.
+ * Does nothing unless def is a weather key and f has at least one entry.
+ * NULL-safe.
+ */
+void key_view_show_forecast(const key_def_t *def, key_runtime_t *rt, const forecast_t *f,
+                            uint32_t now_ms);
 
 #ifdef __cplusplus
 }

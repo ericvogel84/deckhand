@@ -2,9 +2,11 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "art.h"
+#include "forecast.h"
 #include "key_assets.h"
 #include "key_image.h"
 #include "key_tokens.h"
@@ -582,6 +584,165 @@ static bool draw_icon(key_image_t *img, int icon, int size, int x, int y, rgb_t 
     return true;
 }
 
+/* ---- chart ---- */
+
+/* Entries drawn, bounded by the look's arrays. */
+static int chart_count_of(const key_face_t *face)
+{
+    if (face->chart_count <= 0) {
+        return 0;
+    }
+    return face->chart_count > FORECAST_HOURS ? FORECAST_HOURS : face->chart_count;
+}
+
+/* Column of entry i: evenly spread over the plot area. */
+static int chart_x(int index, int count)
+{
+    if (count <= 1) {
+        return (KEY_CHART_X0 + KEY_CHART_X1) / 2;
+    }
+    return KEY_CHART_X0 + index * (KEY_CHART_X1 - KEY_CHART_X0) / (count - 1);
+}
+
+static bool chart_in_plot(int x, int y)
+{
+    return x >= KEY_CHART_X0 && x <= KEY_CHART_X1 && y >= KEY_CHART_Y0 && y <= KEY_CHART_Y1;
+}
+
+static void plot_pixel(key_image_t *img, int x, int y, rgb_t color)
+{
+    if (chart_in_plot(x, y)) {
+        blend_pixel(img, x, y, color, 255);
+    }
+}
+
+/* Bars first: 3 px wide, standing on the bottom of the plot, 0 % draws nothing. */
+static void draw_rain_bars(key_image_t *img, const key_face_t *face, int count, rgb_t color)
+{
+    const int span = KEY_CHART_Y1 - KEY_CHART_Y0;
+
+    for (int i = 0; i < count; i++) {
+        const int pct = face->chart_rain[i];
+        if (pct <= 0) {
+            continue;
+        }
+
+        int height = pct * span / 100;
+        if (height < 1) {
+            height = 1;
+        }
+        if (height > span) {
+            height = span;
+        }
+
+        const int x = chart_x(i, count);
+        const int top = KEY_CHART_Y1 - height;
+        for (int px = x - 1; px <= x + 1; px++) {
+            for (int y = top; y <= KEY_CHART_Y1; y++) {
+                plot_pixel(img, px, y, color);
+            }
+        }
+    }
+}
+
+/* A 2 px thick straight segment between two points, clipped to the plot. */
+static void draw_segment(key_image_t *img, int x0, int y0, int x1, int y1, rgb_t color)
+{
+    /* Step along the longer axis and stamp a 2x2 block, so steep segments stay solid. */
+    const int dx = x1 > x0 ? x1 - x0 : x0 - x1;
+    const int dy = y1 > y0 ? y1 - y0 : y0 - y1;
+    const int steps = dx > dy ? dx : dy;
+    for (int s = 0; s <= steps; s++) {
+        const int x = steps == 0 ? x0 : x0 + (x1 - x0) * s / steps;
+        const int y = steps == 0 ? y0 : y0 + (y1 - y0) * s / steps;
+        plot_pixel(img, x, y, color);
+        plot_pixel(img, x + 1, y, color);
+        plot_pixel(img, x, y + 1, color);
+        plot_pixel(img, x + 1, y + 1, color);
+    }
+}
+
+/* The temperature line on top of the bars; one entry is a single 3x3 dot. */
+static void draw_temp_line(key_image_t *img, const key_face_t *face, int count, rgb_t color)
+{
+    const int span = KEY_CHART_Y1 - KEY_CHART_Y0;
+    const int middle = (KEY_CHART_Y0 + KEY_CHART_Y1) / 2;
+
+    if (count <= 1) {
+        const int x = chart_x(0, count);
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                plot_pixel(img, x + dx, middle + dy, color);
+            }
+        }
+        return;
+    }
+
+    int16_t lo = face->chart_temp[0];
+    int16_t hi = face->chart_temp[0];
+    for (int i = 1; i < count; i++) {
+        if (face->chart_temp[i] < lo) {
+            lo = face->chart_temp[i];
+        }
+        if (face->chart_temp[i] > hi) {
+            hi = face->chart_temp[i];
+        }
+    }
+    const int range = (int)hi - (int)lo;
+
+    int prev_x = chart_x(0, count);
+    int prev_y;
+    if (range == 0) {
+        prev_y = middle;
+    } else {
+        prev_y = KEY_CHART_Y1 - ((int)face->chart_temp[0] - lo) * span / range;
+    }
+
+    for (int i = 1; i < count; i++) {
+        const int x = chart_x(i, count);
+        const int y = range == 0 ? middle
+                                 : KEY_CHART_Y1 - ((int)face->chart_temp[i] - lo) * span / range;
+        draw_segment(img, prev_x, prev_y, x, y, color);
+        prev_x = x;
+        prev_y = y;
+    }
+}
+
+/* High left in ink, low right in the neutral role, label font, above the plot. */
+static void draw_high_low(key_image_t *img, const key_face_t *face, int count,
+                          const key_theme_t *theme)
+{
+    const key_font_t *font = key_font(KEY_FONT_LABEL_12);
+    if (font == NULL) {
+        return;
+    }
+
+    int16_t lo = face->chart_temp[0];
+    int16_t hi = face->chart_temp[0];
+    for (int i = 1; i < count; i++) {
+        if (face->chart_temp[i] < lo) {
+            lo = face->chart_temp[i];
+        }
+        if (face->chart_temp[i] > hi) {
+            hi = face->chart_temp[i];
+        }
+    }
+
+    char text[12];
+    int len = snprintf(text, sizeof text, "%d\xC2\xB0", (int)hi);
+    if (len > 0 && (size_t)len < sizeof text) {
+        draw_text_at(img, font, text, (size_t)len, KEY_CHART_X0, KEY_CHART_TEXT_BASELINE_Y,
+                     theme->ink);
+    }
+
+    len = snprintf(text, sizeof text, "%d\xC2\xB0", (int)lo);
+    if (len > 0 && (size_t)len < sizeof text) {
+        const int width = text_width(font, text, (size_t)len);
+        draw_text_at(img, font, text, (size_t)len, KEY_CHART_X1 - width,
+                     KEY_CHART_TEXT_BASELINE_Y, theme->role[KEY_ROLE_NEUTRAL]);
+    }
+}
+
 /* ---- key ---- */
 
 int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t *face)
@@ -649,6 +810,20 @@ int key_face_render(key_image_t *img, const key_theme_t *theme, const key_face_t
 
     key_image_fill(img, theme->ground);
     draw_tile(img, fill);
+
+    if (face->kind == KEY_FACE_CHART) {
+        const int count = chart_count_of(face);
+
+        if (count > 0 && face->chart_temp != NULL) {
+            if (face->chart_rain != NULL) {
+                draw_rain_bars(img, face, count, theme->role[KEY_ROLE_MEDIA]);
+            }
+            draw_temp_line(img, face, count, theme->role[KEY_ROLE_LIGHT]);
+            draw_high_low(img, face, count, theme);
+        }
+        truncated |= draw_label_line(img, face->label, KEY_LABEL_BASELINE_Y, theme->ink);
+        return truncated ? 1 : 0;
+    }
 
     if (face->kind == KEY_FACE_WEATHER) {
         const rgb_t icon_color =

@@ -832,6 +832,38 @@ static void face_weather(const key_runtime_t *rt, key_face_look_t *out)
     }
 }
 
+/* The weather chart: the first hours of the forecast as temperatures, rain bars and a title. */
+static void face_chart(const key_runtime_t *rt, key_face_look_t *out)
+{
+    const forecast_t *f = &rt->forecast;
+    const uint8_t count = f->count > FORECAST_HOURS ? FORECAST_HOURS : f->count;
+
+    out->kind = KEY_FACE_CHART;
+    out->role = KEY_ROLE_NEUTRAL;
+    snprintf(out->label, sizeof out->label, "NEXT %u H", (unsigned)count);
+    out->chart_count = count;
+
+    uint16_t largest = 0;
+
+    if (!f->has_chance) {
+        for (uint8_t i = 0; i < count; i++) {
+            if (f->rain_amount[i] > largest) {
+                largest = f->rain_amount[i];
+            }
+        }
+    }
+    const uint32_t scale = largest < 4 ? 4 : largest;   /* floor: 4 hundredths, so a drizzle is not a full bar */
+
+    for (uint8_t i = 0; i < count; i++) {
+        out->chart_temp[i] = f->temp[i];
+        if (f->has_chance) {
+            out->chart_rain[i] = f->rain_chance[i] > 100 ? 100 : f->rain_chance[i];
+        } else {
+            out->chart_rain[i] = (uint8_t)((uint32_t)f->rain_amount[i] * 100u / scale);
+        }
+    }
+}
+
 static void face_media(key_kind_t kind, const key_runtime_t *rt, const char *title,
                        key_face_look_t *out)
 {
@@ -908,7 +940,11 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         return;
 
     case KEY_WEATHER:
-        face_weather(rt, out);
+        if (rt->chart_active) {
+            face_chart(rt, out);
+        } else {
+            face_weather(rt, out);
+        }
         return;
 
     case KEY_MEDIA_PREV:
@@ -971,6 +1007,9 @@ void key_face_from_look(const key_face_look_t *look, key_face_t *face)
     face->label = look->label[0] != '\0' ? look->label : NULL;
     face->value = look->value[0] != '\0' ? look->value : NULL;
     face->unit = look->unit[0] != '\0' ? look->unit : NULL;
+    face->chart_count = look->chart_count;
+    face->chart_temp = look->chart_temp;
+    face->chart_rain = look->chart_rain;
 }
 
 static int set_action(key_action_t *out, const char *domain, const char *service)
@@ -1137,6 +1176,19 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
         return -1;
     }
 
+    if (def->kind == KEY_WEATHER) {
+        if (rt->chart_active) {
+            rt->chart_active = false;
+            return KEY_ACTION_NONE;
+        }
+        rt->pending_active = false;
+        rt->flash_active = true;
+        rt->flash_until_ms = now_ms + KEY_FLASH_MS;
+        copy_truncated(out->domain, sizeof out->domain, "weather");
+        copy_truncated(out->service, sizeof out->service, "get_forecasts");
+        return KEY_ACTION_FORECAST;
+    }
+
     /* A new press retires whatever the last one was waiting for. */
     rt->pending_active = false;
     start_flash(def, rt, now_ms);
@@ -1196,8 +1248,27 @@ bool key_view_expire(key_runtime_t *rt, uint32_t now_ms)
         rt->pending_active = false;
         cleared = true;
     }
+    if (rt->chart_active && deadline_reached(now_ms, rt->chart_until_ms)) {
+        rt->chart_active = false;
+        cleared = true;
+    }
     if (key_view_confirm_expired(rt, now_ms)) {
         cleared = true;
     }
     return cleared;
+}
+
+void key_view_show_forecast(const key_def_t *def, key_runtime_t *rt, const forecast_t *f,
+                            uint32_t now_ms)
+{
+    if (def == NULL || rt == NULL || f == NULL) {
+        return;
+    }
+    if (def->kind != KEY_WEATHER || f->count == 0) {
+        return;
+    }
+
+    rt->forecast = *f;
+    rt->chart_active = true;
+    rt->chart_until_ms = now_ms + KEY_CHART_MS;
 }
