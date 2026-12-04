@@ -24,11 +24,12 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Next up
 1. Owner tries weather + thermostat on the deck (manual checks in T-046 / T-049). Then vacuum key (start / dock).
    No alarm panel in their HA: alarm kind dropped.
-2. Designer hand-off: picks recorded in `~/.cache/deckhand-drafts/DECK-FEEDBACK.md` (push/PR needs owner OK).
+2. Designer hand-off: PR #2 (branch deck-build, owner OK 2026-12-04) carries the build + docs/design/DECK-FEEDBACK.md.
+   Later commits on main are not on GitHub until pushed again (ask first).
 3. Roadmap #5 tap / double-tap / hold (hold-to-repeat on thermostat +/-), more pages. "Everything locked?" dropped by the owner.
 
 ## Open questions for the owner
-- Swatch picks; designer PR (push + PR with `~/.cache/deckhand-drafts/DECK-FEEDBACK.md`)? Not pushed; ask first.
+- Designer: who reviews PR #2, and merge it (with #1) once they're happy?
 - License (MIT suggested); before going public: old commits still hold the HA LAN address (rewrite history or
   publish a fresh copy); "something fun" on the 1.3" LCD.
 
