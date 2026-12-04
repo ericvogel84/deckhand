@@ -97,5 +97,13 @@ check "save bar hidden at rest"  'grep -q "id=\"save-bar\"[^>]*hidden\|hidden[^>
 check "keys, editor, connections" '[ "$(pos "id=\"grid\"")" -lt "$(pos "id=\"editor-heading\"")" ] && [ "$(pos "id=\"editor-heading\"")" -lt "$(pos "id=\"ha-url\"")" ]'
 check "system fonts only"        '! grep -qiE "@font-face|[^a-z]url\\(" web/settings.html'
 
+# T-056: the key editor (SETTINGS-PAGE.md section 4); key 1 (sensor.solar_power, SOLAR) is selected at load
+check "editor preview header"    'grep -q "id=\"editor-preview\"[^>]*src=\"/api/preview.jpg?kind=sensor&amp;entity_id=sensor.solar_power\|src=\"/api/preview.jpg?kind=sensor&amp;entity_id=sensor.solar_power[^\"]*\"[^>]*id=\"editor-preview\"" "$TMP/dom.html"'
+check "entity checked by itself" 'inside entity-check "Found · Solar Power is 1534 W"'
+check "no Test button"           '! grep -q "id=\"test\"" "$TMP/dom.html"'
+check "Press it now"             'inside try-press "Press it now" && grep -q "id=\"press-note\"" "$TMP/dom.html"'
+check "label fit badge"          'inside label-badge "Fits"'
+check "entity count in the list" 'inside suggestions "id=\"entities-status\""'
+
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]

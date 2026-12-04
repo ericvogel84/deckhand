@@ -144,6 +144,10 @@ check "bad preview 400"        '[ "$CODE" = 400 ]'
 req POST '/api/preview.jpg' '{}'
 check "preview POST 405"       '[ "$CODE" = 405 ]'
 
+# T-056: a missing entity is a 404 (not "Home Assistant unreachable"), so the page can say "Not found"
+req GET '/api/state?entity=light.missing'
+check "missing entity 404"     '[ "$CODE" = 404 ] && [[ "$BODY" == *"not found"* ]]'
+
 check "no secret in responses" '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/all_bodies"'
 check "no secret in log"       '! grep -q -e "test-token" -e "wrong-token" -e "testpass" "$TMP/server.log"'
 check "listens on loopback only" '! lsof -nP -iTCP:$PORT -sTCP:LISTEN | grep -q "\*:$PORT"'
