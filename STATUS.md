@@ -24,8 +24,8 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
 
 ## Next up
-1. Owner tries the vacuum key (T-052/T-052b, on the deck). Designer #3 (docs, targets deck-build): owner to try
-   North Woods swatches on the deck; state looks DONE (T-054, on the deck; owner to see a lock blink). Designer #4: settings/setup page request (sent 2026-12-04, docs + demo only).
+1. Owner accepted 2026-12-04: vacuum key, T-054 blink ("I like the blink"), North Woods as is ("the dark theme
+   works nice": no swatch round; tell the designer). Designer #4 (settings page) pending. Designer #4: settings/setup page request (sent 2026-12-04, docs + demo only).
    No alarm panel in their HA: alarm kind dropped.
 2. Designer hand-off: PR #2 (branch deck-build, owner OK 2026-12-04) carries the build + docs/design/DECK-FEEDBACK.md.
    Later commits on main are not on GitHub until pushed again (ask first).

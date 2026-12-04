@@ -68,3 +68,8 @@ will show them brighter and warmer than the deck does. Please keep that in mind 
 ## Where to look
 - Tokens: `docs/design/tokens.json` (the firmware is generated from it: `bash tools/assets/run.sh`).
 - Renders on the Mac: `bash tools/preview/run.sh` writes PNGs of the example layout in both themes.
+
+## Owner decisions after #3 (2026-12-04)
+- State looks built as specified (T-054) and running on the deck. Owner: "I like the blink."
+- North Woods: the owner is happy with it as it is ("the dark theme works nice"), so no swatch round for now.
+  The current values stay.
