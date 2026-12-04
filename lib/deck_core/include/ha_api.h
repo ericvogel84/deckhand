@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,6 +13,7 @@ extern "C" {
 #define HA_UNIT_MAX  16
 #define HA_DEVICE_CLASS_MAX 24
 #define HA_TEMPERATURE_MAX 8
+#define HA_ACTION_MAX 16
 #define HA_PATH_MAX  128
 #define HA_BODY_MAX  128
 /* All sizes include the NUL terminator: a value may be at most MAX-1 characters. */
@@ -21,7 +23,9 @@ typedef struct {
     char state[HA_STATE_MAX];
     char unit[HA_UNIT_MAX];
     char device_class[HA_DEVICE_CLASS_MAX];
-    char temperature[HA_TEMPERATURE_MAX];   /* weather: whole degrees, e.g. "-4"; "" when unknown */
+    char temperature[HA_TEMPERATURE_MAX];          /* weather: whole degrees, e.g. "-4"; "" when unknown */
+    char current_temperature[HA_TEMPERATURE_MAX];  /* climate: whole degrees; "" when unknown */
+    char action[HA_ACTION_MAX];                    /* climate: hvac_action, e.g. "heating"; "" when unknown */
 } ha_state_t;
 
 /*
@@ -32,7 +36,9 @@ typedef struct {
  * out->unit and attributes.device_class to out->device_class when they are
  * present and strings, otherwise those fields are "". attributes.temperature
  * is rounded to a whole number, half away from zero, into out->temperature
- * when it is a JSON number, otherwise it is "".
+ * when it is a JSON number, otherwise it is "". attributes.current_temperature
+ * and attributes.hvac_action (a string) fill out->current_temperature and
+ * out->action by the same rules.
  * Values longer than their field are truncated.
  *
  * Returns 0 on success. Returns -1 if json or out is NULL, len is 0, the JSON
@@ -40,6 +46,41 @@ typedef struct {
  * a string. On failure out is set to empty strings when it is non-NULL.
  */
 int ha_parse_state(const char *json, size_t len, ha_state_t *out);
+
+/*
+ * The climate attributes the thermostat page draws (T-047/T-048).
+ *
+ * Temperatures are tenths of a degree, rounded half away from zero; humidity
+ * is a whole percent, rounded. A null, missing or non-numeric attribute leaves
+ * its has_* flag false and its value 0. Lists keep the first CLIMATE_LIST_MAX
+ * string entries that fit CLIMATE_NAME_MAX (including the NUL); a name that
+ * does not fit is dropped, not cut. min_x10/max_x10/step_x10 fall back to
+ * Home Assistant's defaults for the unit when the attribute is missing.
+ */
+#define CLIMATE_LIST_MAX 6
+#define CLIMATE_NAME_MAX 20          /* incl. NUL */
+typedef struct {
+    char mode[16];                   /* state */
+    char action[HA_ACTION_MAX];      /* hvac_action or "" */
+    bool has_current, has_humidity, has_target, has_low, has_high;
+    int current_x10, humidity, target_x10, low_x10, high_x10;   /* tenths of a degree; humidity in % (rounded) */
+    int min_x10, max_x10, step_x10;
+    bool fahrenheit;                 /* temperature_unit "°F" (UTF-8) */
+    uint8_t mode_count, fan_count, preset_count;
+    char modes[CLIMATE_LIST_MAX][CLIMATE_NAME_MAX];
+    char fan_modes[CLIMATE_LIST_MAX][CLIMATE_NAME_MAX];
+    char presets[CLIMATE_LIST_MAX][CLIMATE_NAME_MAX];
+    char fan_mode[CLIMATE_NAME_MAX], preset[CLIMATE_NAME_MAX];
+} ha_climate_t;                      /* <= 512 bytes */
+
+/*
+ * Parse the body of GET /api/states/climate.<name> into out.
+ *
+ * Returns 0 on success. Returns -1 for NULL json/out, empty input, bad JSON,
+ * or a top level that is not an object or has no string "state". On failure
+ * out is cleared.
+ */
+int ha_parse_climate(const char *json, size_t len, ha_climate_t *out);
 
 /*
  * Build the request path for a state read, e.g. "/api/states/light.porch".

@@ -71,6 +71,7 @@ typedef struct {
 #define KEY_ACTION_CALL    1
 #define KEY_ACTION_CONFIRM 2   /* asks for a confirming second press (locked lock, or opening a garage/gate/door) */
 #define KEY_ACTION_FORECAST 3  /* fetch the hourly forecast for this key's entity, then key_view_show_forecast */
+#define KEY_ACTION_PAGE    4   /* open this key's page (the thermostat) */
 
 /* True for the kinds whose look depends on a Home Assistant state. */
 bool key_view_needs_state(const key_def_t *def);
@@ -121,7 +122,7 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
  * other state -> KEY_ACTION_NONE. Media keys: the same services as a press.
  * Switch: <entity domain>/toggle when the entity is allowed for the kind.
  * Run: scene and script turn_on, button and input_button press, else nothing.
- * KEY_NONE, sensors, status and weather keys -> KEY_ACTION_NONE.
+ * KEY_NONE, sensors, status, weather and thermostat keys -> KEY_ACTION_NONE.
  *
  * Returns one of the KEY_ACTION_* values, or -1 when def or out is NULL.
  */

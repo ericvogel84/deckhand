@@ -583,7 +583,8 @@ int web_config_from_json(const char *json, size_t len, const deck_config_t *curr
  */
 static const char ENTITY_TEMPLATE_BODY[] =
     "{\"template\":\"{% for s in states if s.domain in "
-    "['sensor','light','lock','cover','weather','media_player','switch','input_boolean','fan',"
+    "['sensor','light','lock','cover','weather','climate','media_player','switch',"
+    "'input_boolean','fan',"
     "'automation','scene','script','button','input_button',"
     "'binary_sensor','person','device_tracker'] %}"
     "{{ s.entity_id }}\\t"

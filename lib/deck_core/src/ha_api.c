@@ -113,10 +113,11 @@ static void format_temperature(char *dst, size_t dst_size, double temperature)
     snprintf(dst, dst_size, "%lld", rounded);
 }
 
-/* Copy attributes.temperature as whole degrees, or clear dst when absent or not a number. */
-static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes)
+/* Copy attributes.<name> as whole degrees, or clear dst when absent or not a number. */
+static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes,
+                                      const char *name)
 {
-    const cJSON *value = find_attribute(attributes, "temperature");
+    const cJSON *value = find_attribute(attributes, name);
 
     if (cJSON_IsNumber(value)) {
         format_temperature(dst, dst_size, value->valuedouble);
@@ -152,6 +153,8 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
         out->unit[0] = '\0';
         out->device_class[0] = '\0';
         out->temperature[0] = '\0';
+        out->current_temperature[0] = '\0';
+        out->action[0] = '\0';
     }
     if (json == NULL || out == NULL || len == 0) {
         return -1;
@@ -174,7 +177,12 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
                                     "unit_of_measurement");
             copy_attribute_or_clear(out->device_class, sizeof out->device_class, attributes,
                                     "device_class");
-            copy_temperature_or_clear(out->temperature, sizeof out->temperature, attributes);
+            copy_temperature_or_clear(out->temperature, sizeof out->temperature, attributes,
+                                      "temperature");
+            copy_temperature_or_clear(out->current_temperature,
+                                      sizeof out->current_temperature, attributes,
+                                      "current_temperature");
+            copy_attribute_or_clear(out->action, sizeof out->action, attributes, "hvac_action");
             rc = 0;
         }
     }
@@ -186,6 +194,135 @@ int ha_parse_state(const char *json, size_t len, ha_state_t *out)
         out->unit[0] = '\0';
         out->device_class[0] = '\0';
         out->temperature[0] = '\0';
+        out->current_temperature[0] = '\0';
+        out->action[0] = '\0';
+    }
+    return rc;
+}
+
+/* Rounded number for a climate field: half away from zero, false if not a finite number. */
+static bool number_rounded(const cJSON *value, double scale, int *out)
+{
+    if (!cJSON_IsNumber(value)) {
+        return false;
+    }
+
+    const double scaled = value->valuedouble * scale;
+
+    /* NaN fails both compares; huge values cannot be a reading. */
+    if (!(scaled > -1e8 && scaled < 1e8)) {
+        return false;
+    }
+    *out = (int)(scaled >= 0.0 ? (long long)(scaled + 0.5) : (long long)(scaled - 0.5));
+    return true;
+}
+
+static bool copy_tenths_attribute(const cJSON *attributes, const char *name, int *out)
+{
+    return number_rounded(find_attribute(attributes, name), 10.0, out);
+}
+
+static void copy_string_attribute(const cJSON *attributes, const char *name, char *dst,
+                                  size_t dst_size)
+{
+    copy_attribute_or_clear(dst, dst_size, attributes, name);
+}
+
+/*
+ * Copy string entries that fit CLIMATE_NAME_MAX into list, keeping at most
+ * CLIMATE_LIST_MAX of them. Entries that are not strings or do not fit are
+ * skipped. Returns the number kept.
+ */
+static uint8_t copy_name_list(const cJSON *array,
+                              char list[CLIMATE_LIST_MAX][CLIMATE_NAME_MAX])
+{
+    uint8_t count = 0;
+    const cJSON *item = NULL;
+
+    if (!cJSON_IsArray(array)) {
+        return 0;
+    }
+
+    cJSON_ArrayForEach(item, array) {
+        if (count >= CLIMATE_LIST_MAX) {
+            break;
+        }
+        if (!cJSON_IsString(item) || item->valuestring == NULL) {
+            continue;
+        }
+
+        size_t len = strlen(item->valuestring);
+        if (len >= CLIMATE_NAME_MAX) {
+            continue;
+        }
+        memcpy(list[count], item->valuestring, len + 1);
+        count++;
+    }
+    return count;
+}
+
+int ha_parse_climate(const char *json, size_t len, ha_climate_t *out)
+{
+    if (out == NULL) {
+        return -1;
+    }
+    memset(out, 0, sizeof *out);
+
+    if (json == NULL || len == 0) {
+        return -1;
+    }
+
+    cJSON *root = cJSON_ParseWithLength(json, len);
+    if (root == NULL) {
+        return -1;
+    }
+
+    int rc = -1;
+    if (cJSON_IsObject(root)) {
+        const cJSON *state = cJSON_GetObjectItemCaseSensitive(root, "state");
+
+        if (cJSON_IsString(state) && state->valuestring != NULL) {
+            copy_truncated(out->mode, sizeof out->mode, state->valuestring);
+
+            const cJSON *attributes = cJSON_GetObjectItemCaseSensitive(root, "attributes");
+
+            copy_string_attribute(attributes, "hvac_action", out->action, sizeof out->action);
+            out->has_current = copy_tenths_attribute(attributes, "current_temperature",
+                                                     &out->current_x10);
+            out->has_humidity = number_rounded(find_attribute(attributes, "current_humidity"),
+                                               1.0, &out->humidity);
+            out->has_target = copy_tenths_attribute(attributes, "temperature", &out->target_x10);
+            out->has_low = copy_tenths_attribute(attributes, "target_temp_low", &out->low_x10);
+            out->has_high = copy_tenths_attribute(attributes, "target_temp_high", &out->high_x10);
+
+            char unit[HA_UNIT_MAX] = "";
+
+            copy_string_attribute(attributes, "temperature_unit", unit, sizeof unit);
+            out->fahrenheit = strcmp(unit, "\xC2\xB0" "F") == 0;
+
+            out->step_x10 = out->fahrenheit ? 10 : 5;
+            copy_tenths_attribute(attributes, "target_temp_step", &out->step_x10);
+
+            out->min_x10 = out->fahrenheit ? 450 : 70;
+            out->max_x10 = out->fahrenheit ? 950 : 350;
+            copy_tenths_attribute(attributes, "min_temp", &out->min_x10);
+            copy_tenths_attribute(attributes, "max_temp", &out->max_x10);
+
+            out->mode_count = copy_name_list(find_attribute(attributes, "hvac_modes"), out->modes);
+            out->fan_count = copy_name_list(find_attribute(attributes, "fan_modes"),
+                                            out->fan_modes);
+            out->preset_count = copy_name_list(find_attribute(attributes, "preset_modes"),
+                                               out->presets);
+            copy_string_attribute(attributes, "fan_mode", out->fan_mode, sizeof out->fan_mode);
+            copy_string_attribute(attributes, "preset_mode", out->preset, sizeof out->preset);
+            rc = 0;
+        }
+    }
+
+    cJSON_Delete(root);
+
+    if (rc != 0) {
+        memset(out, 0, sizeof *out);
     }
     return rc;
 }

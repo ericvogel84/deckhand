@@ -26,7 +26,7 @@ extern "C" {
 typedef enum {
     KEY_NONE = 0, KEY_SENSOR, KEY_LIGHT, KEY_LOCK,
     KEY_MEDIA_PREV, KEY_MEDIA_PLAY_PAUSE, KEY_MEDIA_NEXT, KEY_MEDIA_VOL_DOWN, KEY_MEDIA_VOL_UP,
-    KEY_SWITCH, KEY_RUN, KEY_STATUS, KEY_COVER, KEY_WEATHER,
+    KEY_SWITCH, KEY_RUN, KEY_STATUS, KEY_COVER, KEY_WEATHER, KEY_THERMOSTAT,
 } key_kind_t;
 
 typedef struct {
@@ -97,7 +97,7 @@ key_kind_t key_kind_from_name(const char *name);
 /*
  * The first Home Assistant domain an entity id of this kind lives in
  * ("sensor", "light", "lock", "media_player", "switch", "scene", "binary_sensor",
- * "cover", "weather", ...), or "" for KEY_NONE and unknown kinds. Used for messages and defaults;
+ * "cover", "weather", "climate", ...), or "" for KEY_NONE and unknown kinds. Used for messages and defaults;
  * use key_kind_allows_entity to accept an entity id.
  */
 const char *key_kind_domain(key_kind_t kind);

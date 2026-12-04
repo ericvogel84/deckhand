@@ -316,10 +316,11 @@ static void format_temperature(char *dst, size_t dst_size, double temperature)
     snprintf(dst, dst_size, "%lld", rounded);
 }
 
-/* Copy attributes.temperature as whole degrees, or clear dst when absent or not a number. */
-static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes)
+/* Copy attributes.<name> as whole degrees, or clear dst when absent or not a number. */
+static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *attributes,
+                                      const char *name)
 {
-    const cJSON *value = find_attribute(attributes, "temperature");
+    const cJSON *value = find_attribute(attributes, name);
 
     if (cJSON_IsNumber(value)) {
         format_temperature(dst, dst_size, value->valuedouble);
@@ -328,10 +329,11 @@ static void copy_temperature_or_clear(char *dst, size_t dst_size, const cJSON *a
     }
 }
 
-/* Copy attributes.temperature when it is a number, otherwise leave dst alone. */
-static void copy_temperature_if_number(char *dst, size_t dst_size, const cJSON *attributes)
+/* Copy attributes.<name> when it is a number, otherwise leave dst alone. */
+static void copy_temperature_if_number(char *dst, size_t dst_size, const cJSON *attributes,
+                                       const char *name)
 {
-    const cJSON *value = find_attribute(attributes, "temperature");
+    const cJSON *value = find_attribute(attributes, name);
 
     if (cJSON_IsNumber(value)) {
         format_temperature(dst, dst_size, value->valuedouble);
@@ -367,7 +369,11 @@ static int apply_added(const cJSON *added, ha_ws_lookup_fn lookup, void *ctx)
                                 "unit_of_measurement");
         copy_attribute_or_clear(state->device_class, sizeof state->device_class, attributes,
                                 "device_class");
-        copy_temperature_or_clear(state->temperature, sizeof state->temperature, attributes);
+        copy_temperature_or_clear(state->temperature, sizeof state->temperature, attributes,
+                                  "temperature");
+        copy_temperature_or_clear(state->current_temperature, sizeof state->current_temperature,
+                                  attributes, "current_temperature");
+        copy_attribute_or_clear(state->action, sizeof state->action, attributes, "hvac_action");
         applied++;
     }
     return applied;
@@ -399,7 +405,13 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
                                      "unit_of_measurement");
             copy_attribute_if_string(state->device_class, sizeof state->device_class, attributes,
                                      "device_class");
-            copy_temperature_if_number(state->temperature, sizeof state->temperature, attributes);
+            copy_temperature_if_number(state->temperature, sizeof state->temperature, attributes,
+                                       "temperature");
+            copy_temperature_if_number(state->current_temperature,
+                                       sizeof state->current_temperature, attributes,
+                                       "current_temperature");
+            copy_attribute_if_string(state->action, sizeof state->action, attributes,
+                                     "hvac_action");
         }
 
         const cJSON *minus = cJSON_GetObjectItemCaseSensitive(entity, "-");
@@ -417,6 +429,10 @@ static int apply_changed(const cJSON *changed, ha_ws_lookup_fn lookup, void *ctx
                     state->device_class[0] = '\0';
                 } else if (strcmp(name->valuestring, "temperature") == 0) {
                     state->temperature[0] = '\0';
+                } else if (strcmp(name->valuestring, "current_temperature") == 0) {
+                    state->current_temperature[0] = '\0';
+                } else if (strcmp(name->valuestring, "hvac_action") == 0) {
+                    state->action[0] = '\0';
                 }
             }
         }
@@ -443,6 +459,8 @@ static int apply_removed(const cJSON *removed, ha_ws_lookup_fn lookup, void *ctx
         state->unit[0] = '\0';
         state->device_class[0] = '\0';
         state->temperature[0] = '\0';
+        state->current_temperature[0] = '\0';
+        state->action[0] = '\0';
         applied++;
     }
     return applied;

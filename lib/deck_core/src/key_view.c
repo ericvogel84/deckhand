@@ -64,7 +64,8 @@ static void build_title(const key_def_t *def, char *out, size_t size)
     case KEY_RUN:
     case KEY_STATUS:
     case KEY_COVER:
-    case KEY_WEATHER: {
+    case KEY_WEATHER:
+    case KEY_THERMOSTAT: {
         const char *dot = strrchr(def->entity_id, '.');
         const char *name = (dot != NULL) ? dot + 1 : def->entity_id;
         size_t i = 0;
@@ -455,6 +456,54 @@ static void look_weather(const key_runtime_t *rt, key_look_t *out)
     set_look(out, COLOR_SENSOR, value, condition);
 }
 
+/* The HVAC mode as the key shows it: a known word, or the state uppercased. */
+static void thermostat_word(const ha_state_t *state, char *out, size_t size)
+{
+    if (state_is(state, "heat")) {
+        copy_truncated(out, size, "HEAT");
+    } else if (state_is(state, "cool")) {
+        copy_truncated(out, size, "COOL");
+    } else if (state_is(state, "heat_cool") || state_is(state, "auto")) {
+        copy_truncated(out, size, "AUTO");
+    } else if (state_is(state, "off")) {
+        copy_truncated(out, size, "OFF");
+    } else {
+        copy_uppercased(out, size, state->state);
+    }
+}
+
+/* What the thermostat is doing, or "<WORD> <target>°" for heat/cool with a target. */
+static void thermostat_label(const ha_state_t *state, const char *word, char *out, size_t size)
+{
+    if (strcmp(state->action, "heating") == 0) {
+        copy_truncated(out, size, "HEATING");
+    } else if (strcmp(state->action, "cooling") == 0) {
+        copy_truncated(out, size, "COOLING");
+    } else if ((state_is(state, "heat") || state_is(state, "cool")) &&
+               state->temperature[0] != '\0') {
+        snprintf(out, size, "%s %s\xC2\xB0", word, state->temperature);
+    } else {
+        copy_truncated(out, size, word);
+    }
+}
+
+/* The old look's thermostat text: the inside temperature over the mode line, like weather. */
+static void look_thermostat(const key_runtime_t *rt, key_look_t *out)
+{
+    char value[KEY_LABEL_MAX];
+    char label[KEY_LABEL_MAX];
+    char word[HA_STATE_MAX];
+
+    thermostat_word(&rt->state, word, sizeof word);
+    thermostat_label(&rt->state, word, label, sizeof label);
+    if (rt->state.current_temperature[0] != '\0') {
+        snprintf(value, sizeof value, "%s\xC2\xB0", rt->state.current_temperature);
+    } else {
+        copy_truncated(value, sizeof value, "--");
+    }
+    set_look(out, COLOR_SENSOR, value, label);
+}
+
 bool key_view_needs_state(const key_def_t *def)
 {
     if (def == NULL) {
@@ -470,6 +519,7 @@ bool key_view_needs_state(const key_def_t *def)
     case KEY_STATUS:
     case KEY_COVER:
     case KEY_WEATHER:
+    case KEY_THERMOSTAT:
         return true;
     default:
         return false;
@@ -533,6 +583,7 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
     case KEY_STATUS:
     case KEY_COVER:
     case KEY_WEATHER:
+    case KEY_THERMOSTAT:
         if (!rt->have_state) {
             set_look(out, COLOR_WAIT, title, "...");
         } else if (state_is_unavailable(&rt->state)) {
@@ -547,8 +598,10 @@ static void build_look(const key_def_t *def, const key_runtime_t *rt, uint32_t n
             look_cover(def, rt, now_ms, title, out);
         } else if (def->kind == KEY_WEATHER) {
             look_weather(rt, out);
-        } else {
+        } else if (def->kind == KEY_LOCK) {
             look_lock(def, rt, now_ms, title, out);
+        } else {
+            look_thermostat(rt, out);
         }
         return;
 
@@ -832,6 +885,47 @@ static void face_weather(const key_runtime_t *rt, key_face_look_t *out)
     }
 }
 
+/*
+ * The thermostat key: the mode icon and role, the inside temperature as the
+ * value and what the thermostat is doing as the label. The weather layout.
+ */
+static void face_thermostat(const key_runtime_t *rt, key_face_look_t *out)
+{
+    out->kind = KEY_FACE_WEATHER;
+
+    if (!rt->have_state || state_is_unavailable(&rt->state)) {
+        out->role = KEY_ROLE_NEUTRAL;
+        out->icon = KEY_ICON_THERMOSTAT;
+        out->unavailable = true;
+        return;
+    }
+
+    char word[HA_STATE_MAX];
+
+    thermostat_word(&rt->state, word, sizeof word);
+    if (state_is(&rt->state, "heat")) {
+        out->role = KEY_ROLE_LIGHT;
+        out->icon = KEY_ICON_HEAT;
+    } else if (state_is(&rt->state, "cool")) {
+        out->role = KEY_ROLE_MEDIA;
+        out->icon = KEY_ICON_COOL;
+    } else if (state_is(&rt->state, "heat_cool") || state_is(&rt->state, "auto")) {
+        out->role = KEY_ROLE_ENERGY;
+        out->icon = KEY_ICON_AUTO;
+    } else if (state_is(&rt->state, "off")) {
+        out->role = KEY_ROLE_NEUTRAL;
+        out->icon = KEY_ICON_POWER;
+    } else {
+        out->role = KEY_ROLE_NEUTRAL;
+        out->icon = KEY_ICON_THERMOSTAT;
+    }
+
+    if (rt->state.current_temperature[0] != '\0') {
+        snprintf(out->value, sizeof out->value, "%s\xC2\xB0", rt->state.current_temperature);
+    }
+    thermostat_label(&rt->state, word, out->label, sizeof out->label);
+}
+
 /* The weather chart: the first hours of the forecast as temperatures, rain bars and a title. */
 static void face_chart(const key_runtime_t *rt, key_face_look_t *out)
 {
@@ -947,6 +1041,10 @@ static void build_face_look(const key_def_t *def, const key_runtime_t *rt, uint3
         }
         return;
 
+    case KEY_THERMOSTAT:
+        face_thermostat(rt, out);
+        return;
+
     case KEY_MEDIA_PREV:
     case KEY_MEDIA_PLAY_PAUSE:
     case KEY_MEDIA_NEXT:
@@ -1048,6 +1146,7 @@ int key_view_action(const key_def_t *def, const ha_state_t *state, bool confirme
     case KEY_SENSOR:
     case KEY_STATUS:
     case KEY_WEATHER:
+    case KEY_THERMOSTAT:
         return KEY_ACTION_NONE;
     case KEY_LIGHT:
         return set_action(out, "light", "toggle");
@@ -1187,6 +1286,14 @@ int key_view_press(const key_def_t *def, key_runtime_t *rt, uint32_t now_ms, key
         copy_truncated(out->domain, sizeof out->domain, "weather");
         copy_truncated(out->service, sizeof out->service, "get_forecasts");
         return KEY_ACTION_FORECAST;
+    }
+
+    if (def->kind == KEY_THERMOSTAT) {
+        memset(out, 0, sizeof *out);
+        rt->pending_active = false;
+        rt->flash_active = true;
+        rt->flash_until_ms = now_ms + KEY_FLASH_MS;
+        return KEY_ACTION_PAGE;
     }
 
     /* A new press retires whatever the last one was waiting for. */
