@@ -61,5 +61,13 @@ check "reveal token button"      'grep -q "data-reveal=\"ha-token\"" "$TMP/dom.h
 check "reveal wifi pw button"    'grep -q "data-reveal=\"wifi-password\"" "$TMP/dom.html"'
 check "discard button"           'grep -q "id=\"discard\"" "$TMP/dom.html"'
 check "try press button"         'grep -q "id=\"try-press\"" "$TMP/dom.html"'
+# T-051: each tile shows the device's drawing of the key (the text stays for screen readers and as a fallback)
+check "tile 6 preview image"     'python3 -c "
+import re,sys; d=open(sys.argv[1]).read(); m=re.search(r\"data-key=.6.(.*?)</button>\", d, re.S); sys.exit(0 if m and \"/api/preview.jpg?kind=light&amp;entity_id=light.porch&amp;theme=\" in m.group(1) else 1)" "$TMP/dom.html"'
+check "empty tile preview"       'python3 -c "
+import re,sys; d=open(sys.argv[1]).read(); m=re.search(r\"data-key=.3.(.*?)</button>\", d, re.S); sys.exit(0 if m and \"/api/preview.jpg?kind=none&amp;theme=\" in m.group(1) else 1)" "$TMP/dom.html"'
+check "previews loaded"          'grep -q "GET /api/preview.jpg -> 200" "$TMP/server.log"'
+check "tile 6 text kept"         '[[ "$(tile 6)" == *PORCH* ]]'
+
 echo "$((N-FAILS))/$N passed"
 [ "$FAILS" -eq 0 ]
