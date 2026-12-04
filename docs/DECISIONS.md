@@ -174,3 +174,7 @@ idle with the owner's settings, has ~100 KB heap free and a 56 KB largest block 
   on top. No art / unavailable / failure: today's look. Fetch again only when `entity_picture` changes.
 **Rejected:** asking the owner to add an HA image/template entity that resizes (setup burden); a full-size decode
 buffer (400x400x3 = 480 KB, no PSRAM).
+**Update 2026-12-03 (owner): parked.** The decoder worked (owner's real 400x400 Sonos PNG decoded correctly on the Mac,
+peak 46 KB) but that leaves ~10 KB of the 56 KB largest free block, and free memory moves as the deck runs, so the
+art would fail unpredictably. The decoder (T-041) was removed from the tree and is kept in commit 53a170b. T-040's
+downscaler and art look stay: if a future HA companion sends pictures already at key size, the deck needs no decoding.

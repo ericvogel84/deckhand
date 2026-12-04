@@ -12,12 +12,13 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
   downscaler, art look and streaming PNG/JPEG decode (deck_core only; real Sonos art decodes fine on the Mac). Heap log once a minute: ~100 KB free, 56 KB largest block (idle, owner config).
 - Owner has not yet pressed switch/run/cover keys or seen status keys on the real deck (previews sent).
 
+- Album art PARKED by the owner (RAM too tight): decoder removed, kept in commit 53a170b; T-040 art look stays.
+  Owner idea for later: an HA companion that sends key-sized art / camera tiles (PLAN "Idea: HA companion").
+
 ## Next up
-1. T-042 entity_picture in ha_state_t: ticket + test drafted in `~/.cache/deckhand-drafts/T-042/` (copy into tasks/
-   and tests/ after T-041 is settled).
-2. T-043 firmware: art task fetches `ha_url + picture` on change, memory guard (largest block >=
-   ART_DECODE_HEAP_MAX + margin), 13 KB art buffer, face.art / art_dim on the play key; add log of decode time/heap.
-3. T-034 Riso colors (owner at deck, swatch firmware in `~/.cache/deckhand-swatch`).
+1. "Everything locked?" (roadmap #3), once the owner picks HA lock group vs deck-native key.
+2. T-034 Riso colors (owner at deck, swatch firmware in `~/.cache/deckhand-swatch`).
+3. Roadmap #5 tap / double-tap / hold + pages; alarm panel and vacuum kinds.
 
 ## Open questions for the owner
 - "Everything locked?": HA lock group on a normal lock key (no firmware) vs a deck-native all-locks key?
@@ -27,14 +28,14 @@ early; tech lead picks the order; keep going unless feedback is needed". M4 done
 ## Notes
 - Flash: `PLATFORMIO_BUILD_DIR=~/.cache/pio-build/deckhand-owner DECKHAND_CONF=~/.config/deckhand/deckhand.conf
   pio run -e esp32s3 -t upload --upload-port /dev/cu.usbserial-2140`; log via pyserial (opening resets the board).
-- Tests: native (375), `node --test tests/web/` (59), webdev (44), page.sh (17), web/firmware glue scripts.
+- Tests: native (366), `node --test tests/web/` (59), webdev (44), page.sh (17), web/firmware glue scripts.
 - Browser checks: Playwright WebKit in the scratchpad (no Chromium) against the dev server + fake HA.
 - Key kinds: one table in deck_config.c; icons appended in gen_assets.py ICONS + key_assets.h, then
   `bash tools/assets/run.sh`; label widths `bash tools/label_widths/run.sh --check`.
 - lib/deck_core/CMakeLists.txt lists sources explicitly: new deck_core .c files must be added there.
 
 ## Risks / lessons
-- RAM is the limit (no PSRAM): album art PNG decode needs ~44 KB contiguous; skip art when it does not fit.
+- RAM is the limit (no PSRAM): ~100 KB free, 56 KB largest block. Heavy image work belongs off the deck.
 - Tests I wrote were wrong 3 times this session (title cap 9, pending "ON" vs "ON...", exact KINDS list,
   touchstart ban): check existing behavior/tests before asserting; old exact-list tests need updating with new kinds.
 - Background delegate commits: the commit inside the backgrounded command finishes later; check `git log` after.

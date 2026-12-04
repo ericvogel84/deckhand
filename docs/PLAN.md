@@ -91,9 +91,9 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 - [x] T-037b Status keys (display only): binary_sensor (door/window open/closed, motion, other), person / device_tracker (home)
 - [x] T-040 Album art (ADR-013) part 1: box downscaler to a center-cropped 72x72 + art key face (dimmed + play icon
   when paused) in deck_core
-- [x] T-041 Album art part 2: vendored pngle + tinfl + TJpgDec, streaming decode into the scaler (Mac-tested on fixtures)
-- [ ] T-042 Album art part 3: `entity_picture` kept with the media player state (REST + WebSocket)
-- [ ] T-043 Album art part 4: firmware fetches on change, decodes within a memory guard, draws the play key
+- ~~T-041 Album art part 2: on-deck PNG/JPEG decode~~ built and tested, then parked by the owner (2026-12-03: too
+  tight on RAM). Removed from the tree; it lives in commit 53a170b. See ADR-013 update.
+- ~~T-042 / T-043~~ parked with it (draft in `~/.cache/deckhand-drafts/T-042/`)
 - [x] T-039 / T-039b Cover keys: garage door / gate / door ask before opening (second press, like unlock); blinds open, close, stop; Try press asks "Really open ...?"
 - [x] T-038 Picking an entity fills in its Home Assistant name as the label, shortened to fit ("Good Night", not "GOOD_NIGH")
 
@@ -101,8 +101,13 @@ phone). Owner 2026-12-03: "slide in the low-effort ones early"; tech lead picks 
 1. Install from the browser (ESP Web Tools: flash the firmware from a web page, no developer tools)
 2. ~~Scene and script keys~~ (done early as T-035 "run" keys)
 3. "Everything locked?" key (green/red; press locks all)
-4. Sonos album art on the play key
+4. ~~Sonos album art on the play key~~ parked: on-deck decoding is too tight on RAM (see "Idea: HA companion")
 5. Tap / double-tap / hold actions; pages of keys (hold for a brightness/color mini page)
+
+### Idea: HA companion (owner, 2026-12-03; not scheduled)
+A small Home Assistant companion (custom integration, or an app/add-on) that does the heavy image work on the HA
+machine and hands the deck finished, key-sized pictures: album art already shrunk to 66x66 (the deck draws it with
+T-040's art look), and camera snapshots cut into key tiles for a camera view. Decide integration vs add-on first.
 
 ## V2: macOS app (pinned by the owner 2026-12-01; features to be planned later)
 **V1** = the ESP32 implementation, done and accepted by the owner. **V2** = a separate macOS app that does the

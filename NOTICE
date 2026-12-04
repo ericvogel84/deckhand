@@ -23,12 +23,3 @@ cJSON (lib/deck_core/third_party/cJSON.c)
 
 TinyJPEG (lib/deck_core/third_party/tiny_jpeg.h) - public domain, by Sergio Gonzalez.
 font8x8 (lib/deck_core/third_party/font8x8_basic.h) - public domain, by Daniel Hepper / Marcel Sondaar.
-
-pngle (lib/deck_core/third_party/pngle/) - streaming PNG decoder, kikuchan/pngle commit b1c6819.
-  Copyright (c) 2019 kikuchan. MIT License (lib/deck_core/third_party/pngle/LICENSE).
-  Includes miniz v1.15 (tinfl inflate), Rich Geldreich, public domain (Unlicense, end of miniz.c).
-
-TJpgDec R0.03 (lib/deck_core/third_party/tjpgd/) - Tiny JPEG Decompressor, (C) ChaN, 2021.
-  "No restriction on use. You can use, modify and redistribute it for personal, non-profit or commercial products
-  UNDER YOUR RESPONSIBILITY. Redistributions of source code must retain the above copyright notice."
-  (Full notice at the top of tjpgd.c.)
