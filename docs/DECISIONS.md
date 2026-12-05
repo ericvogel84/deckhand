@@ -188,7 +188,7 @@ under a second on the home Wi-Fi. The cost is flash and load time, so the budget
 **Still true:** no external resources, no font files, no images in the page (key pictures come from the device).
 
 ## ADR-015: Public repo is a scrubbed copy; MIT license (2026-12-04, owner)
-**Decision:** The project is shared as `ericvogel84/deckhand-public` (created private; the owner flips it to public).
+**Decision:** The project is shared as `ericvogel84/deckhand` (public 2026-12-05; this repo was renamed `deckhand-private`).
 It carries main's full history run through git-filter-repo: the owner's HA LAN address, home folder path and two
 sample entity ids replaced, author email mapped to the GitHub noreply address. License MIT (owner's pick).
 **Why:** old commits held the HA LAN address. Rewriting this repo in place can't remove it: GitHub keeps old

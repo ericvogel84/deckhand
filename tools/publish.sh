@@ -1,5 +1,5 @@
 #!/bin/bash
-# Owner/tech lead: update the public repo (ericvogel84/deckhand-public) from local main with private details scrubbed.
+# Owner/tech lead: update the public repo (ericvogel84/deckhand) from local main with private details scrubbed.
 #   bash tools/publish.sh            (builds the scrubbed copy and shows the scan; nothing is pushed)
 #   bash tools/publish.sh --push     (same, then pushes; refuses unless the scan is clean)
 # The scrub lists live outside the repo: ~/.config/deckhand/publish-replace.txt and publish-mailmap.txt.
@@ -27,6 +27,6 @@ print('scan: clean' if bad == 0 else f'scan: {bad} private item(s) still present
 sys.exit(1 if bad else 0)
 PY
 if [ "${1:-}" = "--push" ]; then
-  git remote add origin https://github.com/ericvogel84/deckhand-public.git
+  git remote add origin https://github.com/ericvogel84/deckhand.git
   git push origin main
 fi
