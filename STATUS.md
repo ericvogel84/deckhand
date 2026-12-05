@@ -23,7 +23,8 @@ via PR, and then move on to whatever is left to do."
 
 ## Next up (tech lead picks)
 1. Roadmap #5 tap / double-tap / hold (hold-to-repeat on thermostat +/-), more pages.
-2. Before going public: license (MIT suggested); old commits hold the HA LAN address (rewrite history or fresh copy).
+2. Public repo ready (ADR-015): ericvogel84/deckhand-public, scrubbed, MIT, README. Still PRIVATE until the owner
+   flips it. Update it with `bash tools/publish.sh --push`.
 3. Ideas: "something fun" on the 1.3" LCD; HA companion for key-sized art. Album art parked (commit 53a170b).
 
 ## GitHub

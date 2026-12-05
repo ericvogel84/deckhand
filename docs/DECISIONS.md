@@ -186,3 +186,12 @@ took the page to 88.8 KB after part 1. The limit was ours, not the device's: the
 and served straight from flash with no RAM copy (ADR-012 leaves ~2.4 MB of app slot free), and 128 KB loads in well
 under a second on the home Wi-Fi. The cost is flash and load time, so the budget stays a guard against bloat.
 **Still true:** no external resources, no font files, no images in the page (key pictures come from the device).
+
+## ADR-015: Public repo is a scrubbed copy; MIT license (2026-12-04, owner)
+**Decision:** The project is shared as `ericvogel84/deckhand-public` (created private; the owner flips it to public).
+It carries main's full history run through git-filter-repo: the owner's HA LAN address, home folder path and two
+sample entity ids replaced, author email mapped to the GitHub noreply address. License MIT (owner's pick).
+**Why:** old commits held the HA LAN address. Rewriting this repo in place can't remove it: GitHub keeps old
+commits reachable through the PRs. A separate repo keeps this one, its PRs and the designer's branches intact.
+**How to update:** `bash tools/publish.sh` (scan only), then `bash tools/publish.sh --push`. The scrub lists live in
+`~/.config/deckhand/publish-*.txt`, outside the repo. Scrubbing is deterministic, so pushes fast-forward.
